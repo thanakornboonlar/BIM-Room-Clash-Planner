@@ -410,7 +410,9 @@
     /* =========================================================
        EMBEDDED INITIAL STATE (Replaced automatically on Export)
        ========================================================= */
+    /*__EMBEDDED_DATA_START__*/
     const EMBEDDED_WORKSPACE_DATA = null;
+    /*__EMBEDDED_DATA_END__*/
 
     const COLOR_PRESETS = [
       '#2563eb', '#0891b2', '#059669', '#65a30d',
@@ -494,9 +496,44 @@
     const IDB_NAME = 'BimRoomHighlighterDB';
     const IDB_STORE = 'workspace';
 
-    let floors = EMBEDDED_WORKSPACE_DATA ? JSON.parse(JSON.stringify(EMBEDDED_WORKSPACE_DATA)) : createDefaultFloors();
+    function roundPct(val, fallback, min, max) {
+      if (val === '' || val === null || val === undefined) return fallback;
+      const num = Number(val);
+      if (!isFinite(num)) return fallback;
+      const clamped = Math.max(min, Math.min(max, num));
+      return Math.round(clamped * 10) / 10;
+    }
+
+    function normalizeFloors(rawFloors) {
+      if (!Array.isArray(rawFloors)) return [];
+      return rawFloors.map((f, fIdx) => {
+        const rooms = Array.isArray(f.rooms) ? f.rooms : [];
+        return {
+          id: String(f.id || ('floor-' + Date.now() + '-' + fIdx)),
+          name: String(f.name || ('ชั้น ' + (fIdx + 1))),
+          imageData: String(f.imageData || f.imageSrc || ''),
+          driveFileId: String(f.driveFileId || ''),
+          previousDriveFileId: String(f.previousDriveFileId || ''),
+          rooms: rooms.map((r, rIdx) => ({
+            id: String(r.id || ('r-' + Date.now() + '-' + fIdx + '-' + rIdx)),
+            code: String(r.code || ('R' + (rIdx + 1))),
+            name: String(r.name || ''),
+            grid: String(r.grid || ''),
+            phase: String(r.phase || ''),
+            checklist: String(r.checklist || ''),
+            color: String(r.color || '#2563eb'),
+            x: roundPct(r.x, 10, 0, 98),
+            y: roundPct(r.y, 10, 0, 98),
+            w: roundPct(r.w, 20, 2, 100),
+            h: roundPct(r.h, 15, 2, 100)
+          }))
+        };
+      });
+    }
+
+    let floors = EMBEDDED_WORKSPACE_DATA ? normalizeFloors(JSON.parse(JSON.stringify(EMBEDDED_WORKSPACE_DATA))) : createDefaultFloors();
     let activeFloorId = floors[0].id;
-    let selectedRoomId = floors[0].rooms[0] ? floors[0].rooms[0].id : null;
+    let selectedRoomId = floors[0].rooms[0] ? String(floors[0].rooms[0].id) : null;
     let showHighlights = true;
     let dragState = null;
     let toastTimer = null;
@@ -504,18 +541,32 @@
     let resetConfirmArmed = false;
     let resetConfirmTimer = null;
     let boundSheetUrl = '';
+    let serverConfiguredProviders = {};
+    let loadingDriveFloorIds = new Set();
 
     /* =========================================================
        HELPERS
        ========================================================= */
+    function runGas(methodName, ...args) {
+      return new Promise((resolve, reject) => {
+        if (!IS_GAS_ENV) {
+          return reject(new Error('ไม่ได้ทำงานในสภาพแวดล้อม Google Apps Script'));
+        }
+        google.script.run
+          .withSuccessHandler(resolve)
+          .withFailureHandler(err => reject(err instanceof Error ? err : new Error(err && err.message ? err.message : String(err))))
+          [methodName](...args);
+      });
+    }
+
     function getActiveFloor() {
-      return floors.find(f => f.id === activeFloorId) || floors[0];
+      return floors.find(f => String(f.id) === String(activeFloorId)) || floors[0];
     }
 
     function getSelectedRoom() {
       const floor = getActiveFloor();
       if (!floor) return null;
-      return floor.rooms.find(r => r.id === selectedRoomId) || null;
+      return floor.rooms.find(r => String(r.id) === String(selectedRoomId)) || null;
     }
 
     function showToast(msg, duration = 2600) {
@@ -611,10 +662,10 @@
           req.onerror = () => reject(req.error);
         });
         if (saved && Array.isArray(saved.floors) && saved.floors.length > 0) {
-          floors = saved.floors;
+          floors = normalizeFloors(saved.floors);
           activeFloorId = saved.activeFloorId || floors[0].id;
           const active = getActiveFloor();
-          selectedRoomId = active.rooms[0] ? active.rooms[0].id : null;
+          selectedRoomId = active.rooms[0] ? String(active.rooms[0].id) : null;
           setSaveStatus('โหลดข้อมูลและรูปแปลนที่บันทึกไว้ในเบราว์เซอร์แล้ว');
           return true;
         }
@@ -624,10 +675,10 @@
           if (raw) {
             const parsed = JSON.parse(raw);
             if (parsed && Array.isArray(parsed.floors) && parsed.floors.length > 0) {
-              floors = parsed.floors;
+              floors = normalizeFloors(parsed.floors);
               activeFloorId = parsed.activeFloorId || floors[0].id;
               const active = getActiveFloor();
-              selectedRoomId = active.rooms[0] ? active.rooms[0].id : null;
+              selectedRoomId = active.rooms[0] ? String(active.rooms[0].id) : null;
               return true;
             }
           }
@@ -706,7 +757,7 @@
 
       floor.rooms.forEach(room => {
         const box = document.createElement('div');
-        const isSel = room.id === selectedRoomId;
+        const isSel = String(room.id) === String(selectedRoomId);
         box.className = 'room-box' + (isSel ? ' selected' : '');
         box.style.left = `${room.x}%`;
         box.style.top = `${room.y}%`;
@@ -775,7 +826,7 @@
       }
 
       floor.rooms.forEach(room => {
-        const isSel = room.id === selectedRoomId;
+        const isSel = String(room.id) === String(selectedRoomId);
         const tr = document.createElement('tr');
         tr.className = isSel ? 'bg-slate-100/90' : 'hover:bg-slate-50';
         tr.innerHTML = `
@@ -794,10 +845,12 @@
           </td>
           <td class="py-2.5 px-3 text-slate-600">${escapeHtml(room.checklist)}</td>
           <td class="py-2.5 px-3 text-right whitespace-nowrap">
-            <button onclick="selectRoom('${room.id}')" class="text-blue-600 hover:underline mr-2 font-medium">เลือก</button>
-            <button onclick="deleteRoomById('${room.id}')" class="text-rose-600 hover:underline font-medium">ลบ</button>
+            <button type="button" class="btn-select-room text-blue-600 hover:underline mr-2 font-medium">เลือก</button>
+            <button type="button" class="btn-delete-room text-rose-600 hover:underline font-medium">ลบ</button>
           </td>
         `;
+        tr.querySelector('.btn-select-room').addEventListener('click', () => selectRoom(room.id));
+        tr.querySelector('.btn-delete-room').addEventListener('click', () => deleteRoomById(room.id));
         tbody.appendChild(tr);
       });
     }
@@ -887,9 +940,10 @@
     function switchFloor(floorId) {
       activeFloorId = floorId;
       const active = getActiveFloor();
-      selectedRoomId = active.rooms[0] ? active.rooms[0].id : null;
+      selectedRoomId = active.rooms[0] ? String(active.rooms[0].id) : null;
       renderAll();
       scheduleAutoSave();
+      ensureFloorImageLoaded(active);
     }
 
     function renameActiveFloor(val) {
@@ -932,6 +986,9 @@
       const reader = new FileReader();
       reader.onload = () => {
         const active = getActiveFloor();
+        if (active.driveFileId) {
+          active.previousDriveFileId = active.driveFileId;
+        }
         active.imageData = reader.result;
         active.driveFileId = '';
         renderPlanImage();
@@ -943,7 +1000,7 @@
     }
 
     function selectRoom(roomId) {
-      selectedRoomId = roomId;
+      selectedRoomId = String(roomId);
       renderOverlayBoxes();
       renderInspector();
       renderTable();
@@ -1002,9 +1059,10 @@
 
     function deleteRoomById(roomId) {
       const floor = getActiveFloor();
-      floor.rooms = floor.rooms.filter(r => r.id !== roomId);
-      if (selectedRoomId === roomId) {
-        selectedRoomId = floor.rooms[0] ? floor.rooms[0].id : null;
+      const targetId = String(roomId);
+      floor.rooms = floor.rooms.filter(r => String(r.id) !== targetId);
+      if (String(selectedRoomId) === targetId) {
+        selectedRoomId = floor.rooms[0] ? String(floor.rooms[0].id) : null;
       }
       renderAll();
       scheduleAutoSave();
@@ -1062,9 +1120,9 @@
           if (!Array.isArray(importedFloors) || importedFloors.length === 0) {
             throw new Error('โครงสร้างไฟล์ JSON ไม่ถูกต้อง');
           }
-          floors = importedFloors;
+          floors = normalizeFloors(importedFloors);
           activeFloorId = floors[0].id;
-          selectedRoomId = floors[0].rooms && floors[0].rooms[0] ? floors[0].rooms[0].id : null;
+          selectedRoomId = floors[0].rooms && floors[0].rooms[0] ? String(floors[0].rooms[0].id) : null;
           renderAll();
           scheduleAutoSave();
           showToast('นำเข้าข้อมูล JSON สำเร็จ');
@@ -1179,18 +1237,34 @@
       const exportFloors = [];
       for (const f of floors) {
         const copy = JSON.parse(JSON.stringify(f));
-        if (includeImages && copy.imageData) {
-          copy.imageData = await compressDataUrl(copy.imageData, 1400, 0.72);
+        delete copy.previousDriveFileId;
+        delete copy.imageSrc;
+        let rawImage = copy.imageData || '';
+        if (includeImages && !rawImage && IS_GAS_ENV && copy.driveFileId) {
+          try {
+            const imgRes = await runGas('getDriveImageBase64', copy.driveFileId);
+            if (imgRes && imgRes.dataUrl) {
+              rawImage = imgRes.dataUrl;
+            }
+          } catch (_) {}
+        }
+        if (includeImages && rawImage) {
+          copy.imageData = await compressDataUrl(rawImage, 1400, 0.72);
         } else {
           copy.imageData = '';
         }
         exportFloors.push(copy);
       }
 
-      // Clear API key input in cloned DOM before serialization
+      // Clear API key input and hide GAS buttons in cloned DOM before serialization
       const docClone = document.documentElement.cloneNode(true);
       const keyInput = docClone.querySelector('#aiApiKeyInput');
       if (keyInput) keyInput.setAttribute('value', '');
+
+      const btnGasSave = docClone.querySelector('#btnGasSave');
+      if (btnGasSave) btnGasSave.classList.add('hidden');
+      const btnGasOpen = docClone.querySelector('#btnGasOpenSheet');
+      if (btnGasOpen) btnGasOpen.classList.add('hidden');
 
       const modalExp = docClone.querySelector('#exportModal');
       if (modalExp) {
@@ -1203,8 +1277,8 @@
 
       let html = '<!DOCTYPE html>\n' + docClone.outerHTML;
       html = html.replace(
-        /const EMBEDDED_WORKSPACE_DATA = [\s\S]*?;/,
-        'const EMBEDDED_WORKSPACE_DATA = ' + rawJson + ';'
+        /\/\*__EMBEDDED_DATA_START__\*\/[\s\S]*?\/\*__EMBEDDED_DATA_END__\*\//,
+        '/*__EMBEDDED_DATA_START__*/\n    const EMBEDDED_WORKSPACE_DATA = ' + rawJson + ';\n    /*__EMBEDDED_DATA_END__*/'
       );
 
       area.value = html;
@@ -1239,13 +1313,26 @@
     /* =========================================================
        AI VISION ANALYSIS (CLIENT + GOOGLE APPS SCRIPT PROXY)
        ========================================================= */
+    function updateAiKeyBadge(provider) {
+      const badge = document.getElementById('aiKeyOptionalBadge');
+      if (!badge) return;
+      if (!IS_GAS_ENV) {
+        badge.textContent = '(ไม่ถูกบันทึกฝังลงโค้ด Google Sites)';
+        return;
+      }
+      if (provider === 'custom') {
+        badge.textContent = '(เว้นว่างได้หาก Endpoint ไม่ต้องใช้คีย์ หรือใช้ CUSTOM_API_KEY หลังบ้าน)';
+      } else if (serverConfiguredProviders[provider]) {
+        badge.textContent = '(ตั้งค่าคีย์หลังบ้านไว้แล้ว — เว้นว่างได้ หรือกรอกเพื่อใช้คีย์ชั่วคราว)';
+      } else {
+        badge.textContent = '(ยังไม่ได้ตั้งค่าคีย์หลังบ้านสำหรับค่ายนี้ — กรุณากรอก API Key ชั่วคราว)';
+      }
+    }
+
     function openAiModal() {
       document.getElementById('aiModal').classList.remove('hidden');
       document.getElementById('aiModal').classList.add('flex');
       document.getElementById('aiStatusBox').classList.add('hidden');
-      if (IS_GAS_ENV) {
-        document.getElementById('aiKeyOptionalBadge').textContent = '(เว้นว่างได้ ระบบจะใช้คีย์ที่ซ่อนไว้ใน Script Properties หลังบ้าน)';
-      }
       onAiProviderChange();
     }
 
@@ -1273,6 +1360,7 @@
         customWrap.classList.add('hidden');
       }
       updateAiModelHint();
+      updateAiKeyBadge(provider);
     }
 
     function updateAiModelHint() {
@@ -1293,50 +1381,84 @@
       box.textContent = msg;
     }
 
-    function buildAiPrompt(userInstruction) {
-      return `${userInstruction}
-ตอบกลับเป็น JSON Array เท่านั้น (ห้ามใส่ข้อความอธิบายอื่นหรือ Markdown) โดยแต่ละรายการมีโครงสร้าง:
-[
-  {
-    "code": "R1",
-    "name": "ชื่อห้องภาษาไทย",
-    "grid": "แนวเสา เช่น Grid 1-4 / A-B",
-    "phase": "เฟสงาน เช่น เฟส 2 - งานสถาปัตย์ & MEP",
-    "checklist": "จุดตรวจ Clash Detection ที่สำคัญของห้องนี้",
-    "x": 15,
-    "y": 10,
-    "w": 25,
-    "h": 20
-  }
-]
+    function buildAiSystemPrompt() {
+      return `คุณเป็นผู้เชี่ยวชาญด้าน BIM (Revit / Navisworks) ที่วิเคราะห์แบบแปลนสถาปัตยกรรมเพื่อแบ่งโซนห้องและวางลำดับการตรวจ Clash Detection
+ให้ตอบกลับเป็น JSON Object เท่านั้น (ห้ามใส่ข้อความอธิบายอื่นหรือ Markdown) ตามโครงสร้าง:
+{
+  "rooms": [
+    {
+      "code": "R1",
+      "name": "ชื่อห้องภาษาไทย",
+      "grid": "แนวเสา เช่น Grid 1-4 / A-B",
+      "phase": "เฟสงาน เช่น เฟส 2 - งานสถาปัตย์ & MEP",
+      "checklist": "จุดตรวจ Clash Detection ที่สำคัญของห้องนี้",
+      "x": 15,
+      "y": 10,
+      "w": 25,
+      "h": 20
+    }
+  ]
+}
 หมายเหตุ: ค่า x, y, w, h คือตำแหน่งและขนาดเป็นเปอร์เซ็นต์ (0-100) บนภาพแปลน โดยเรียงลำดับจากด้านบนลงด้านล่าง`;
     }
 
     function parseRoomsFromAiText(rawText) {
       const cleaned = String(rawText || '').replace(/```json/gi, '').replace(/```/g, '').trim();
-      const start = cleaned.indexOf('[');
-      const end = cleaned.lastIndexOf(']');
-      if (start === -1 || end === -1) throw new Error('AI ไม่ได้ส่งข้อมูล JSON Array กลับมา');
-      const arr = JSON.parse(cleaned.slice(start, end + 1));
-      if (!Array.isArray(arr) || arr.length === 0) throw new Error('ไม่พบรายการห้องจากการวิเคราะห์');
+      let arr = null;
+
+      try {
+        const direct = JSON.parse(cleaned);
+        if (Array.isArray(direct)) {
+          arr = direct;
+        } else if (direct && Array.isArray(direct.rooms)) {
+          arr = direct.rooms;
+        }
+      } catch (_) {}
+
+      if (!arr) {
+        const objStart = cleaned.indexOf('{');
+        const objEnd = cleaned.lastIndexOf('}');
+        if (objStart !== -1 && objEnd > objStart) {
+          try {
+            const obj = JSON.parse(cleaned.slice(objStart, objEnd + 1));
+            if (obj && Array.isArray(obj.rooms)) {
+              arr = obj.rooms;
+            }
+          } catch (_) {}
+        }
+      }
+
+      if (!arr) {
+        const arrStart = cleaned.indexOf('[');
+        const arrEnd = cleaned.lastIndexOf(']');
+        if (arrStart !== -1 && arrEnd > arrStart) {
+          arr = JSON.parse(cleaned.slice(arrStart, arrEnd + 1));
+        }
+      }
+
+      if (!Array.isArray(arr) || arr.length === 0) {
+        throw new Error('AI ไม่ได้ส่งข้อมูลรายการห้อง JSON กลับมา');
+      }
+
+      const stamp = Date.now();
       return arr.map((item, idx) => ({
-        id: 'ai-' + Date.now() + '-' + idx,
+        id: 'ai-' + stamp + '-' + idx,
         code: item.code || ('R' + (idx + 1)),
         name: item.name || ('ห้อง ' + (idx + 1)),
         grid: item.grid || 'ระบุแนวเสา',
         phase: item.phase || 'เฟส 2 - งานสถาปัตย์ & MEP',
         checklist: item.checklist || 'ตรวจระยะฝ้าเพดานและแนวท่อระบบ',
-        color: COLOR_PRESETS[idx % COLOR_PRESETS.length],
-        x: Math.max(0, Math.min(90, Number(item.x) || 10)),
-        y: Math.max(0, Math.min(90, Number(item.y) || (10 + idx * 8))),
-        w: Math.max(5, Math.min(95, Number(item.w) || 20)),
-        h: Math.max(5, Math.min(95, Number(item.h) || 15))
+        color: item.color || COLOR_PRESETS[idx % COLOR_PRESETS.length],
+        x: roundPct(item.x, 10, 0, 98),
+        y: roundPct(item.y, Math.min(85, 10 + idx * 8), 0, 98),
+        w: roundPct(item.w, 20, 2, 100),
+        h: roundPct(item.h, 15, 2, 100)
       }));
     }
 
     async function runAiVisionAnalysis() {
       const floor = getActiveFloor();
-      if (!floor.imageData) {
+      if (!floor.imageData && !(IS_GAS_ENV && floor.driveFileId)) {
         setAiStatus('กรุณาอัปโหลดรูปแปลนของชั้นนี้ก่อนเริ่มวิเคราะห์ด้วย AI', true);
         return;
       }
@@ -1350,8 +1472,18 @@
       const replaceMode = document.getElementById('aiReplaceCheckbox').checked;
       const customKey = document.getElementById('aiApiKeyInput').value.trim();
 
+      if (provider === 'custom' && (!endpointUrl || !selectedModel)) {
+        setAiStatus('กรุณาระบุทั้ง Endpoint URL และชื่อ Model ID สำหรับ Custom Provider', true);
+        return;
+      }
+
       if (!IS_GAS_ENV && !customKey) {
         setAiStatus('กรุณากรอก API Key ก่อนเริ่มวิเคราะห์', true);
+        return;
+      }
+
+      if (IS_GAS_ENV && !customKey && provider !== 'custom' && !serverConfiguredProviders[provider]) {
+        setAiStatus('ยังไม่ได้ตั้งค่า API Key หลังบ้านสำหรับค่ายนี้ กรุณาตั้งค่าใน Script Properties หรือกรอกคีย์ชั่วคราว', true);
         return;
       }
 
@@ -1361,31 +1493,34 @@
       setAiStatus('กำลังส่งรูปแปลนให้ AI วิเคราะห์ขอบเขตห้องและแนวเสา...');
 
       try {
-        const compressedImage = await compressDataUrl(floor.imageData, 1400, 0.8);
-        const base64Data = compressedImage.split(',')[1];
-        const mimeType = compressedImage.split(';')[0].split(':')[1] || 'image/jpeg';
-        const prompt = buildAiPrompt(userInstruction);
+        let base64Data = '';
+        let mimeType = 'image/jpeg';
+        if (floor.imageData) {
+          const compressedImage = await compressDataUrl(floor.imageData, 1400, 0.8);
+          base64Data = compressedImage.split(',')[1] || '';
+          mimeType = (compressedImage.split(';')[0] || '').split(':')[1] || 'image/jpeg';
+        }
 
+        const systemPrompt = buildAiSystemPrompt();
         let aiText = '';
 
         if (IS_GAS_ENV) {
-          aiText = await new Promise((resolve, reject) => {
-            google.script.run
-              .withSuccessHandler(resolve)
-              .withFailureHandler(reject)
-              .analyzePlanWithAI({
-                provider,
-                model: selectedModel,
-                endpointUrl,
-                apiKey: customKey,
-                prompt,
-                mimeType,
-                base64Data
-              });
+          const res = await runGas('analyzeFloorWithAiServer', {
+            provider,
+            model: selectedModel,
+            customEndpoint: endpointUrl,
+            overrideApiKey: customKey,
+            systemPrompt,
+            userInstruction,
+            mimeType,
+            imageBase64: base64Data,
+            driveFileId: floor.driveFileId || ''
           });
+          aiText = (res && typeof res === 'object') ? (res.rawText || '') : String(res || '');
         } else {
+          const combinedPrompt = `${systemPrompt}\n\nคำสั่งเพิ่มเติมจากผู้ใช้: ${userInstruction}`;
           aiText = await callClientAiProvider({
-            provider, model: selectedModel, endpointUrl, apiKey: customKey, prompt, mimeType, base64Data
+            provider, model: selectedModel, endpointUrl, apiKey: customKey, prompt: combinedPrompt, mimeType, base64Data
           });
         }
 
@@ -1395,7 +1530,7 @@
         } else {
           floor.rooms = floor.rooms.concat(newRooms);
         }
-        selectedRoomId = floor.rooms[0] ? floor.rooms[0].id : null;
+        selectedRoomId = floor.rooms[0] ? String(floor.rooms[0].id) : null;
         renderAll();
         scheduleAutoSave();
         closeAiModal();
@@ -1484,29 +1619,60 @@
     /* =========================================================
        GOOGLE APPS SCRIPT CLOUD SYNC
        ========================================================= */
-    function initGasIntegration() {
+    async function ensureFloorImageLoaded(floor) {
+      if (!IS_GAS_ENV || !floor || floor.imageData || !floor.driveFileId) return;
+      if (loadingDriveFloorIds.has(floor.id)) return;
+      loadingDriveFloorIds.add(floor.id);
+      setSaveStatus(`กำลังโหลดรูปแปลน ${floor.name} จาก Google Drive...`);
+      try {
+        const imgRes = await runGas('getDriveImageBase64', floor.driveFileId);
+        if (imgRes && imgRes.dataUrl) {
+          floor.imageData = imgRes.dataUrl;
+          if (String(getActiveFloor().id) === String(floor.id)) {
+            renderPlanImage();
+          }
+          scheduleAutoSave();
+          setSaveStatus(`โหลดรูปแปลน ${floor.name} จาก Google Drive สำเร็จ`);
+        }
+      } catch (err) {
+        setSaveStatus('โหลดรูปแปลนจาก Drive ไม่สำเร็จ: ' + (err.message || err));
+      } finally {
+        loadingDriveFloorIds.delete(floor.id);
+      }
+    }
+
+    async function initGasIntegration() {
       if (!IS_GAS_ENV) return;
       document.getElementById('btnGasSave').classList.remove('hidden');
       document.getElementById('btnGasOpenSheet').classList.remove('hidden');
       setSaveStatus('กำลังซิงก์ข้อมูลจาก Google Sheets & Drive...');
 
-      google.script.run
-        .withSuccessHandler(res => {
-          if (res && res.sheetUrl) boundSheetUrl = res.sheetUrl;
-          if (res && Array.isArray(res.floors) && res.floors.length > 0) {
-            floors = res.floors;
-            activeFloorId = floors[0].id;
-            selectedRoomId = floors[0].rooms && floors[0].rooms[0] ? floors[0].rooms[0].id : null;
-            renderAll();
-            setSaveStatus('เชื่อมต่อและโหลดข้อมูลจาก Google Sheets สำเร็จ');
-          } else {
-            setSaveStatus('เชื่อมต่อ Google Apps Script แล้ว (กด "บันทึกขึ้น Sheets" เพื่อส่งข้อมูลเริ่มต้น)');
-          }
-        })
-        .withFailureHandler(err => {
-          setSaveStatus('ไม่สามารถโหลดจาก Sheets ได้: ' + (err.message || err));
-        })
-        .loadWorkspaceData();
+      try {
+        const status = await runGas('getServerStatus');
+        if (status && status.configuredProviders) {
+          serverConfiguredProviders = status.configuredProviders;
+        }
+        if (status && status.spreadsheetUrl) {
+          boundSheetUrl = status.spreadsheetUrl;
+        }
+      } catch (_) {}
+
+      try {
+        const res = await runGas('loadWorkspaceFromSheets');
+        if (res && res.spreadsheetUrl) boundSheetUrl = res.spreadsheetUrl;
+        if (res && res.hasData && Array.isArray(res.floors) && res.floors.length > 0) {
+          floors = normalizeFloors(res.floors);
+          activeFloorId = floors[0].id;
+          selectedRoomId = floors[0].rooms && floors[0].rooms[0] ? String(floors[0].rooms[0].id) : null;
+          renderAll();
+          await persistWorkspaceNow();
+          setSaveStatus('เชื่อมต่อและโหลดข้อมูลจาก Google Sheets สำเร็จ');
+        } else {
+          setSaveStatus('เชื่อมต่อ Google Apps Script แล้ว (กด "บันทึกขึ้น Sheets" เพื่อส่งข้อมูลเริ่มต้น)');
+        }
+      } catch (err) {
+        setSaveStatus('ไม่สามารถโหลดจาก Sheets ได้: ' + (err.message || err));
+      }
     }
 
     async function saveToGoogleSheets() {
@@ -1517,37 +1683,38 @@
       setSaveStatus('กำลังอัปโหลดรูปแปลนลง Drive และบันทึกข้อมูลลง Google Sheets...');
 
       try {
-        const preparedFloors = [];
         for (const f of floors) {
-          const copy = JSON.parse(JSON.stringify(f));
-          if (copy.imageData && copy.imageData.startsWith('data:image')) {
-            copy.imageData = await compressDataUrl(copy.imageData, 1600, 0.8);
+          if (f.imageData && f.imageData.startsWith('data:image') && !f.driveFileId) {
+            const compressed = await compressDataUrl(f.imageData, 1600, 0.8);
+            const upRes = await runGas('uploadFloorPlanToDrive', f.id, f.name, compressed, f.previousDriveFileId || '');
+            if (upRes && upRes.driveFileId) {
+              f.driveFileId = upRes.driveFileId;
+              f.previousDriveFileId = '';
+            }
           }
-          preparedFloors.push(copy);
         }
 
-        google.script.run
-          .withSuccessHandler(res => {
-            btn.disabled = false;
-            btn.textContent = 'บันทึกขึ้น Sheets';
-            if (res && res.sheetUrl) boundSheetUrl = res.sheetUrl;
-            if (res && Array.isArray(res.floors)) {
-              floors = res.floors;
-            }
-            const t = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
-            setSaveStatus(`บันทึกลง Google Sheets & Drive สำเร็จ (${t})`);
-            showToast('บันทึกข้อมูลและรูปแปลนขึ้น Cloud เรียบร้อยแล้ว');
-          })
-          .withFailureHandler(err => {
-            btn.disabled = false;
-            btn.textContent = 'บันทึกขึ้น Sheets';
-            showToast('บันทึกไม่สำเร็จ: ' + (err.message || err), 4000);
-          })
-          .saveWorkspaceData({ floors: preparedFloors });
+        const payload = {
+          floors: floors.map(f => ({
+            id: f.id,
+            name: f.name,
+            driveFileId: f.driveFileId || '',
+            rooms: f.rooms
+          }))
+        };
+
+        const res = await runGas('saveWorkspaceToSheets', payload);
+        if (res && res.spreadsheetUrl) boundSheetUrl = res.spreadsheetUrl;
+        await persistWorkspaceNow();
+        const t = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+        setSaveStatus(`บันทึกลง Google Sheets & Drive สำเร็จ (${t})`);
+        showToast('บันทึกข้อมูลและรูปแปลนขึ้น Cloud เรียบร้อยแล้ว');
       } catch (err) {
+        setSaveStatus('บันทึกขึ้น Sheets ไม่สำเร็จ: ' + (err.message || err));
+        showToast('บันทึกไม่สำเร็จ: ' + (err.message || err), 4000);
+      } finally {
         btn.disabled = false;
         btn.textContent = 'บันทึกขึ้น Sheets';
-        showToast('เตรียมข้อมูลไม่สำเร็จ: ' + err.message, 4000);
       }
     }
 

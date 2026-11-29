@@ -258,6 +258,17 @@ function getDriveImageBase64(driveFileId) {
 }
 
 /**
+ * ปัดเศษพิกัดเปอร์เซ็นต์ให้อยู่ในช่วงที่กำหนด โดยรองรับค่า 0 อย่างถูกต้อง
+ */
+function roundCoord_(val, fallback, min, max) {
+  if (val === '' || val === null || val === undefined) return fallback;
+  const num = Number(val);
+  if (!isFinite(num)) return fallback;
+  const clamped = Math.max(min, Math.min(max, num));
+  return Math.round(clamped * 10) / 10;
+}
+
+/**
  * บันทึกข้อมูลทุกชั้นและทุกห้องลง Google Sheets (ใช้ LockService ป้องกันการเขียนทับพร้อมกัน)
  */
 function saveWorkspaceToSheets(payload) {
@@ -274,6 +285,7 @@ function saveWorkspaceToSheets(payload) {
   try {
     const ss = getTargetSpreadsheet_();
     const { floorsSheet, roomsSheet } = ensureDatabaseSheets_(ss);
+    const folder = getTargetDriveFolder_();
     const nowIso = new Date().toISOString();
     const userEmail = getSafeUserEmail_();
 
@@ -297,18 +309,18 @@ function saveWorkspaceToSheets(payload) {
     const roomRows = [];
     payload.floors.forEach(f => {
       const list = Array.isArray(f.rooms) ? f.rooms : [];
-      list.forEach(r => {
+      list.forEach((r, idx) => {
         roomRows.push([
           String(f.id || ''),
           String(f.name || ''),
-          Number(r.id) || Date.now(),
+          String(r.id || ('r-' + Date.now() + '-' + idx)),
           String(r.code || ''),
           String(r.name || ''),
-          String(r.color || '#0284c7'),
-          Math.round(Number(r.x) || 0),
-          Math.round(Number(r.y) || 0),
-          Math.round(Number(r.w) || 100),
-          Math.round(Number(r.h) || 80),
+          String(r.color || '#2563eb'),
+          roundCoord_(r.x, 10, 0, 98),
+          roundCoord_(r.y, 10, 0, 98),
+          roundCoord_(r.w, 20, 2, 100),
+          roundCoord_(r.h, 15, 2, 100),
           String(r.grid || ''),
           String(r.phase || ''),
           String(r.checklist || ''),
@@ -331,7 +343,9 @@ function saveWorkspaceToSheets(payload) {
       savedAt: nowIso,
       floorCount: floorRows.length,
       roomCount: roomRows.length,
-      userEmail: userEmail
+      userEmail: userEmail,
+      spreadsheetUrl: ss.getUrl(),
+      folderUrl: folder.getUrl()
     };
   } finally {
     lock.releaseLock();
@@ -344,6 +358,7 @@ function saveWorkspaceToSheets(payload) {
 function loadWorkspaceFromSheets() {
   const ss = getTargetSpreadsheet_();
   const { floorsSheet, roomsSheet } = ensureDatabaseSheets_(ss);
+  const folder = getTargetDriveFolder_();
 
   const floorsLastRow = floorsSheet.getLastRow();
   if (floorsLastRow < 2) {
@@ -351,7 +366,8 @@ function loadWorkspaceFromSheets() {
       ok: true,
       hasData: false,
       floors: [],
-      spreadsheetUrl: ss.getUrl()
+      spreadsheetUrl: ss.getUrl(),
+      folderUrl: folder.getUrl()
     };
   }
 
@@ -366,7 +382,7 @@ function loadWorkspaceFromSheets() {
       id: id,
       name: String(row[1] || 'ไม่ระบุชื่อชั้น'),
       driveFileId: String(row[2] || '').trim(),
-      imageSrc: '',
+      imageData: '',
       rooms: []
     };
     floorMap[id] = floorObj;
@@ -381,14 +397,14 @@ function loadWorkspaceFromSheets() {
       const targetFloor = floorMap[floorId];
       if (!targetFloor) return;
       targetFloor.rooms.push({
-        id: Number(row[2]) || (Date.now() + idx),
+        id: String(row[2] || ('r-' + Date.now() + '-' + idx)).trim(),
         code: String(row[3] || `R${targetFloor.rooms.length + 1}`),
         name: String(row[4] || ''),
-        color: String(row[5] || '#0284c7'),
-        x: Number(row[6]) || 100,
-        y: Number(row[7]) || 100,
-        w: Number(row[8]) || 140,
-        h: Number(row[9]) || 90,
+        color: String(row[5] || '#2563eb'),
+        x: roundCoord_(row[6], 10, 0, 98),
+        y: roundCoord_(row[7], 10, 0, 98),
+        w: roundCoord_(row[8], 20, 2, 100),
+        h: roundCoord_(row[9], 15, 2, 100),
         grid: String(row[10] || ''),
         phase: String(row[11] || ''),
         checklist: String(row[12] || '')
@@ -401,7 +417,7 @@ function loadWorkspaceFromSheets() {
     try {
       const imgRes = getDriveImageBase64(floors[0].driveFileId);
       if (imgRes && imgRes.dataUrl) {
-        floors[0].imageSrc = imgRes.dataUrl;
+        floors[0].imageData = imgRes.dataUrl;
       }
     } catch (e) {
       // ข้ามหากไฟล์รูปถูกลบไปแล้ว
@@ -412,7 +428,8 @@ function loadWorkspaceFromSheets() {
     ok: true,
     hasData: floors.length > 0,
     floors: floors,
-    spreadsheetUrl: ss.getUrl()
+    spreadsheetUrl: ss.getUrl(),
+    folderUrl: folder.getUrl()
   };
 }
 
@@ -427,8 +444,8 @@ function analyzeFloorWithAiServer(req) {
 
   const provider = String(req.provider);
   const model = String(req.model);
-  const systemPrompt = String(req.systemPrompt || '');
-  const userInstruction = String(req.userInstruction || '');
+  const systemPrompt = String(req.systemPrompt || '').trim();
+  const userInstruction = String(req.userInstruction || '').trim() || 'วิเคราะห์แปลนสถาปัตยกรรมนี้และสร้างกรอบห้องเป็น JSON';
   const props = PropertiesService.getScriptProperties();
 
   // ใช้คีย์ที่ผู้ใช้กรอกชั่วคราว (ถ้ามี) หรือดึงคีย์ที่ซ่อนไว้หลังบ้านจาก Script Properties
@@ -461,12 +478,15 @@ function analyzeFloorWithAiServer(req) {
 
   if (provider === 'gemini') {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    const combinedPrompt = systemPrompt
+      ? `${systemPrompt}\n\nคำสั่งเพิ่มเติมจากผู้ใช้: ${userInstruction}`
+      : userInstruction;
     const body = {
       contents: [
         {
           role: 'user',
           parts: [
-            { text: `${systemPrompt}\n\nคำสั่งเพิ่มเติมจากผู้ใช้: ${userInstruction}` },
+            { text: combinedPrompt },
             { inlineData: { mimeType: mimeType, data: base64Data } }
           ]
         }
@@ -485,10 +505,10 @@ function analyzeFloorWithAiServer(req) {
                   code: { type: 'STRING' },
                   name: { type: 'STRING' },
                   color: { type: 'STRING' },
-                  x: { type: 'INTEGER' },
-                  y: { type: 'INTEGER' },
-                  w: { type: 'INTEGER' },
-                  h: { type: 'INTEGER' },
+                  x: { type: 'NUMBER' },
+                  y: { type: 'NUMBER' },
+                  w: { type: 'NUMBER' },
+                  h: { type: 'NUMBER' },
                   grid: { type: 'STRING' },
                   phase: { type: 'STRING' },
                   checklist: { type: 'STRING' }
@@ -523,7 +543,6 @@ function analyzeFloorWithAiServer(req) {
     const body = {
       model: model,
       max_tokens: 4096,
-      system: systemPrompt,
       messages: [
         {
           role: 'user',
@@ -541,6 +560,9 @@ function analyzeFloorWithAiServer(req) {
         }
       ]
     };
+    if (systemPrompt) {
+      body.system = systemPrompt;
+    }
 
     const res = UrlFetchApp.fetch(url, {
       method: 'post',
@@ -581,24 +603,27 @@ function analyzeFloorWithAiServer(req) {
       headers['X-Title'] = 'BIM Room Highlighter GAS';
     }
 
-    const body = {
-      model: model,
-      messages: [
-        { role: 'system', content: systemPrompt },
+    const messages = [];
+    if (systemPrompt) {
+      messages.push({ role: 'system', content: systemPrompt });
+    }
+    messages.push({
+      role: 'user',
+      content: [
+        { type: 'text', text: userInstruction },
         {
-          role: 'user',
-          content: [
-            { type: 'text', text: userInstruction },
-            {
-              type: 'image_url',
-              image_url: {
-                url: `data:${mimeType};base64,${base64Data}`,
-                detail: 'high'
-              }
-            }
-          ]
+          type: 'image_url',
+          image_url: {
+            url: `data:${mimeType};base64,${base64Data}`,
+            detail: 'high'
+          }
         }
       ]
+    });
+
+    const body = {
+      model: model,
+      messages: messages
     };
 
     if (provider === 'deepseek' || provider === 'openai') {
