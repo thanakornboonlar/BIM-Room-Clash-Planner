@@ -10,3 +10,9 @@
 
 3. **Keep `clasp push` Clean**:
    - Do not remove `.agents/**`, `AGENTS.md`, `GEMINI.md`, or `graphify-out/**` from `.claspignore`. Verify with `clasp.cmd status` before pushing to Google Apps Script.
+
+4. **UX/UI Design Principles (Responsive, Simple & Intuitive)**:
+   - **Responsive by Default**: Design all layouts, toolbars, modals, tables, and floor plan canvases to adapt smoothly across desktop, tablet, mobile, and embedded `<iframe>` viewports (such as Google Sites) without horizontal overflow (`min-w-0`, `flex-wrap`, `overflow-x-auto`).
+   - **Simple & Uncluttered**: Prioritize clear visual hierarchy, place primary actions close to the active workspace/point of work, avoid duplicate controls, and use progressive disclosure (popovers, drawers, contextual bars) for secondary options.
+   - **Easy to Understand**: Use concise, plain-language labels, clear status indicators (active, unsaved, loading, error), and iframe-safe in-app modals/toasts instead of browser `alert()`/`confirm()`/`prompt()`.
+   - **Space-Efficient Scaling**: Keep summaries, filters, and zone/tag lists compact as data scales so the main working canvas remains visible above the fold.
