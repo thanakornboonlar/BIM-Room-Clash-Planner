@@ -15,16 +15,40 @@
       background-color: #f8fafc;
       color: #0f172a;
     }
+    .cad-viewport {
+      position: relative;
+      overflow: hidden;
+      background-color: #e2e8f0;
+      background-image: radial-gradient(circle, rgba(100, 116, 139, 0.32) 1px, transparent 1px);
+      background-size: 16px 16px;
+      user-select: none;
+      touch-action: none;
+    }
+    .cad-viewport.is-panning {
+      cursor: grab;
+    }
+    .cad-viewport.is-panning.dragging-pan {
+      cursor: grabbing;
+    }
+    .cad-stage-transform {
+      transform-origin: 0 0;
+      will-change: transform;
+      display: inline-block;
+      position: relative;
+    }
     .plan-stage {
       position: relative;
-      width: 100%;
-      background-color: #f1f5f9;
+      background-color: #ffffff;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.14);
+      user-select: none;
+      overflow: hidden;
+    }
+    .plan-stage.is-empty-stage {
+      background-color: #f8fafc;
       background-image:
         linear-gradient(to right, rgba(148, 163, 184, 0.16) 1px, transparent 1px),
         linear-gradient(to bottom, rgba(148, 163, 184, 0.16) 1px, transparent 1px);
       background-size: 28px 28px;
-      user-select: none;
-      overflow: hidden;
     }
     .room-box {
       position: absolute;
@@ -59,6 +83,14 @@
       pointer-events: none;
       box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
     }
+    .room-box.label-hover-only .room-label {
+      opacity: 0;
+      transition: opacity 0.12s ease;
+    }
+    .room-box.label-hover-only:hover .room-label,
+    .room-box.label-hover-only.selected .room-label {
+      opacity: 1;
+    }
     .resize-handle {
       position: absolute;
       right: -5px;
@@ -70,6 +102,25 @@
       border: 2px solid #0f172a;
       cursor: nwse-resize;
       z-index: 40;
+      opacity: 0.35;
+      transition: opacity 0.12s ease;
+    }
+    .room-box:hover .resize-handle,
+    .room-box.selected .resize-handle {
+      opacity: 1;
+    }
+    .inspector-drawer {
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+    }
+    .inspector-drawer.drawer-closed {
+      transform: translateX(106%);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .inspector-drawer.drawer-open {
+      transform: translateX(0);
+      opacity: 1;
+      pointer-events: auto;
     }
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
@@ -77,65 +128,118 @@
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- Top Header -->
+  <!-- Top Header (Row 1: Unified Compact Global + Context Bar) -->
   <header class="bg-white border-b border-slate-200 sticky top-0 z-40">
-    <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex items-center gap-3">
-        <div class="w-9 h-9 rounded-lg bg-slate-900 text-white flex items-center justify-center font-bold text-sm shrink-0">
+    <div class="max-w-[1920px] mx-auto px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
+      <!-- Left: Brand + Hub/Workspace Context -->
+      <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+        <div class="w-7 h-7 rounded-md bg-slate-900 text-white flex items-center justify-center font-bold text-[11px] shrink-0" title="BIM Room Highlighter &amp; Clash Sequence Planner">
           BIM
         </div>
-        <div>
-          <div class="flex items-center gap-2 flex-wrap">
-            <h1 class="text-base font-semibold text-slate-900 leading-tight">
-              Interactive Room Highlighter &amp; Clash Sequence Planner
-            </h1>
-            <span id="appVersionBadge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
-              v2.2.1
-            </span>
+        <span id="appVersionBadge" class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
+          v2.4.0
+        </span>
+
+        <!-- Shown in Hub View -->
+        <div id="hubHeaderContext" class="hidden items-center gap-2 ml-1">
+          <span class="text-xs font-semibold text-slate-800">Project Hub — โครงการทั้งหมด</span>
+          <button id="btnNavWorkspace" type="button" onclick="switchMainView('workspace')" class="px-2.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition">
+            กลับหน้าแปลน →
+          </button>
+        </div>
+
+        <!-- Shown in Workspace View -->
+        <div id="wsHeaderContext" class="flex flex-wrap items-center gap-1.5 min-w-0">
+          <button id="btnBackToHub" type="button" onclick="switchMainView('hub')" class="px-2 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium transition whitespace-nowrap" title="กลับหน้า Project Hub เพื่อดูทุกโครงการ">
+            ← ทุกโครงการ
+          </button>
+          <span class="text-slate-300 text-xs">/</span>
+          <select id="wsProjectSelect" onchange="onWorkspaceProjectSelect(this.value)" class="px-2 py-1 text-xs bg-white border border-slate-300 rounded-md font-semibold text-slate-800 max-w-[180px] truncate" aria-label="เลือกโครงการ"></select>
+          <span class="text-slate-300 text-xs">/</span>
+          <select id="wsBuildingSelect" onchange="onWorkspaceBuildingSelect(this.value)" class="px-2 py-1 text-xs bg-white border border-slate-300 rounded-md font-semibold text-slate-800 max-w-[180px] truncate" aria-label="เลือกอาคาร"></select>
+
+          <div id="btnBuildingMenuWrap" class="header-dd-wrap relative inline-flex">
+            <button id="btnBuildingMenu" type="button" onclick="toggleHeaderMenu('menuBuildingDropdown', event)" class="px-2 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium transition whitespace-nowrap" title="เพิ่ม / แก้ไข / ลบอาคาร">
+              ⋯ อาคาร
+            </button>
+            <div id="menuBuildingDropdown" class="header-dd-menu hidden absolute left-0 top-full mt-1.5 w-52 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 z-50 flex-col gap-0.5 text-xs">
+              <div class="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">จัดการอาคาร</div>
+              <button id="btnAddBuilding" type="button" onclick="closeAllHeaderMenus(); openBuildingModal(false)" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 font-medium">
+                + เพิ่มอาคารใหม่
+              </button>
+              <button id="btnEditBuilding" type="button" onclick="closeAllHeaderMenus(); openBuildingModal(true)" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 font-medium">
+                ✎ แก้ไข / ลบอาคารนี้
+              </button>
+            </div>
           </div>
-          <p class="text-xs text-slate-500">
-            จัดการหลายโครงการและหลายอาคาร แบ่งโซนตามแนวเสา (Grid Line) สำหรับตรวจโมเดล Revit / Navisworks
-          </p>
         </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
-        <!-- Main View Switcher -->
-        <div id="mainViewSwitchWrap" class="inline-flex rounded-lg border border-slate-200 bg-slate-100 p-0.5">
-          <button id="btnNavHub" type="button" onclick="switchMainView('hub')" class="px-2.5 py-1 rounded-md text-xs font-medium transition">
-            Project Hub
+      <!-- Right: Primary Cloud / AI Actions + Grouped Share/Export & Settings Dropdowns -->
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span id="unsavedBadge" class="hidden items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 border border-amber-200 text-amber-700 whitespace-nowrap">
+          ● ยังไม่บันทึก
+        </span>
+        <button id="btnOpenAi" type="button" onclick="openAiModal()" class="px-2.5 py-1 rounded-md bg-violet-600 hover:bg-violet-700 text-white text-xs font-medium transition whitespace-nowrap">
+          ✨ AI วิเคราะห์
+        </button>
+        <button id="btnGasSave" type="button" onclick="saveCurrentBuildingToCloud()" class="hidden px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition whitespace-nowrap" title="บันทึกอาคารนี้ขึ้น Google Sheets &amp; Drive (Ctrl+S)">
+          💾 บันทึก (Ctrl+S)
+        </button>
+
+        <!-- Grouped Share / Export Menu -->
+        <div id="btnExportMenuWrap" class="header-dd-wrap relative inline-flex">
+          <button id="btnExportMenu" type="button" onclick="toggleHeaderMenu('menuExportDropdown', event)" class="px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium transition whitespace-nowrap">
+            📤 แชร์ / ส่งออก ▾
           </button>
-          <button id="btnNavWorkspace" type="button" onclick="switchMainView('workspace')" class="px-2.5 py-1 rounded-md text-xs font-medium transition">
-            Workspace แปลน
-          </button>
+          <div id="menuExportDropdown" class="header-dd-menu hidden absolute right-0 top-full mt-1.5 w-60 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 z-50 flex-col gap-0.5 text-xs">
+            <div class="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">แชร์ &amp; ฝังเว็บไซต์</div>
+            <button id="btnShareLink" type="button" onclick="closeAllHeaderMenus(); openShareModal()" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 font-medium">
+              🔗 ลิงก์ Viewer (ดูอย่างเดียว)
+            </button>
+            <button id="btnExportSites" type="button" onclick="closeAllHeaderMenus(); openGoogleSitesExportModal()" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-emerald-50 text-emerald-700 font-semibold">
+              🌐 ส่งออก / ฝัง Google Sites
+            </button>
+            <div class="my-1 border-t border-slate-100"></div>
+            <div class="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">ส่งออก / นำเข้าข้อมูล</div>
+            <div class="px-1.5 py-1 flex items-center gap-1">
+              <button type="button" onclick="closeAllHeaderMenus(); exportCurrentFloorCsv()" class="flex-1 px-1.5 py-1 rounded bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-medium text-center">📊 CSV ชั้น</button>
+              <button type="button" onclick="closeAllHeaderMenus(); exportCurrentBuildingCsv()" class="flex-1 px-1.5 py-1 rounded bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-medium text-center">CSV อาคาร</button>
+              <button type="button" onclick="closeAllHeaderMenus(); exportCurrentProjectCsv()" class="flex-1 px-1.5 py-1 rounded bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-medium text-center">โครงการ</button>
+            </div>
+            <button id="btnExportJson" type="button" onclick="closeAllHeaderMenus(); exportJsonFile()" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 font-medium">
+              ⬇ Export JSON (อาคารนี้)
+            </button>
+            <label id="lblImportJson" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 font-medium cursor-pointer block">
+              ⬆ Import JSON
+              <input type="file" id="importJsonInput" accept=".json,application/json" class="hidden" onchange="closeAllHeaderMenus(); importJsonFile(event)" />
+            </label>
+            <button id="btnGasOpenSheet" type="button" onclick="closeAllHeaderMenus(); openBoundGoogleSheet()" class="hidden w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 font-medium border-t border-slate-100 mt-1 pt-2">
+              📄 เปิด Google Sheet
+            </button>
+          </div>
         </div>
 
-        <!-- Cloud Sync Buttons (Visible when running in Google Apps Script) -->
-        <button id="btnEditorAuth" type="button" onclick="onEditorAuthButtonClick()" class="hidden px-2.5 py-1.5 rounded-lg border text-xs font-medium transition">
-          🔒 ล็อกสิทธิ์แก้ไข
-        </button>
-        <button id="btnGasOpenSheet" type="button" onclick="openBoundGoogleSheet()" class="hidden px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium transition">
-          เปิด Sheet
-        </button>
-        <button id="btnShareLink" type="button" onclick="openShareModal()" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium transition">
-          ลิงก์ Viewer
-        </button>
-        <button id="btnOpenAi" type="button" onclick="openAiModal()" class="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-medium transition">
-          AI วิเคราะห์ &amp; ไฮไลต์ห้อง
-        </button>
-        <button id="btnExportSites" type="button" onclick="openGoogleSitesExportModal()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition">
-          ส่งออก / ฝัง Google Sites
-        </button>
-        <button id="btnExportJson" type="button" onclick="exportJsonFile()" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium transition">
-          Export JSON
-        </button>
-        <label id="lblImportJson" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium cursor-pointer transition">
-          Import JSON
-          <input type="file" id="importJsonInput" accept=".json,application/json" class="hidden" onchange="importJsonFile(event)" />
-        </label>
-        <button id="btnResetDefault" type="button" onclick="resetAllDefaultData()" class="px-3 py-1.5 rounded-lg bg-white border border-rose-200 hover:bg-rose-50 text-rose-600 text-xs font-medium transition">
-          รีเซ็ตข้อมูลเริ่มต้น
-        </button>
+        <!-- Grouped Settings / Passcode / Viewer / Reset Menu -->
+        <div id="btnSettingsMenuWrap" class="header-dd-wrap relative inline-flex">
+          <button id="btnSettingsMenu" type="button" onclick="toggleHeaderMenu('menuSettingsDropdown', event)" class="px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium transition whitespace-nowrap" title="สิทธิ์แก้ไข, โหมด Viewer และรีเซ็ตข้อมูล">
+            ⚙ ▾
+          </button>
+          <div id="menuSettingsDropdown" class="header-dd-menu hidden absolute right-0 top-full mt-1.5 w-64 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 z-50 flex-col gap-0.5 text-xs">
+            <div class="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">สิทธิ์แก้ไข &amp; มุมมอง</div>
+            <button id="btnEditorAuth" type="button" onclick="closeAllHeaderMenus(); onEditorAuthButtonClick()" class="hidden w-full text-left px-2.5 py-1.5 rounded-lg border text-xs font-medium transition mb-1">
+              🔒 ล็อกสิทธิ์แก้ไข
+            </button>
+            <label id="lblViewerToggle" class="w-full px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 font-medium cursor-pointer flex items-center justify-between gap-2">
+              <span>👁 โหมด Viewer (อ่านอย่างเดียว)</span>
+              <input id="viewerModeCheckbox" type="checkbox" onchange="setViewerMode(this.checked)" class="rounded border-slate-300" />
+            </label>
+            <div class="my-1 border-t border-slate-100"></div>
+            <button id="btnResetDefault" type="button" onclick="resetAllDefaultData()" class="w-full text-left px-2.5 py-1.5 rounded-lg bg-white hover:bg-rose-50 text-rose-600 font-medium transition">
+              ↺ รีเซ็ตข้อมูลเริ่มต้น
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   </header>
@@ -165,106 +269,112 @@
        ========================================================= -->
   <div id="viewWorkspace" class="flex-1 flex flex-col">
 
-    <!-- Breadcrumb + Building & Floor Bar -->
-    <div class="bg-slate-50 border-b border-slate-200">
-      <div class="max-w-[1600px] mx-auto px-4 py-2 flex flex-col gap-2">
-        <!-- Row 1: Project & Building Breadcrumb -->
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <div class="flex flex-wrap items-center gap-2">
-            <button id="btnBackToHub" type="button" onclick="switchMainView('hub')" class="px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium transition">
-              ← ทุกโครงการ
+    <!-- Row 2: Slim Unified Floor + Zone + Canvas Action Strip -->
+    <div id="workspaceActionStrip" class="bg-slate-50 border-b border-slate-200">
+      <div class="max-w-[1920px] mx-auto px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
+        <!-- Left: Tree Toggle + Floor Tabs + Floor Dropdown + Inline Zone Chips -->
+        <div class="flex flex-wrap items-center gap-1.5 flex-1 min-w-0">
+          <button id="btnToggleTree" type="button" onclick="toggleTreeDrawer()" class="px-2 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition whitespace-nowrap shrink-0" title="เปิด/ปิดรายการอาคารและชั้นด้านซ้าย">
+            ≡
+          </button>
+
+          <div class="flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full" id="floorTabsContainer"></div>
+
+          <div id="floorEditControls" class="inline-flex items-center gap-1 shrink-0">
+            <button type="button" onclick="addNewFloor()" class="px-2 py-1 rounded-md bg-white border border-dashed border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition" title="เพิ่มชั้นใหม่">
+              +
             </button>
-            <span class="text-slate-400 text-xs">/</span>
-            <select id="wsProjectSelect" onchange="onWorkspaceProjectSelect(this.value)" class="px-2.5 py-1 text-xs bg-white border border-slate-300 rounded-md font-medium text-slate-800 max-w-[240px]"></select>
-            <span class="text-slate-400 text-xs">/</span>
-            <select id="wsBuildingSelect" onchange="onWorkspaceBuildingSelect(this.value)" class="px-2.5 py-1 text-xs bg-white border border-slate-300 rounded-md font-medium text-slate-800 max-w-[240px]"></select>
-            <button id="btnAddBuilding" type="button" onclick="openBuildingModal(false)" class="px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium transition">
-              + อาคาร
-            </button>
-            <button id="btnEditBuilding" type="button" onclick="openBuildingModal(true)" class="px-2 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-slate-600 text-xs font-medium transition" title="แก้ไขหรือลบอาคารนี้">
-              ✎ แก้อาคาร
-            </button>
+            <div class="header-dd-wrap relative inline-flex">
+              <button id="btnFloorMenu" type="button" onclick="toggleHeaderMenu('menuFloorDropdown', event)" class="px-2 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium transition whitespace-nowrap">
+                จัดการชั้น ▾
+              </button>
+              <div id="menuFloorDropdown" class="header-dd-menu hidden absolute left-0 top-full mt-1.5 w-64 bg-white border border-slate-200 rounded-xl shadow-xl p-2 z-50 flex-col gap-1 text-xs">
+                <div class="px-1.5 text-[10px] font-bold uppercase tracking-wide text-slate-400">ชื่อชั้นปัจจุบัน</div>
+                <input id="floorNameInput" type="text" class="w-full px-2.5 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-400" placeholder="ชื่อชั้น..." oninput="renameActiveFloor(this.value)" />
+                <label class="w-full text-left px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white font-medium cursor-pointer transition text-center mt-1 block">
+                  🖼 อัปโหลดรูปแปลนชั้นนี้
+                  <input type="file" id="planUploadInput" accept="image/png,image/jpeg,image/webp" class="hidden" onchange="closeAllHeaderMenus(); handlePlanUpload(event)" />
+                </label>
+                <button type="button" onclick="closeAllHeaderMenus(); addNewFloor()" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 font-medium">
+                  + เพิ่มชั้นใหม่
+                </button>
+                <div class="my-0.5 border-t border-slate-100"></div>
+                <button type="button" onclick="closeAllHeaderMenus(); deleteActiveFloor()" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-rose-50 text-rose-600 font-medium">
+                  🗑 ลบชั้นนี้
+                </button>
+              </div>
+            </div>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2">
-            <span id="unsavedBadge" class="hidden items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-amber-50 border border-amber-200 text-amber-700">
-              ● มีการแก้ไขยังไม่บันทึกขึ้น Sheets
-            </span>
-            <button id="btnGasSave" type="button" onclick="saveCurrentBuildingToCloud()" class="hidden px-3 py-1 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition" title="บันทึกอาคารนี้ขึ้น Google Sheets &amp; Drive (Ctrl+S)">
-              💾 บันทึกอาคารนี้ (Ctrl+S)
+          <!-- Inline Zone Filter Strip (shown automatically when zones exist) -->
+          <div id="zoneKpiSection" class="hidden items-center gap-1 min-w-0 pl-1.5 border-l border-slate-300">
+            <button id="btnZoneAllChip" type="button" data-zone-filter="ALL" class="shrink-0 px-2 py-1 rounded-md border text-[11px] font-semibold transition flex items-center gap-1">
+              ทุกโซน
             </button>
-            <label id="lblViewerToggle" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white border border-slate-300 text-xs font-medium text-slate-700 cursor-pointer">
-              <input id="viewerModeCheckbox" type="checkbox" onchange="setViewerMode(this.checked)" class="rounded border-slate-300" />
-              โหมด Viewer
-            </label>
+            <button type="button" onclick="scrollZoneStrip(-1)" class="shrink-0 w-5 h-6 rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 text-[11px] font-bold flex items-center justify-center" title="เลื่อนซ้าย">‹</button>
+            <div id="zoneKpiStrip" class="flex items-center gap-1 overflow-x-auto no-scrollbar max-w-[260px] md:max-w-[360px] xl:max-w-[440px] py-0.5"></div>
+            <button type="button" onclick="scrollZoneStrip(1)" class="shrink-0 w-5 h-6 rounded border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 text-[11px] font-bold flex items-center justify-center" title="เลื่อนขวา">›</button>
+            <button id="btnZonePopoverToggle" type="button" onclick="toggleZonePopover()" class="px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-medium whitespace-nowrap transition">
+              ดูทั้งหมด
+            </button>
           </div>
         </div>
 
-        <!-- Row 2: Floor Switcher -->
-        <div class="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-slate-200/80">
-          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-1 min-w-0">
-            <button id="btnToggleTree" type="button" onclick="toggleTreeDrawer()" class="px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium transition whitespace-nowrap shrink-0">
-              ≡ รายการอาคาร/ชั้น
+        <!-- Right: Room & Canvas Primary Actions -->
+        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+          <button id="btnAddRoom" type="button" onclick="addNewRoom()" class="px-2.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition whitespace-nowrap">
+            + เพิ่มห้อง
+          </button>
+
+          <div id="btnToolsMenuWrap" class="header-dd-wrap relative inline-flex">
+            <button id="btnToolsMenu" type="button" onclick="toggleHeaderMenu('menuToolsDropdown', event)" class="px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium transition whitespace-nowrap">
+              เครื่องมือ ▾
             </button>
-            <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar" id="floorTabsContainer"></div>
+            <div id="menuToolsDropdown" class="header-dd-menu hidden absolute right-0 top-full mt-1.5 w-60 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 z-50 flex-col gap-0.5 text-xs">
+              <div class="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">จัดเรียง &amp; การแสดงผล</div>
+              <button id="btnAutoSortRooms" type="button" onclick="closeAllHeaderMenus(); autoSortRoomsTopToBottom()" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 font-medium">
+                ⇅ เรียงลำดับบนลงล่าง
+              </button>
+              <button id="btnAutoSortByZone" type="button" onclick="closeAllHeaderMenus(); autoSortRoomsByZone()" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 font-medium" title="เรียงรหัสแยกตาม Zone เช่น ZA-R1">
+                🏷 เรียงแยกโซน ZA-R1
+              </button>
+              <div class="my-1 border-t border-slate-100"></div>
+              <button id="btnToggleHighlights" type="button" onclick="closeAllHeaderMenus(); toggleHighlightVisibility()" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 font-medium">
+                ซ่อนกรอบสี
+              </button>
+              <label class="w-full px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 font-medium cursor-pointer flex items-center justify-between gap-2">
+                <span>แสดงป้าย ZA·R1 บนแปลน</span>
+                <input id="chkShowZoneBadge" type="checkbox" checked onchange="toggleShowZonePrefix(this.checked)" class="rounded border-slate-300" />
+              </label>
+            </div>
           </div>
-          <div id="floorEditControls" class="flex flex-wrap items-center gap-2">
-            <input id="floorNameInput" type="text" class="px-2.5 py-1 text-xs bg-white border border-slate-300 rounded-md w-40 focus:outline-none focus:ring-2 focus:ring-slate-400" placeholder="ชื่อชั้น..." oninput="renameActiveFloor(this.value)" />
-            <label class="px-2.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium cursor-pointer transition">
-              อัปโหลดรูปแปลนชั้นนี้
-              <input type="file" id="planUploadInput" accept="image/png,image/jpeg,image/webp" class="hidden" onchange="handlePlanUpload(event)" />
-            </label>
-            <button type="button" onclick="addNewFloor()" class="px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium transition">
-              + เพิ่มชั้นใหม่
-            </button>
-            <button type="button" onclick="deleteActiveFloor()" class="px-2.5 py-1 rounded-md bg-white border border-rose-200 hover:bg-rose-50 text-rose-600 text-xs font-medium transition">
-              ลบชั้นนี้
-            </button>
-          </div>
+
+          <button id="btnToggleInspector" type="button" onclick="toggleInspectorDrawer()" class="px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 text-xs font-semibold transition whitespace-nowrap" title="เปิด/ปิดลิ้นชักรายละเอียดห้องที่เลือก">
+            รายละเอียดห้อง
+          </button>
+          <button id="btnCanvasFullscreen" type="button" onclick="toggleCanvasFullscreen()" class="px-2.5 py-1 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition flex items-center gap-1 whitespace-nowrap" title="ขยายแปลนเต็มหน้าจอ (กด F)">
+            <span>⛶</span>
+            <span>เต็มจอ (F)</span>
+          </button>
         </div>
       </div>
     </div>
 
     <!-- Main Workspace Grid -->
-    <main class="max-w-[1600px] w-full mx-auto px-4 py-4 flex-1 flex flex-col gap-4">
-      <!-- Compact Single-Row Zone Progress & Filter Strip -->
-      <section id="zoneKpiSection" class="hidden flex-col gap-2">
-        <div class="bg-white border border-slate-200 rounded-xl shadow-sm px-2.5 py-2 flex flex-wrap lg:flex-nowrap items-center gap-2">
-          <button id="btnZoneAllChip" type="button" data-zone-filter="ALL" class="shrink-0 px-3 py-1.5 rounded-lg border text-xs font-semibold transition flex items-center gap-1.5">
-            ทุกโซน
-          </button>
-
-          <div class="flex items-center gap-1 flex-1 min-w-0">
-            <button type="button" onclick="scrollZoneStrip(-1)" class="shrink-0 w-7 h-7 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center" title="เลื่อนซ้าย">‹</button>
-            <div id="zoneKpiStrip" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-1 min-w-0 py-0.5"></div>
-            <button type="button" onclick="scrollZoneStrip(1)" class="shrink-0 w-7 h-7 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center" title="เลื่อนขวา">›</button>
-          </div>
-
-          <div class="flex items-center gap-2.5 shrink-0 pl-2 border-l border-slate-200">
-            <button id="btnZonePopoverToggle" type="button" onclick="toggleZonePopover()" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-medium whitespace-nowrap transition">
-              ดูทั้งหมด
-            </button>
-            <label class="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer whitespace-nowrap">
-              <input id="chkShowZoneBadge" type="checkbox" checked onchange="toggleShowZonePrefix(this.checked)" class="rounded border-slate-300" />
-              <span>ป้าย ZA·R1</span>
-            </label>
-          </div>
+    <main class="max-w-[1920px] w-full mx-auto px-3 py-2.5 flex-1 flex flex-col gap-2.5">
+      <!-- Collapsible All-Zones Popover Grid (Triggered from Row 2 'ดูทั้งหมด') -->
+      <div id="zonePopoverWrap" class="hidden bg-white border border-slate-200 rounded-xl shadow-md p-3 flex-col gap-2">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+          <span class="text-xs font-semibold text-slate-800">ทุกโซนในชั้นนี้ — คลิกเพื่อกรอง</span>
+          <button type="button" onclick="toggleZonePopover(false)" class="text-xs text-slate-500 hover:text-slate-900 font-medium">ปิด</button>
         </div>
+        <div id="zonePopoverGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2"></div>
+      </div>
 
-        <!-- Collapsible All-Zones Popover Grid -->
-        <div id="zonePopoverWrap" class="hidden bg-white border border-slate-200 rounded-xl shadow-md p-3 flex-col gap-2">
-          <div class="flex items-center justify-between border-b border-slate-100 pb-2">
-            <span class="text-xs font-semibold text-slate-800">ทุกโซนในชั้นนี้ — คลิกเพื่อกรอง</span>
-            <button type="button" onclick="toggleZonePopover(false)" class="text-xs text-slate-500 hover:text-slate-900 font-medium">ปิด</button>
-          </div>
-          <div id="zonePopoverGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2"></div>
-        </div>
-      </section>
-
-      <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+      <div id="workspaceStudio" class="relative flex flex-col xl:flex-row gap-3 items-stretch min-w-0">
 
         <!-- Collapsible Left Tree Drawer (for Multi-Building / Multi-Floor navigation) -->
-        <aside id="treeDrawer" class="hidden xl:col-span-3 bg-white border border-slate-200 rounded-xl shadow-sm p-3 flex-col gap-2">
+        <aside id="treeDrawer" class="hidden xl:w-[270px] shrink-0 bg-white border border-slate-200 rounded-xl shadow-sm p-3 flex-col gap-2">
           <div class="flex items-center justify-between border-b border-slate-100 pb-2">
             <h2 class="text-xs font-semibold text-slate-800">โครงสร้างอาคารและชั้น</h2>
             <button type="button" onclick="toggleTreeDrawer()" class="text-xs text-slate-400 hover:text-slate-700">ซ่อน</button>
@@ -272,59 +382,110 @@
           <div id="treeDrawerBody" class="flex flex-col gap-2 max-h-[540px] overflow-y-auto"></div>
         </aside>
 
-        <!-- Center: Plan Canvas -->
-        <section id="canvasCol" class="xl:col-span-8 bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col">
-          <div class="px-4 py-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-white">
-            <div class="flex items-center gap-2 flex-wrap">
-              <span class="text-xs font-semibold text-slate-800" id="activeFloorBadge">ชั้น 1 (1st Floor)</span>
-              <span class="text-xs text-slate-400">|</span>
-              <span id="canvasHelpHint" class="text-xs text-slate-500">คลิกลากกรอบเพื่อย้าย • ดึงมุมขวาล่างเพื่อปรับขนาด</span>
+        <!-- Center: Full-Width Plan Canvas -->
+        <section id="canvasCol" class="flex-1 min-w-0 w-full bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col relative">
+          <!-- Floating Top Bar (Visible ONLY in Fullscreen Focus Mode) -->
+          <div id="canvasFullscreenBar" class="hidden absolute top-3 left-3 right-3 z-30 items-center justify-between gap-2 pointer-events-none">
+            <div class="pointer-events-auto bg-white/95 backdrop-blur border border-slate-200 shadow-lg rounded-xl px-3 py-1.5 flex flex-wrap items-center gap-2 text-xs">
+              <span class="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[10px] font-bold">FOCUS CAD</span>
+              <span id="fsFloorBadge" class="font-semibold text-slate-800">ชั้น 1 (1st Floor)</span>
+              <span class="text-slate-300">|</span>
+              <button id="btnFsAddRoom" type="button" onclick="addNewRoom()" class="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-medium">+ เพิ่มกรอบ</button>
+              <button type="button" onclick="toggleInspectorDrawer()" class="px-2 py-0.5 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-semibold">รายละเอียดห้อง</button>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-              <button id="btnAddRoom" type="button" onclick="addNewRoom()" class="px-2.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition">
-                + เพิ่มกรอบห้องใหม่
-              </button>
-              <button id="btnAutoSortRooms" type="button" onclick="autoSortRoomsTopToBottom()" class="px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium transition">
-                เรียงลำดับบนลงล่างอัตโนมัติ
-              </button>
-              <button id="btnAutoSortByZone" type="button" onclick="autoSortRoomsByZone()" class="px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium transition" title="เรียงรหัสแยกตาม Zone เช่น ZA-R1">
-                เรียงแยกโซน ZA-R1
-              </button>
-              <button id="btnToggleHighlights" type="button" onclick="toggleHighlightVisibility()" class="px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium transition">
-                ซ่อนกรอบสี
-              </button>
-            </div>
+            <button type="button" onclick="toggleCanvasFullscreen(false)" class="pointer-events-auto px-3 py-1.5 rounded-xl bg-slate-900/95 hover:bg-slate-800 text-white text-xs font-semibold shadow-lg backdrop-blur">
+              ✕ ออกจากเต็มจอ (Esc)
+            </button>
           </div>
 
-          <!-- Stage -->
-          <div class="p-3 bg-slate-100">
-            <div id="planStage" class="plan-stage rounded-lg border border-slate-300 min-h-[460px] flex items-center justify-center">
-              <img id="planImg" alt="Floor Plan" class="w-full h-auto block pointer-events-none select-none hidden" />
-              <div id="planPlaceholder" class="text-center px-6 py-16 text-slate-500 pointer-events-none">
-                <div class="text-sm font-semibold text-slate-700 mb-1">ยังไม่ได้อัปโหลดรูปแปลนสำหรับชั้นนี้</div>
-                <p class="text-xs text-slate-500 max-w-md mx-auto">
-                  กดปุ่ม <strong>"อัปโหลดรูปแปลนชั้นนี้"</strong> ด้านบนเพื่อนำเข้ารูปแปลน PNG/JPG (แนะนำ 300 DPI)
-                  หรือสามารถลากปรับตำแหน่งกรอบไฮไลต์บนพื้นที่ตารางนี้ก่อนได้ทันที
-                </p>
+          <!-- Interactive Zoom / Pan CAD Viewport -->
+          <div id="cadViewport" class="cad-viewport relative w-full h-[74vh] min-h-[520px] lg:h-[80vh]">
+            <div id="cadStageTransform" class="cad-stage-transform">
+              <div id="planStage" class="plan-stage is-empty-stage rounded-md border border-slate-300 flex items-center justify-center" style="width:1120px;height:640px;">
+                <img id="planImg" alt="Floor Plan" class="w-full h-full block pointer-events-none select-none hidden" />
+                <div id="planPlaceholder" class="text-center px-6 py-16 text-slate-500 pointer-events-none">
+                  <div class="text-sm font-semibold text-slate-700 mb-1">ยังไม่ได้อัปโหลดรูปแปลนสำหรับชั้นนี้</div>
+                  <p class="text-xs text-slate-500 max-w-md mx-auto">
+                    เปิดเมนู <strong>"จัดการชั้น ▾ → อัปโหลดรูปแปลนชั้นนี้"</strong> ด้านบนเพื่อนำเข้ารูปแปลน PNG/JPG (แนะนำ 300 DPI)
+                    หรือสามารถลากปรับตำแหน่งกรอบไฮไลต์บนพื้นที่ตารางนี้ก่อนได้ทันที
+                  </p>
+                </div>
+                <div id="overlayLayer" class="absolute inset-0"></div>
               </div>
-              <div id="overlayLayer" class="absolute inset-0"></div>
+            </div>
+
+            <!-- Floating Top-Left Hint Chip -->
+            <div id="cadHintChip" class="hidden sm:flex absolute top-3 left-3 z-20 px-2.5 py-1 rounded-lg bg-white/90 backdrop-blur border border-slate-200 shadow-sm text-[11px] text-slate-600 items-center gap-2 pointer-events-none">
+              <span id="canvasHelpHint">คลิกซ้ายลากกรอบเพื่อย้าย • ดึงมุมขวาล่างปรับขนาด</span>
+              <span class="text-slate-300">|</span>
+              <span>ล้อเมาส์: ซูม · Space+ลาก: เลื่อนแปลน</span>
+            </div>
+
+            <!-- Floating Bottom-Right CAD View Control Dock -->
+            <div id="canvasDock" class="absolute bottom-3 right-3 z-30 bg-white/95 backdrop-blur border border-slate-200 shadow-lg rounded-xl px-2.5 py-1.5 flex flex-wrap items-center gap-2 text-xs max-w-[calc(100%-24px)]">
+              <button id="btnPanTool" type="button" onclick="togglePanTool()" class="px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-medium flex items-center gap-1 transition" title="สลับโหมดมือลากแปลน (หรือกด Space ค้าง)">
+                ✋ <span class="hidden sm:inline">ลากแปลน</span>
+              </button>
+
+              <div class="h-4 w-px bg-slate-200"></div>
+
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="stepCanvasZoom(-0.2)" class="w-6 h-6 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 font-bold flex items-center justify-center" title="ซูมออก">−</button>
+                <span id="canvasZoomLabel" class="w-11 text-center font-mono font-semibold text-slate-800 tabular-nums">100%</span>
+                <button type="button" onclick="stepCanvasZoom(0.2)" class="w-6 h-6 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 font-bold flex items-center justify-center" title="ซูมเข้า">+</button>
+                <button type="button" onclick="fitCanvasToViewport()" class="px-2 py-1 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-medium text-slate-700" title="ย่อ/ขยายให้พอดีหน้าต่าง">
+                  Fit
+                </button>
+                <button type="button" onclick="setCanvasZoom(1)" class="px-2 py-1 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-medium text-slate-700" title="ขนาดจริง 100%">
+                  1:1
+                </button>
+              </div>
+
+              <div class="h-4 w-px bg-slate-200 hidden sm:block"></div>
+
+              <label class="flex items-center gap-1.5 text-[11px] text-slate-600" title="ปรับความโปร่งใสสีกรอบ เพื่อให้ตัวหนังสือ CAD ข้างล่างคมชัด">
+                <span>ความทึบ</span>
+                <input id="canvasOpacityRange" type="range" min="8" max="45" value="18" oninput="setHighlightOpacity(this.value)" class="w-16 accent-slate-900 cursor-pointer" />
+                <span id="canvasOpacityLabel" class="font-mono w-7 text-right">18%</span>
+              </label>
+
+              <div class="h-4 w-px bg-slate-200 hidden md:block"></div>
+
+              <select id="canvasLabelDensity" onchange="setCanvasLabelDensity(this.value)" class="px-2 py-1 rounded border border-slate-200 bg-slate-50 text-[11px] font-medium text-slate-700" aria-label="รูปแบบป้ายชื่อห้องบนแปลน">
+                <option value="full">ป้าย: เต็ม</option>
+                <option value="compact">ป้าย: ย่อ (R1)</option>
+                <option value="hover">ป้าย: ชี้เพื่อดู</option>
+              </select>
+
+              <button type="button" onclick="toggleCanvasFullscreen()" class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold transition" title="ขยายเต็มจอ (F)">
+                ⛶
+              </button>
             </div>
           </div>
 
           <!-- Status Footer -->
-          <div class="px-4 py-2 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
-            <span id="saveStatusText">พร้อมใช้งาน (Auto-Save ในเบราว์เซอร์เปิดอยู่)</span>
+          <div class="px-3 py-1.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
+              <span class="font-semibold text-slate-700" id="activeFloorBadge">ชั้น 1 (1st Floor)</span>
+              <span class="text-slate-300">|</span>
+              <span id="saveStatusText">พร้อมใช้งาน (Auto-Save ในเบราว์เซอร์เปิดอยู่)</span>
+            </div>
             <span id="roomCountText">จำนวนห้อง: 0 ห้อง</span>
           </div>
         </section>
 
-        <!-- Right: Room Inspector Panel -->
-        <aside id="inspectorCol" class="xl:col-span-4 bg-white border border-slate-200 rounded-xl shadow-sm p-4 flex flex-col gap-3">
+        <!-- Right: Slide-over Room Inspector Drawer (Never shrinks canvas!) -->
+        <aside id="inspectorCol" class="inspector-drawer drawer-closed fixed lg:absolute top-0 right-0 bottom-0 w-full max-w-[380px] z-30 bg-white/98 backdrop-blur border-l lg:border border-slate-200 lg:rounded-xl shadow-2xl p-4 flex flex-col gap-3 overflow-y-auto">
           <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
             <h2 class="text-sm font-semibold text-slate-900">รายละเอียดห้องที่เลือก</h2>
-            <button id="btnDeleteRoom" type="button" onclick="deleteSelectedRoom()" class="text-xs text-rose-600 hover:text-rose-700 font-medium">
-              ลบกรอบนี้
-            </button>
+            <div class="flex items-center gap-2">
+              <button id="btnDeleteRoom" type="button" onclick="deleteSelectedRoom()" class="text-xs text-rose-600 hover:text-rose-700 font-medium">
+                ลบกรอบนี้
+              </button>
+              <button type="button" onclick="setInspectorDrawerOpen(false)" class="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold" title="ปิดแผงรายละเอียด (Esc)">
+                ✕ ปิด
+              </button>
+            </div>
           </div>
 
           <div id="inspectorEmpty" class="py-10 text-center text-xs text-slate-400 hidden">
@@ -960,7 +1121,7 @@
     const GAS_INITIAL_PARAMS = readJsonFromAttribute('#gasInitParamsMeta', 'content');
     const EMBEDDED_WORKSPACE_DATA = readJsonFromTextContent('#embeddedWorkspaceData');
 
-    const APP_VERSION = 'v2.2.1';
+    const APP_VERSION = 'v2.4.0';
     const IS_GAS_ENV = typeof google !== 'undefined' && google.script && google.script.run;
     const IDB_NAME = 'BimRoomHighlighterDB_v2';
     const IDB_STORE = 'workspace';
@@ -1157,6 +1318,18 @@
     let showHighlights = true;
     let isViewerMode = false;
     let treeDrawerOpen = false;
+    let inspectorDrawerOpen = false;
+    let canvasFullscreen = false;
+    let canvasZoom = 1;
+    let canvasPanX = 16;
+    let canvasPanY = 16;
+    let canvasPanTool = false;
+    let canvasSpaceHeld = false;
+    let canvasPanDrag = null;
+    let highlightFillOpacityPct = 18;
+    let canvasLabelDensity = 'full'; // 'full' | 'compact' | 'hover'
+    let activeStageBaseW = 1120;
+    let activeStageBaseH = 640;
     let hasUnsavedCloudChanges = false;
     let isCloudSaving = false;
     let dragState = null;
@@ -1273,8 +1446,41 @@
       });
     }
 
+    function closeAllHeaderMenus() {
+      document.querySelectorAll('.header-dd-menu').forEach(menu => {
+        menu.classList.add('hidden');
+        menu.classList.remove('flex');
+      });
+    }
+
+    function toggleHeaderMenu(menuId, ev) {
+      if (ev) ev.stopPropagation();
+      const target = document.getElementById(menuId);
+      if (!target) return;
+      const willOpen = target.classList.contains('hidden');
+      closeAllHeaderMenus();
+      if (willOpen) {
+        target.classList.remove('hidden');
+        target.classList.add('flex');
+      }
+    }
+
     function renderEditorAuthBadge() {
       const btn = document.getElementById('btnEditorAuth');
+      const settingsBtn = document.getElementById('btnSettingsMenu');
+      if (settingsBtn) {
+        settingsBtn.className = 'px-2.5 py-1 rounded-md border text-xs font-medium transition whitespace-nowrap';
+        if (!IS_GAS_ENV || !serverRequiresEditorPasscode || isViewerMode) {
+          settingsBtn.classList.add('bg-white', 'border-slate-300', 'hover:bg-slate-50', 'text-slate-700');
+          settingsBtn.textContent = '⚙ ▾';
+        } else if (editorPasscode) {
+          settingsBtn.classList.add('bg-emerald-50', 'border-emerald-200', 'hover:bg-emerald-100', 'text-emerald-700');
+          settingsBtn.textContent = '🔓 ▾';
+        } else {
+          settingsBtn.classList.add('bg-amber-50', 'border-amber-200', 'hover:bg-amber-100', 'text-amber-800');
+          settingsBtn.textContent = '🔒 ▾';
+        }
+      }
       if (!btn) return;
       if (!IS_GAS_ENV || !serverRequiresEditorPasscode || isViewerMode) {
         btn.classList.add('hidden');
@@ -1830,6 +2036,7 @@
         showToast('อยู่ในโหมด Viewer สำหรับดูแปลนอาคารนี้เท่านั้น');
         return;
       }
+      closeAllHeaderMenus();
       mainView = view;
       const hubEl = document.getElementById('viewHub');
       const wsEl = document.getElementById('viewWorkspace');
@@ -1838,19 +2045,35 @@
       wsEl.classList.toggle('hidden', view !== 'workspace');
       wsEl.classList.toggle('flex', view === 'workspace');
 
-      const btnHub = document.getElementById('btnNavHub');
-      const btnWs = document.getElementById('btnNavWorkspace');
-      btnHub.className = view === 'hub'
-        ? 'px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-sm transition'
-        : 'px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 transition';
-      btnWs.className = view === 'workspace'
-        ? 'px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-sm transition'
-        : 'px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 transition';
+      const hubCtx = document.getElementById('hubHeaderContext');
+      const wsCtx = document.getElementById('wsHeaderContext');
+      if (hubCtx) {
+        hubCtx.classList.toggle('hidden', view !== 'hub');
+        hubCtx.classList.toggle('flex', view === 'hub');
+      }
+      if (wsCtx) {
+        wsCtx.classList.toggle('hidden', view !== 'workspace');
+        wsCtx.classList.toggle('flex', view === 'workspace');
+      }
+
+      const aiBtn = document.getElementById('btnOpenAi');
+      const exportWrap = document.getElementById('btnExportMenuWrap');
+      const gasSaveBtn = document.getElementById('btnGasSave');
+      const unsavedEl = document.getElementById('unsavedBadge');
+      if (aiBtn) aiBtn.classList.toggle('hidden', view !== 'workspace' || isViewerMode);
+      if (exportWrap) exportWrap.classList.toggle('hidden', view !== 'workspace');
+      if (gasSaveBtn) gasSaveBtn.classList.toggle('hidden', view !== 'workspace' || !IS_GAS_ENV || isViewerMode);
+      if (unsavedEl && view !== 'workspace') {
+        unsavedEl.classList.add('hidden');
+        unsavedEl.classList.remove('inline-flex');
+      }
 
       if (view === 'hub') {
+        if (canvasFullscreen) toggleCanvasFullscreen(false);
         renderHub();
       } else {
         renderAll();
+        setTimeout(fitCanvasToViewport, 40);
       }
       renderFloatingSaveBar();
     }
@@ -2013,6 +2236,7 @@
         if (activeFl && !activeFl.imageData && activeFl.driveFileId) {
           ensureFloorImageLoaded(activeFl);
         }
+        setTimeout(fitCanvasToViewport, 40);
         setSaveStatus('โหลด ' + res.project.code + ' / ' + res.building.code + ' สำเร็จ');
         return true;
       } catch (err) {
@@ -2148,8 +2372,8 @@
         if (allChip) {
           const allActive = activeZoneFilter === 'ALL';
           allChip.className = allActive
-            ? 'shrink-0 px-3 py-1.5 rounded-lg border border-slate-900 bg-slate-900 text-white text-xs font-semibold transition flex items-center gap-1.5'
-            : 'shrink-0 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-semibold transition flex items-center gap-1.5';
+            ? 'shrink-0 px-2 py-1 rounded-md border border-slate-900 bg-slate-900 text-white text-[11px] font-semibold transition flex items-center gap-1'
+            : 'shrink-0 px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-800 text-[11px] font-semibold transition flex items-center gap-1';
           allChip.innerHTML = '<span>ทุกโซน</span><span class="tabular-nums opacity-90">' + totalPct + '%</span><span class="opacity-75 font-normal">(' + totalCleared + '/' + rooms.length + ')</span>';
         }
 
@@ -2194,8 +2418,8 @@
               ? '<span class="px-1.5 rounded-full bg-rose-50 text-rose-600 font-semibold">!' + c.hold + '</span>'
               : '';
             return [
-              '<button type="button" data-zone-filter="' + escapeHtml(c.key) + '" class="relative shrink-0 px-2.5 py-1.5 rounded-lg border text-xs transition flex items-center gap-2 overflow-hidden ' + ringCls + '" title="' + escapeHtml(c.title) + ': ' + c.cleared + '/' + c.total + ' Cleared">',
-              '  <span class="w-2 h-2 rounded-full shrink-0" style="background-color:' + c.accent + ';"></span>',
+              '<button type="button" data-zone-filter="' + escapeHtml(c.key) + '" class="relative shrink-0 px-2 py-1 rounded-md border text-[11px] transition flex items-center gap-1.5 overflow-hidden ' + ringCls + '" title="' + escapeHtml(c.title) + ': ' + c.cleared + '/' + c.total + ' Cleared">',
+              '  <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background-color:' + c.accent + ';"></span>',
               '  <span class="font-semibold text-slate-800 whitespace-nowrap">' + escapeHtml(c.title) + '</span>',
               '  <span class="font-bold tabular-nums" style="color:' + c.accent + ';">' + c.pct + '%</span>',
               '  ' + holdBadge,
@@ -2211,8 +2435,8 @@
         if (popBtn) {
           popBtn.textContent = 'ดูทั้งหมด (' + zoneItems.length + ')';
           popBtn.className = zonePopoverOpen
-            ? 'px-2.5 py-1.5 rounded-lg border border-slate-900 bg-slate-900 text-white text-xs font-semibold whitespace-nowrap transition'
-            : 'px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-medium whitespace-nowrap transition';
+            ? 'px-2 py-1 rounded-md border border-slate-900 bg-slate-900 text-white text-[11px] font-semibold whitespace-nowrap transition'
+            : 'px-2 py-1 rounded-md border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-[11px] font-medium whitespace-nowrap transition';
         }
 
         if (popoverWrap) {
@@ -2325,11 +2549,12 @@
       if (treeDrawerOpen) {
         drawer.classList.remove('hidden');
         drawer.classList.add('flex');
-        canvasCol.className = 'xl:col-span-5 bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col';
       } else {
         drawer.classList.add('hidden');
         drawer.classList.remove('flex');
-        canvasCol.className = 'xl:col-span-8 bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col';
+      }
+      if (!canvasFullscreen) {
+        setTimeout(fitCanvasToViewport, 20);
       }
 
       const proj = getActiveProject();
@@ -2379,9 +2604,142 @@
 
       const proj = getActiveProject();
       const bld = getActiveBuilding();
+      const badgeLabel = (proj ? proj.code : '') + ' / ' + (bld ? bld.code : '') + ' / ' + active.name;
       document.getElementById('floorNameInput').value = active.name;
-      document.getElementById('activeFloorBadge').textContent = (proj ? proj.code : '') + ' / ' + (bld ? bld.code : '') + ' / ' + active.name;
+      document.getElementById('activeFloorBadge').textContent = badgeLabel;
+      const fsBadge = document.getElementById('fsFloorBadge');
+      if (fsBadge) fsBadge.textContent = badgeLabel;
       document.getElementById('roomCountText').textContent = 'จำนวนห้อง: ' + active.rooms.length + ' ห้อง';
+    }
+
+    function setInspectorDrawerOpen(open) {
+      inspectorDrawerOpen = Boolean(open);
+      const col = document.getElementById('inspectorCol');
+      const btn = document.getElementById('btnToggleInspector');
+      if (col) {
+        col.classList.toggle('drawer-open', inspectorDrawerOpen);
+        col.classList.toggle('drawer-closed', !inspectorDrawerOpen);
+        if (canvasFullscreen) {
+          col.classList.remove('lg:absolute', 'top-0', 'right-0', 'bottom-0', 'z-30');
+          col.classList.add('z-[55]', 'top-14', 'right-3', 'bottom-16');
+        } else {
+          col.classList.remove('z-[55]', 'top-14', 'right-3', 'bottom-16');
+          col.classList.add('lg:absolute', 'top-0', 'right-0', 'bottom-0', 'z-30');
+        }
+      }
+      if (btn) {
+        btn.className = inspectorDrawerOpen
+          ? 'px-2.5 py-1 rounded-md bg-slate-900 border border-slate-900 text-white text-xs font-semibold transition'
+          : 'px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-50 text-slate-800 text-xs font-semibold transition';
+      }
+    }
+
+    function toggleInspectorDrawer() {
+      setInspectorDrawerOpen(!inspectorDrawerOpen);
+    }
+
+    function toggleCanvasFullscreen(forceVal) {
+      closeAllHeaderMenus();
+      canvasFullscreen = typeof forceVal === 'boolean' ? forceVal : !canvasFullscreen;
+      const col = document.getElementById('canvasCol');
+      const fsBar = document.getElementById('canvasFullscreenBar');
+      const vp = document.getElementById('cadViewport');
+      const fsAdd = document.getElementById('btnFsAddRoom');
+
+      if (col && fsBar && vp) {
+        if (canvasFullscreen) {
+          col.className = 'fixed inset-0 z-50 bg-slate-950 overflow-hidden flex flex-col';
+          fsBar.classList.remove('hidden');
+          fsBar.classList.add('flex');
+          vp.className = 'cad-viewport relative w-full flex-1 min-h-0';
+          if (fsAdd) fsAdd.classList.toggle('hidden', isViewerMode);
+          document.body.style.overflow = 'hidden';
+        } else {
+          col.className = 'flex-1 min-w-0 w-full bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col relative';
+          fsBar.classList.add('hidden');
+          fsBar.classList.remove('flex');
+          vp.className = 'cad-viewport relative w-full h-[74vh] min-h-[520px] lg:h-[80vh]';
+          document.body.style.overflow = '';
+        }
+      }
+      setInspectorDrawerOpen(inspectorDrawerOpen);
+      requestAnimationFrame(() => fitCanvasToViewport());
+    }
+
+    function applyCanvasTransform() {
+      const tr = document.getElementById('cadStageTransform');
+      const stage = document.getElementById('planStage');
+      if (stage) {
+        const w = Math.max(200, Math.round((activeStageBaseW || 1120) * canvasZoom));
+        const h = Math.max(150, Math.round((activeStageBaseH || 640) * canvasZoom));
+        stage.style.width = w + 'px';
+        stage.style.height = h + 'px';
+      }
+      if (tr) {
+        tr.style.transform = 'translate3d(' + Math.round(canvasPanX) + 'px, ' + Math.round(canvasPanY) + 'px, 0)';
+      }
+      const lbl = document.getElementById('canvasZoomLabel');
+      if (lbl) {
+        lbl.textContent = Math.round(canvasZoom * 100) + '%';
+      }
+    }
+
+    function fitCanvasToViewport() {
+      const vp = document.getElementById('cadViewport');
+      if (!vp) return;
+      const vw = vp.clientWidth;
+      const vh = vp.clientHeight;
+      if (!vw || !vh) return;
+      const sw = activeStageBaseW || 1120;
+      const sh = activeStageBaseH || 640;
+      const scale = Math.min((vw - 24) / sw, (vh - 24) / sh);
+      canvasZoom = Math.max(0.35, Math.min(2.0, Math.round(scale * 100) / 100));
+      canvasPanX = Math.round((vw - sw * canvasZoom) / 2);
+      canvasPanY = Math.max(8, Math.round((vh - sh * canvasZoom) / 2));
+      applyCanvasTransform();
+    }
+
+    function setCanvasZoom(targetScale, focalClientX, focalClientY) {
+      const vp = document.getElementById('cadViewport');
+      if (!vp) return;
+      const rect = vp.getBoundingClientRect();
+      const fx = typeof focalClientX === 'number' ? (focalClientX - rect.left) : rect.width / 2;
+      const fy = typeof focalClientY === 'number' ? (focalClientY - rect.top) : rect.height / 2;
+      const worldX = (fx - canvasPanX) / canvasZoom;
+      const worldY = (fy - canvasPanY) / canvasZoom;
+      canvasZoom = Math.max(0.35, Math.min(5.0, Math.round(targetScale * 100) / 100));
+      canvasPanX = fx - worldX * canvasZoom;
+      canvasPanY = fy - worldY * canvasZoom;
+      applyCanvasTransform();
+    }
+
+    function stepCanvasZoom(delta) {
+      setCanvasZoom(canvasZoom + delta);
+    }
+
+    function togglePanTool(forceVal) {
+      canvasPanTool = typeof forceVal === 'boolean' ? forceVal : !canvasPanTool;
+      const vp = document.getElementById('cadViewport');
+      const btn = document.getElementById('btnPanTool');
+      const active = canvasPanTool || canvasSpaceHeld;
+      if (vp) vp.classList.toggle('is-panning', active);
+      if (btn) {
+        btn.className = active
+          ? 'px-2 py-1 rounded-lg border border-slate-900 bg-slate-900 text-white font-semibold flex items-center gap-1 transition'
+          : 'px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-medium flex items-center gap-1 transition';
+      }
+    }
+
+    function setHighlightOpacity(val) {
+      highlightFillOpacityPct = Math.max(8, Math.min(45, Number(val) || 18));
+      const lbl = document.getElementById('canvasOpacityLabel');
+      if (lbl) lbl.textContent = highlightFillOpacityPct + '%';
+      renderOverlayBoxes();
+    }
+
+    function setCanvasLabelDensity(mode) {
+      canvasLabelDensity = (mode === 'compact' || mode === 'hover') ? mode : 'full';
+      renderOverlayBoxes();
     }
 
     function renderPlanImage() {
@@ -2394,23 +2752,48 @@
         img.src = floor.imageData;
         img.classList.remove('hidden');
         placeholder.classList.add('hidden');
-        stage.classList.remove('min-h-[460px]');
+        stage.classList.remove('is-empty-stage');
+        if (img.complete && img.naturalWidth > 0) {
+          handlePlanImageLoad();
+        }
       } else {
         img.removeAttribute('src');
         img.classList.add('hidden');
         placeholder.classList.remove('hidden');
-        stage.classList.add('min-h-[460px]');
+        stage.classList.add('is-empty-stage');
+        activeStageBaseW = 1120;
+        activeStageBaseH = 640;
+        stage.style.width = activeStageBaseW + 'px';
+        stage.style.height = activeStageBaseH + 'px';
+        fitCanvasToViewport();
       }
     }
 
     function handlePlanImageLoad() {
-      document.getElementById('planImg').classList.remove('hidden');
+      const img = document.getElementById('planImg');
+      const stage = document.getElementById('planStage');
+      img.classList.remove('hidden');
       document.getElementById('planPlaceholder').classList.add('hidden');
+      stage.classList.remove('is-empty-stage');
+      const natW = img.naturalWidth || 0;
+      const natH = img.naturalHeight || 0;
+      activeStageBaseW = 1200;
+      activeStageBaseH = (natW && natH) ? Math.max(360, Math.round(1200 * (natH / natW))) : 750;
+      stage.style.width = activeStageBaseW + 'px';
+      stage.style.height = activeStageBaseH + 'px';
+      fitCanvasToViewport();
     }
 
     function handlePlanImageError() {
+      const stage = document.getElementById('planStage');
       document.getElementById('planImg').classList.add('hidden');
       document.getElementById('planPlaceholder').classList.remove('hidden');
+      stage.classList.add('is-empty-stage');
+      activeStageBaseW = 1120;
+      activeStageBaseH = 640;
+      stage.style.width = activeStageBaseW + 'px';
+      stage.style.height = activeStageBaseH + 'px';
+      fitCanvasToViewport();
     }
 
     function renderOverlayBoxes() {
@@ -2420,27 +2803,42 @@
 
       if (!showHighlights || !floor) return;
 
+      const baseAlpha = highlightFillOpacityPct / 100;
+      const selAlpha = Math.min(0.6, (highlightFillOpacityPct + 12) / 100);
+
       floor.rooms.filter(roomMatchesZoneFilter).forEach(room => {
         const box = document.createElement('div');
         const isSel = String(room.id) === String(selectedRoomId);
-        box.className = 'room-box' + (isSel ? ' selected' : '') + (isViewerMode ? ' viewer-readonly' : '');
-        box.style.left = `${room.x}%`;
-        box.style.top = `${room.y}%`;
-        box.style.width = `${room.w}%`;
-        box.style.height = `${room.h}%`;
+        box.className = 'room-box' +
+          (isSel ? ' selected' : '') +
+          (isViewerMode ? ' viewer-readonly' : '') +
+          (canvasLabelDensity === 'hover' ? ' label-hover-only' : '');
+        box.style.left = room.x + '%';
+        box.style.top = room.y + '%';
+        box.style.width = room.w + '%';
+        box.style.height = room.h + '%';
         box.style.borderColor = room.color || '#2563eb';
-        box.style.backgroundColor = hexToRgba(room.color || '#2563eb', isSel ? 0.30 : 0.18);
+        box.style.backgroundColor = hexToRgba(room.color || '#2563eb', isSel ? selAlpha : baseAlpha);
+        box.title = (room.zone ? room.zone + ' · ' : '') + room.code + ': ' + room.name + (room.grid ? ' (' + room.grid + ')' : '');
 
         const st = STATUS_META[room.status] || STATUS_META['Pending'];
         const label = document.createElement('div');
         label.className = 'room-label';
         label.style.backgroundColor = room.color || '#2563eb';
+        if (canvasLabelDensity === 'compact') {
+          label.style.fontSize = '10px';
+        }
         const dot = document.createElement('span');
         dot.className = 'w-2 h-2 rounded-full shrink-0 border border-white/80';
         dot.style.backgroundColor = st.dot;
         const txt = document.createElement('span');
-        const zPrefix = (showZonePrefixOnCanvas && room.zone) ? `${getZoneAbbrev(room.zone)} · ` : '';
-        txt.textContent = `${zPrefix}${room.code}: ${room.name}`;
+        if (canvasLabelDensity === 'compact') {
+          const zComp = (showZonePrefixOnCanvas && room.zone) ? (getZoneAbbrev(room.zone) + '·') : '';
+          txt.textContent = zComp + room.code;
+        } else {
+          const zPrefix = (showZonePrefixOnCanvas && room.zone) ? (getZoneAbbrev(room.zone) + ' · ') : '';
+          txt.textContent = zPrefix + room.code + ': ' + room.name;
+        }
         label.appendChild(dot);
         label.appendChild(txt);
         box.appendChild(label);
@@ -2448,15 +2846,21 @@
         if (!isViewerMode) {
           const handle = document.createElement('div');
           handle.className = 'resize-handle';
-          handle.addEventListener('pointerdown', e => startDrag(e, room.id, 'resize'));
+          handle.addEventListener('pointerdown', e => {
+            if (e.button !== 0 || canvasPanTool || canvasSpaceHeld) return;
+            startDrag(e, room.id, 'resize');
+          });
           box.appendChild(handle);
 
           box.addEventListener('pointerdown', e => {
-            if (e.target === handle) return;
+            if (e.button !== 0 || e.target === handle || canvasPanTool || canvasSpaceHeld) return;
             startDrag(e, room.id, 'move');
           });
         } else {
-          box.addEventListener('click', () => selectRoom(room.id));
+          box.addEventListener('click', () => {
+            if (canvasPanTool || canvasSpaceHeld) return;
+            selectRoom(room.id, true);
+          });
         }
 
         layer.appendChild(box);
@@ -2469,6 +2873,10 @@
       const formEl = document.getElementById('inspectorForm');
       const roEl = document.getElementById('inspectorReadonly');
       const delBtn = document.getElementById('btnDeleteRoom');
+      const toggleBtn = document.getElementById('btnToggleInspector');
+      if (toggleBtn) {
+        toggleBtn.textContent = room && room.code ? ('รายละเอียดห้อง (' + room.code + ')') : 'รายละเอียดห้อง';
+      }
 
       if (!room) {
         emptyEl.classList.remove('hidden');
@@ -2573,7 +2981,7 @@
           '  ' + delCellHtml,
           '</td>'
         ].join('\n');
-        tr.querySelector('.btn-select-room').addEventListener('click', () => selectRoom(room.id));
+        tr.querySelector('.btn-select-room').addEventListener('click', () => selectRoom(room.id, true));
         const delBtn = tr.querySelector('.btn-delete-room');
         if (delBtn) delBtn.addEventListener('click', () => deleteRoomById(room.id));
         tbody.appendChild(tr);
@@ -2612,9 +3020,10 @@
 
     function applyViewerModeUi() {
       const hideIds = [
-        'mainViewSwitchWrap', 'btnGasSave', 'btnOpenAi', 'btnExportSites',
-        'lblImportJson', 'btnResetDefault', 'btnBackToHub', 'btnAddBuilding',
-        'btnEditBuilding', 'floorEditControls', 'btnAddRoom', 'btnAutoSortRooms', 'btnAutoSortByZone'
+        'btnGasSave', 'btnOpenAi', 'btnExportSites', 'btnExportMenuWrap',
+        'lblImportJson', 'btnResetDefault', 'btnBackToHub', 'btnBuildingMenuWrap',
+        'btnAddBuilding', 'btnEditBuilding', 'floorEditControls', 'btnAddRoom',
+        'btnFsAddRoom', 'btnAutoSortRooms', 'btnAutoSortByZone'
       ];
       hideIds.forEach(id => {
         const el = document.getElementById(id);
@@ -2630,7 +3039,7 @@
       if (help) {
         help.textContent = isViewerMode
           ? 'โหมด Viewer (อ่านอย่างเดียว) — คลิกกรอบห้องเพื่อดูเช็กลิสต์'
-          : 'คลิกลากกรอบเพื่อย้าย • ดึงมุมขวาล่างเพื่อปรับขนาด';
+          : 'คลิกกรอบเพื่อแก้ไข • ลากเพื่อย้าย • ดึงมุมขวาล่างปรับขนาด';
       }
       renderEditorAuthBadge();
       renderFloatingSaveBar();
@@ -2640,8 +3049,9 @@
        DRAG & RESIZE INTERACTION
        ========================================================= */
     function startDrag(e, roomId, mode) {
-      if (isViewerMode) return;
+      if (isViewerMode || e.button !== 0 || e.isPrimary === false) return;
       e.preventDefault();
+      e.stopPropagation();
       selectedRoomId = String(roomId);
       const room = getSelectedRoom();
       const stage = document.getElementById('planStage');
@@ -2652,6 +3062,7 @@
         roomId: String(roomId),
         startX: e.clientX,
         startY: e.clientY,
+        moved: false,
         origX: room.x,
         origY: room.y,
         origW: room.w,
@@ -2666,15 +3077,26 @@
 
       window.addEventListener('pointermove', onDragMove);
       window.addEventListener('pointerup', onDragEnd);
+      window.addEventListener('pointercancel', onDragEnd);
     }
 
     function onDragMove(e) {
       if (!dragState) return;
+      if (e.pointerType === 'mouse' && (e.buttons & 1) === 0) {
+        onDragEnd();
+        return;
+      }
       const room = getSelectedRoom();
       if (!room) return;
 
-      const dxPct = ((e.clientX - dragState.startX) / dragState.stageW) * 100;
-      const dyPct = ((e.clientY - dragState.startY) / dragState.stageH) * 100;
+      const rawDx = e.clientX - dragState.startX;
+      const rawDy = e.clientY - dragState.startY;
+      if (!dragState.moved && (Math.abs(rawDx) > 4 || Math.abs(rawDy) > 4)) {
+        dragState.moved = true;
+      }
+
+      const dxPct = (rawDx / dragState.stageW) * 100;
+      const dyPct = (rawDy / dragState.stageH) * 100;
 
       if (dragState.mode === 'move') {
         room.x = Math.round(Math.max(0, Math.min(100 - room.w, dragState.origX + dxPct)) * 10) / 10;
@@ -2693,10 +3115,17 @@
 
     function onDragEnd() {
       if (!dragState) return;
+      const wasMoved = dragState.moved;
+      const wasMode = dragState.mode;
       dragState = null;
       window.removeEventListener('pointermove', onDragMove);
       window.removeEventListener('pointerup', onDragEnd);
-      scheduleAutoSave();
+      window.removeEventListener('pointercancel', onDragEnd);
+      if (wasMoved) {
+        scheduleAutoSave();
+      } else if (wasMode === 'move') {
+        setInspectorDrawerOpen(true);
+      }
     }
 
     /* =========================================================
@@ -2709,6 +3138,7 @@
       const active = getActiveFloor();
       selectedRoomId = active && active.rooms[0] ? String(active.rooms[0].id) : null;
       renderAll();
+      setTimeout(fitCanvasToViewport, 40);
       scheduleLocalPersistOnly();
       if (active && !active.imageData && active.driveFileId) {
         ensureFloorImageLoaded(active);
@@ -2776,11 +3206,14 @@
       e.target.value = '';
     }
 
-    function selectRoom(roomId) {
+    function selectRoom(roomId, openDrawer) {
       selectedRoomId = String(roomId);
       renderOverlayBoxes();
       renderInspector();
       renderTable();
+      if (openDrawer) {
+        setInspectorDrawerOpen(true);
+      }
     }
 
     function addNewRoom() {
@@ -2807,8 +3240,9 @@
       floor.rooms.push(newRoom);
       selectedRoomId = newRoom.id;
       renderAll();
+      setInspectorDrawerOpen(true);
       scheduleAutoSave();
-      showToast(`เพิ่มกรอบ ${newRoom.code} แล้ว`);
+      showToast('เพิ่มกรอบ ' + newRoom.code + ' แล้ว');
     }
 
     function updateSelectedRoomField(field, value) {
@@ -3255,9 +3689,10 @@
 
       resetConfirmArmed = false;
       clearTimeout(resetConfirmTimer);
-      btn.textContent = 'รีเซ็ตข้อมูลเริ่มต้น';
+      btn.textContent = '↺ รีเซ็ตข้อมูลเริ่มต้น';
       btn.classList.remove('bg-rose-600', 'text-white');
       btn.classList.add('bg-white', 'text-rose-600');
+      closeAllHeaderMenus();
 
       floors = createDefaultFloors();
       activeFloorId = floors[0].id;
@@ -3283,6 +3718,8 @@
           canvas.width = Math.round(img.width * scale);
           canvas.height = Math.round(img.height * scale);
           const ctx = canvas.getContext('2d');
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'high';
           ctx.fillStyle = '#ffffff';
           ctx.fillRect(0, 0, canvas.width, canvas.height);
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
@@ -3291,6 +3728,34 @@
         img.onerror = () => resolve(dataUrl);
         img.src = dataUrl;
       });
+    }
+
+    function estimateDataUrlBytes(dataUrl) {
+      if (!dataUrl || typeof dataUrl !== 'string') return 0;
+      const commaIdx = dataUrl.indexOf(',');
+      const b64 = commaIdx !== -1 ? dataUrl.slice(commaIdx + 1) : dataUrl;
+      return Math.floor(b64.length * 0.75);
+    }
+
+    async function preparePlanImageForDriveUpload(dataUrl) {
+      if (!dataUrl || !dataUrl.startsWith('data:image')) return dataUrl || '';
+      const MAX_DRIVE_UPLOAD_BYTES = Math.round(4.5 * 1024 * 1024);
+      if (estimateDataUrlBytes(dataUrl) <= MAX_DRIVE_UPLOAD_BYTES) {
+        return dataUrl;
+      }
+      const attempts = [
+        [3600, 0.92],
+        [2800, 0.88],
+        [2200, 0.85]
+      ];
+      let latest = dataUrl;
+      for (const pair of attempts) {
+        latest = await compressDataUrl(dataUrl, pair[0], pair[1]);
+        if (estimateDataUrlBytes(latest) <= MAX_DRIVE_UPLOAD_BYTES) {
+          return latest;
+        }
+      }
+      return latest;
     }
 
     function openGoogleSitesExportModal() {
@@ -3349,13 +3814,24 @@
         }
       });
 
-      ['#btnGasSave', '#btnGasOpenSheet', '#btnEditorAuth', '#unsavedBadge', '#floatingSaveBar', '#viewHub', '#zonePopoverWrap', '#projectModal', '#buildingModal', '#shareModal', '#aiModal', '#exportModal', '#passcodeModal', '#actionModal'].forEach(sel => {
+      ['#btnGasSave', '#btnGasOpenSheet', '#btnEditorAuth', '#btnOpenAi', '#btnExportSites', '#lblImportJson', '#btnResetDefault', '#btnBackToHub', '#btnBuildingMenuWrap', '#floorEditControls', '#unsavedBadge', '#floatingSaveBar', '#viewHub', '#zonePopoverWrap', '#canvasFullscreenBar', '#projectModal', '#buildingModal', '#shareModal', '#aiModal', '#exportModal', '#passcodeModal', '#actionModal'].forEach(sel => {
         const el = docClone.querySelector(sel);
         if (el) {
           el.classList.add('hidden');
           el.classList.remove('flex', 'inline-flex');
         }
       });
+
+      docClone.querySelectorAll('.header-dd-menu').forEach(menu => {
+        menu.classList.add('hidden');
+        menu.classList.remove('flex');
+      });
+
+      const inspClone = docClone.querySelector('#inspectorCol');
+      if (inspClone) {
+        inspClone.classList.remove('drawer-open');
+        inspClone.classList.add('drawer-closed');
+      }
 
       const wsEl = docClone.querySelector('#viewWorkspace');
       if (wsEl) {
@@ -4484,9 +4960,9 @@
           }
           for (const f of floorsNeedUpload) {
             const prevFileId = f.previousDriveFileId || '';
-            const compressed = await compressDataUrl(f.imageData, 1600, 0.8);
+            const uploadData = await preparePlanImageForDriveUpload(f.imageData);
             const upRes = await apiClient.uploadFloorPlan(
-              f.id, f.name, compressed, prevFileId, activeProjectId, activeBuildingId
+              f.id, f.name, uploadData, prevFileId, activeProjectId, activeBuildingId
             );
             if (upRes && upRes.driveFileId) {
               f.driveFileId = upRes.driveFileId;
@@ -4628,6 +5104,12 @@
         });
       }
 
+      document.addEventListener('click', e => {
+        if (!e.target.closest('.header-dd-wrap')) {
+          closeAllHeaderMenus();
+        }
+      });
+
       document.addEventListener('keydown', e => {
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
           if (mainView !== 'workspace' || isViewerMode) return;
@@ -4637,6 +5119,107 @@
           } else {
             persistWorkspaceNow().then(() => showToast('บันทึกข้อมูลลงเบราว์เซอร์แล้ว (Ctrl+S)'));
           }
+          return;
+        }
+
+        const tag = (e.target && e.target.tagName) || '';
+        const inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
+        const openModalIds = ['passcodeModal', 'actionModal', 'aiModal', 'projectModal', 'buildingModal', 'shareModal', 'exportModal'];
+        const hasOpenModal = openModalIds.some(id => {
+          const m = document.getElementById(id);
+          return m && !m.classList.contains('hidden');
+        });
+
+        if (e.code === 'Escape' && !hasOpenModal) {
+          const hasOpenDd = Array.from(document.querySelectorAll('.header-dd-menu')).some(m => !m.classList.contains('hidden'));
+          if (hasOpenDd) {
+            e.preventDefault();
+            closeAllHeaderMenus();
+            return;
+          }
+        }
+
+        if (e.code === 'Escape' && !hasOpenModal && mainView === 'workspace') {
+          if (inspectorDrawerOpen) {
+            e.preventDefault();
+            setInspectorDrawerOpen(false);
+            return;
+          }
+          if (canvasFullscreen) {
+            e.preventDefault();
+            toggleCanvasFullscreen(false);
+            return;
+          }
+        }
+
+        if (inInput || hasOpenModal || mainView !== 'workspace') return;
+
+        if (e.code === 'Space') {
+          e.preventDefault();
+          if (!canvasSpaceHeld) {
+            canvasSpaceHeld = true;
+            togglePanTool(canvasPanTool);
+          }
+        } else if (e.key === 'f' || e.key === 'F') {
+          e.preventDefault();
+          toggleCanvasFullscreen();
+        } else if (e.key === '=' || e.key === '+') {
+          e.preventDefault();
+          stepCanvasZoom(0.2);
+        } else if (e.key === '-') {
+          e.preventDefault();
+          stepCanvasZoom(-0.2);
+        }
+      });
+
+      document.addEventListener('keyup', e => {
+        if (e.code === 'Space' && canvasSpaceHeld) {
+          canvasSpaceHeld = false;
+          togglePanTool(canvasPanTool);
+        }
+      });
+
+      const viewportEl = document.getElementById('cadViewport');
+      if (viewportEl) {
+        viewportEl.addEventListener('wheel', e => {
+          if (mainView !== 'workspace') return;
+          e.preventDefault();
+          const factor = e.deltaY < 0 ? 1.12 : 0.89;
+          setCanvasZoom(canvasZoom * factor, e.clientX, e.clientY);
+        }, { passive: false });
+
+        viewportEl.addEventListener('pointerdown', e => {
+          const isMiddle = e.button === 1;
+          const isBgTarget = e.target === viewportEl || e.target.id === 'overlayLayer' || e.target.id === 'planStage';
+          if (isMiddle || (e.button === 0 && (canvasPanTool || canvasSpaceHeld || isBgTarget))) {
+            if (isMiddle) e.preventDefault();
+            viewportEl.classList.add('dragging-pan');
+            canvasPanDrag = {
+              startX: e.clientX,
+              startY: e.clientY,
+              origPanX: canvasPanX,
+              origPanY: canvasPanY
+            };
+          }
+        });
+
+        window.addEventListener('pointermove', e => {
+          if (!canvasPanDrag) return;
+          canvasPanX = canvasPanDrag.origPanX + (e.clientX - canvasPanDrag.startX);
+          canvasPanY = canvasPanDrag.origPanY + (e.clientY - canvasPanDrag.startY);
+          applyCanvasTransform();
+        });
+
+        window.addEventListener('pointerup', () => {
+          if (!canvasPanDrag) return;
+          canvasPanDrag = null;
+          viewportEl.classList.remove('dragging-pan');
+        });
+      }
+
+      window.addEventListener('resize', () => {
+        if (mainView === 'workspace') {
+          fitCanvasToViewport();
         }
       });
     }

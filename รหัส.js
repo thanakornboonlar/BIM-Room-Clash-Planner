@@ -10,7 +10,7 @@
  * ============================================================================
  */
 
-const APP_VERSION = 'v2.2.1';
+const APP_VERSION = 'v2.4.0';
 const SHEET_NAME_PROJECTS = 'Projects';
 const SHEET_NAME_BUILDINGS = 'Buildings';
 const SHEET_NAME_FLOORS = 'Floors';
