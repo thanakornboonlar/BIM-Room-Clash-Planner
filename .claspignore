@@ -1,6 +1,9 @@
 graphify-out/**
 node_modules/**
 .git/**
+.agents/**
+AGENTS.md
+GEMINI.md
 .gitignore
 .claspignore
 .clasp.json
