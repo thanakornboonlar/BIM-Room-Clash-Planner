@@ -90,7 +90,7 @@
               Interactive Room Highlighter &amp; Clash Sequence Planner
             </h1>
             <span id="appVersionBadge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
-              v2.0.2
+              v2.1.1
             </span>
           </div>
           <p class="text-xs text-slate-500">
@@ -226,7 +226,41 @@
     </div>
 
     <!-- Main Workspace Grid -->
-    <main class="max-w-[1600px] w-full mx-auto px-4 py-4 flex-1 flex flex-col gap-5">
+    <main class="max-w-[1600px] w-full mx-auto px-4 py-4 flex-1 flex flex-col gap-4">
+      <!-- Compact Single-Row Zone Progress & Filter Strip -->
+      <section id="zoneKpiSection" class="hidden flex-col gap-2">
+        <div class="bg-white border border-slate-200 rounded-xl shadow-sm px-2.5 py-2 flex flex-wrap lg:flex-nowrap items-center gap-2">
+          <button id="btnZoneAllChip" type="button" data-zone-filter="ALL" class="shrink-0 px-3 py-1.5 rounded-lg border text-xs font-semibold transition flex items-center gap-1.5">
+            ทุกโซน
+          </button>
+
+          <div class="flex items-center gap-1 flex-1 min-w-0">
+            <button type="button" onclick="scrollZoneStrip(-1)" class="shrink-0 w-7 h-7 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center" title="เลื่อนซ้าย">‹</button>
+            <div id="zoneKpiStrip" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-1 min-w-0 py-0.5"></div>
+            <button type="button" onclick="scrollZoneStrip(1)" class="shrink-0 w-7 h-7 rounded-md border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold flex items-center justify-center" title="เลื่อนขวา">›</button>
+          </div>
+
+          <div class="flex items-center gap-2.5 shrink-0 pl-2 border-l border-slate-200">
+            <button id="btnZonePopoverToggle" type="button" onclick="toggleZonePopover()" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-medium whitespace-nowrap transition">
+              ดูทั้งหมด
+            </button>
+            <label class="inline-flex items-center gap-1.5 text-xs text-slate-700 cursor-pointer whitespace-nowrap">
+              <input id="chkShowZoneBadge" type="checkbox" checked onchange="toggleShowZonePrefix(this.checked)" class="rounded border-slate-300" />
+              <span>ป้าย ZA·R1</span>
+            </label>
+          </div>
+        </div>
+
+        <!-- Collapsible All-Zones Popover Grid -->
+        <div id="zonePopoverWrap" class="hidden bg-white border border-slate-200 rounded-xl shadow-md p-3 flex-col gap-2">
+          <div class="flex items-center justify-between border-b border-slate-100 pb-2">
+            <span class="text-xs font-semibold text-slate-800">ทุกโซนในชั้นนี้ — คลิกเพื่อกรอง</span>
+            <button type="button" onclick="toggleZonePopover(false)" class="text-xs text-slate-500 hover:text-slate-900 font-medium">ปิด</button>
+          </div>
+          <div id="zonePopoverGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2"></div>
+        </div>
+      </section>
+
       <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
 
         <!-- Collapsible Left Tree Drawer (for Multi-Building / Multi-Floor navigation) -->
@@ -246,12 +280,15 @@
               <span class="text-xs text-slate-400">|</span>
               <span id="canvasHelpHint" class="text-xs text-slate-500">คลิกลากกรอบเพื่อย้าย • ดึงมุมขวาล่างเพื่อปรับขนาด</span>
             </div>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <button id="btnAddRoom" type="button" onclick="addNewRoom()" class="px-2.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition">
                 + เพิ่มกรอบห้องใหม่
               </button>
               <button id="btnAutoSortRooms" type="button" onclick="autoSortRoomsTopToBottom()" class="px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium transition">
                 เรียงลำดับบนลงล่างอัตโนมัติ
+              </button>
+              <button id="btnAutoSortByZone" type="button" onclick="autoSortRoomsByZone()" class="px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium transition" title="เรียงรหัสแยกตาม Zone เช่น ZA-R1">
+                เรียงแยกโซน ZA-R1
               </button>
               <button id="btnToggleHighlights" type="button" onclick="toggleHighlightVisibility()" class="px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium transition">
                 ซ่อนกรอบสี
@@ -299,15 +336,25 @@
 
           <!-- Editor Mode Form -->
           <div id="inspectorForm" class="flex flex-col gap-3">
-            <div class="grid grid-cols-3 gap-2">
+            <div class="grid grid-cols-2 gap-2">
               <div>
-                <label class="block text-[11px] font-medium text-slate-500 mb-1">รหัสห้อง</label>
+                <label for="inpZone" class="block text-[11px] font-medium text-slate-500 mb-1">โซน (Zone)</label>
+                <input id="inpZone" type="text" list="zoneSuggestionsList" placeholder="เช่น Zone A / Core" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-400" oninput="updateSelectedRoomField('zone', this.value)" />
+                <datalist id="zoneSuggestionsList">
+                  <option value="Zone A"></option>
+                  <option value="Zone B"></option>
+                  <option value="Zone C"></option>
+                  <option value="MEP Core"></option>
+                </datalist>
+              </div>
+              <div>
+                <label for="inpCode" class="block text-[11px] font-medium text-slate-500 mb-1">รหัสห้อง</label>
                 <input id="inpCode" type="text" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-400" oninput="updateSelectedRoomField('code', this.value)" />
               </div>
-              <div class="col-span-2">
-                <label class="block text-[11px] font-medium text-slate-500 mb-1">ชื่อห้อง / พื้นที่</label>
-                <input id="inpName" type="text" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-400" oninput="updateSelectedRoomField('name', this.value)" />
-              </div>
+            </div>
+            <div>
+              <label for="inpName" class="block text-[11px] font-medium text-slate-500 mb-1">ชื่อห้อง / พื้นที่</label>
+              <input id="inpName" type="text" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-400" oninput="updateSelectedRoomField('name', this.value)" />
             </div>
 
             <div class="grid grid-cols-2 gap-2">
@@ -378,6 +425,9 @@
               <h2 class="text-sm font-semibold text-slate-900">ตารางสรุปลำดับงานตรวจโมเดลรายห้อง (Room-by-Room Sequence)</h2>
               <p class="text-xs text-slate-500">อัปเดตอัตโนมัติตามกรอบไฮไลต์ที่ปรับแก้ พร้อมส่งออกเป็น CSV เพื่อผูกกับ Master Schedule</p>
             </div>
+            <select id="tableZoneFilter" onchange="setZoneFilter(this.value)" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-700">
+              <option value="ALL">โซน: ทั้งหมด</option>
+            </select>
             <select id="tableStatusFilter" onchange="renderTable()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white text-xs text-slate-700">
               <option value="ALL">สถานะ: ทั้งหมด</option>
               <option value="Pending">Pending</option>
@@ -402,6 +452,7 @@
           <table class="w-full text-left border-collapse">
             <thead>
               <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-600 uppercase">
+                <th class="py-2.5 px-3 w-28">Zone</th>
                 <th class="py-2.5 px-3 w-20">รหัส</th>
                 <th class="py-2.5 px-3 w-48">ชื่อห้อง / พื้นที่</th>
                 <th class="py-2.5 px-3 w-36">แนวเสา (Grid Line)</th>
@@ -699,7 +750,7 @@
     const GAS_INITIAL_PARAMS = readJsonFromAttribute('#gasInitParamsMeta', 'content');
     const EMBEDDED_WORKSPACE_DATA = readJsonFromTextContent('#embeddedWorkspaceData');
 
-    const APP_VERSION = 'v2.0.2';
+    const APP_VERSION = 'v2.1.1';
     const IS_GAS_ENV = typeof google !== 'undefined' && google.script && google.script.run;
     const IDB_NAME = 'BimRoomHighlighterDB_v2';
     const IDB_STORE = 'workspace';
@@ -768,14 +819,14 @@
           driveFileId: '',
           previousDriveFileId: '',
           rooms: [
-            { id: makeUniqueId('r'), code: 'R1', name: 'โซนทางเข้า / พื้นที่ด้านบนซ้าย', grid: 'Grid 1-4 / บนสุด', phase: 'เฟส 1 - โครงสร้าง & งานดิน', status: 'Cleared', checklist: 'ตรวจระยะระดับพื้นภายนอก-ภายใน, แนวท่อระบายน้ำใต้ดิน และช่องเปิดผนัง', color: '#2563eb', x: 18, y: 6, w: 26, h: 15 },
-            { id: makeUniqueId('r'), code: 'R2', name: 'พื้นที่สวน / โซนด้านบนขวา', grid: 'Grid 5-10 / บนสุด', phase: 'เฟส 1 - โครงสร้าง & ภูมิทัศน์', status: 'In Progress', checklist: 'ตรวจแนวคานคอดิน, งานกันซึม และจุดต่อท่อเมนงานระบบ', color: '#0891b2', x: 45, y: 8, w: 22, h: 15 },
-            { id: makeUniqueId('r'), code: 'R3', name: 'โถงใช้งานหลักฝั่งซ้ายบน', grid: 'Grid 1-7 / ช่วงบน', phase: 'เฟส 2 - สถาปัตย์ & MEP หลัก', status: 'Pending', checklist: 'ตรวจความสูงฝ้าเพดานเทียบแนวท่อลมหลักและรางไฟ (Cable Tray)', color: '#059669', x: 18, y: 23, w: 25, h: 24 },
-            { id: makeUniqueId('r'), code: 'R4', name: 'ห้องงานระบบ / ห้องควบคุมฝั่งขวา', grid: 'Grid 8-12 / ช่วงบน', phase: 'เฟส 2 - งานระบบหลัก', status: 'Hold', checklist: 'ตรวจตำแหน่ง Sleeve เจาะพื้น-ผนัง, ระยะซ่อมบำรุงอุปกรณ์ และประตูเปิด-ปิด', color: '#65a30d', x: 44, y: 25, w: 18, h: 22 },
-            { id: makeUniqueId('r'), code: 'R5', name: 'แนวกั้นห้องและโถงทางเดินกลาง', grid: 'Grid 1-8 / แนวเส้นประกลาง', phase: 'เฟส 3 - งานผนัง & ฝ้าเพดาน', status: 'Pending', checklist: 'ตรวจแนวผนังก่ออิฐชนท้องคาน, แนวประตูหนีไฟ และระดับฝ้าทางเดิน', color: '#d97706', x: 18, y: 48, w: 28, h: 10 },
-            { id: makeUniqueId('r'), code: 'R6', name: 'โถงหลักช่วงล่างฝั่งซ้าย', grid: 'Grid 1-7 / ช่วงล่าง', phase: 'เฟส 3 - งานตกแต่ง & ระบบ', status: 'Pending', checklist: 'ตรวจตำแหน่งหัวจ่ายแอร์, โคมไฟ และสปริงเกลอร์ให้ตรงลายฝ้า', color: '#ea580c', x: 18, y: 60, w: 25, h: 32 },
-            { id: makeUniqueId('r'), code: 'R7', name: 'กลุ่มห้องน้ำและโถงลิฟต์/บันได', grid: 'Grid 8-12 / ช่วงล่าง', phase: 'เฟส 2 (จุดวิกฤต MEP)', status: 'In Progress', checklist: 'ตรวจความลาดเอียงท่อโสโครก, ช่องชาร์ปท่อ (Pipe Shaft) และระยะเปิดประตูห้องน้ำ', color: '#dc2626', x: 44, y: 60, w: 18, h: 22 },
-            { id: makeUniqueId('r'), code: 'R8', name: 'โซนด้านล่างสุด / บันไดหลัก', grid: 'Grid 8-12 / ล่างสุด', phase: 'เฟส 3 - งานสถาปัตย์ & ความปลอดภัย', status: 'Pending', checklist: 'ตรวจระยะ Headroom บันได, ราวกันตก และป้ายทางออกฉุกเฉิน', color: '#9333ea', x: 44, y: 83, w: 18, h: 11 }
+            { id: makeUniqueId('r'), zone: 'Zone A', code: 'R1', name: 'โซนทางเข้า / พื้นที่ด้านบนซ้าย', grid: 'Grid 1-4 / บนสุด', phase: 'เฟส 1 - โครงสร้าง & งานดิน', status: 'Cleared', checklist: 'ตรวจระยะระดับพื้นภายนอก-ภายใน, แนวท่อระบายน้ำใต้ดิน และช่องเปิดผนัง', color: '#2563eb', x: 18, y: 6, w: 26, h: 15 },
+            { id: makeUniqueId('r'), zone: 'Zone B', code: 'R2', name: 'พื้นที่สวน / โซนด้านบนขวา', grid: 'Grid 5-10 / บนสุด', phase: 'เฟส 1 - โครงสร้าง & ภูมิทัศน์', status: 'In Progress', checklist: 'ตรวจแนวคานคอดิน, งานกันซึม และจุดต่อท่อเมนงานระบบ', color: '#0891b2', x: 45, y: 8, w: 22, h: 15 },
+            { id: makeUniqueId('r'), zone: 'Zone A', code: 'R3', name: 'โถงใช้งานหลักฝั่งซ้ายบน', grid: 'Grid 1-7 / ช่วงบน', phase: 'เฟส 2 - สถาปัตย์ & MEP หลัก', status: 'Pending', checklist: 'ตรวจความสูงฝ้าเพดานเทียบแนวท่อลมหลักและรางไฟ (Cable Tray)', color: '#059669', x: 18, y: 23, w: 25, h: 24 },
+            { id: makeUniqueId('r'), zone: 'Zone B', code: 'R4', name: 'ห้องงานระบบ / ห้องควบคุมฝั่งขวา', grid: 'Grid 8-12 / ช่วงบน', phase: 'เฟส 2 - งานระบบหลัก', status: 'Hold', checklist: 'ตรวจตำแหน่ง Sleeve เจาะพื้น-ผนัง, ระยะซ่อมบำรุงอุปกรณ์ และประตูเปิด-ปิด', color: '#65a30d', x: 44, y: 25, w: 18, h: 22 },
+            { id: makeUniqueId('r'), zone: 'Zone A', code: 'R5', name: 'แนวกั้นห้องและโถงทางเดินกลาง', grid: 'Grid 1-8 / แนวเส้นประกลาง', phase: 'เฟส 3 - งานผนัง & ฝ้าเพดาน', status: 'Pending', checklist: 'ตรวจแนวผนังก่ออิฐชนท้องคาน, แนวประตูหนีไฟ และระดับฝ้าทางเดิน', color: '#d97706', x: 18, y: 48, w: 28, h: 10 },
+            { id: makeUniqueId('r'), zone: 'Zone C', code: 'R6', name: 'โถงหลักช่วงล่างฝั่งซ้าย', grid: 'Grid 1-7 / ช่วงล่าง', phase: 'เฟส 3 - งานตกแต่ง & ระบบ', status: 'Pending', checklist: 'ตรวจตำแหน่งหัวจ่ายแอร์, โคมไฟ และสปริงเกลอร์ให้ตรงลายฝ้า', color: '#ea580c', x: 18, y: 60, w: 25, h: 32 },
+            { id: makeUniqueId('r'), zone: 'Zone B', code: 'R7', name: 'กลุ่มห้องน้ำและโถงลิฟต์/บันได', grid: 'Grid 8-12 / ช่วงล่าง', phase: 'เฟส 2 (จุดวิกฤต MEP)', status: 'In Progress', checklist: 'ตรวจความลาดเอียงท่อโสโครก, ช่องชาร์ปท่อ (Pipe Shaft) และระยะเปิดประตูห้องน้ำ', color: '#dc2626', x: 44, y: 60, w: 18, h: 22 },
+            { id: makeUniqueId('r'), zone: 'Zone C', code: 'R8', name: 'โซนด้านล่างสุด / บันไดหลัก', grid: 'Grid 8-12 / ล่างสุด', phase: 'เฟส 3 - งานสถาปัตย์ & ความปลอดภัย', status: 'Pending', checklist: 'ตรวจระยะ Headroom บันได, ราวกันตก และป้ายทางออกฉุกเฉิน', color: '#9333ea', x: 44, y: 83, w: 18, h: 11 }
           ]
         },
         {
@@ -786,14 +837,14 @@
           driveFileId: '',
           previousDriveFileId: '',
           rooms: [
-            { id: makeUniqueId('r'), code: 'R1', name: 'ห้องย่อยโซนมุมบนซ้าย', grid: 'Grid 1-4 / บนสุด', phase: 'เฟส 2 - งานผนัง & เปิดช่อง', status: 'Pending', checklist: 'ตรวจแนวผนังภายนอก, ขอบหน้าต่าง และกันสาด', color: '#2563eb', x: 23, y: 12, w: 12, h: 10 },
-            { id: makeUniqueId('r'), code: 'R2', name: 'โถงใหญ่ / ช่องเปิดช่วงบน', grid: 'Grid 1-8 / ช่วงบน', phase: 'เฟส 2 - โครงสร้างหลังคา & ฝ้า', status: 'Pending', checklist: 'ตรวจแนวโครงหลังคา, ท่อลมหลัก และแนวช่องเปิด Double Volume', color: '#0891b2', x: 23, y: 23, w: 22, h: 25 },
-            { id: makeUniqueId('r'), code: 'R3', name: 'โซนทางเชื่อม / ระเบียงขวาบน', grid: 'Grid 8-12 / ช่วงบน', phase: 'เฟส 2 - งานกันซึม & ราวกันตก', status: 'Cleared', checklist: 'ตรวจระดับลดพื้นกันน้ำย้อน, ท่อระบายน้ำฝน (Roof Drain) และแนวคาน', color: '#059669', x: 46, y: 23, w: 17, h: 16 },
-            { id: makeUniqueId('r'), code: 'R4', name: 'โถงทางเดินขวางช่วงกลาง', grid: 'Grid 1-8 / ช่วงกลาง', phase: 'เฟส 3 - งานฝ้า & MEP', status: 'Pending', checklist: 'ตรวจรางสายไฟเมน, ท่อดับเพลิง และระยะความสูงฝ้าสุทธิ', color: '#65a30d', x: 23, y: 49, w: 22, h: 8 },
-            { id: makeUniqueId('r'), code: 'R5', name: 'พื้นที่ใช้งานหลักช่วงล่าง', grid: 'Grid 1-8 / ช่วงล่าง', phase: 'เฟส 3 - งานสถาปัตย์ & ระบบ', status: 'Pending', checklist: 'ตรวจตำแหน่งแนวผนังเบา, สวิตช์ปลั๊ก และตำแหน่งหัวจ่ายลม', color: '#d97706', x: 23, y: 58, w: 22, h: 23 },
-            { id: makeUniqueId('r'), code: 'R6', name: 'กลุ่มห้องน้ำและโถงบริการชั้น 2', grid: 'Grid 8-12 / ช่วงล่าง', phase: 'เฟส 2 (จุดวิกฤต MEP)', status: 'In Progress', checklist: 'ตรวจท่อน้ำทิ้งห้อยใต้พื้นชั้น 2 ไม่ให้ชนฝ้าชั้น 1 และเช็คช่องชาร์ป', color: '#dc2626', x: 46, y: 72, w: 17, h: 14 },
-            { id: makeUniqueId('r'), code: 'R7', name: 'แถวห้องพัก / ห้องย่อยด้านล่างซ้าย', grid: 'Grid 1-8 / ล่างสุด', phase: 'เฟส 3 - งานตกแต่งภายใน', status: 'Pending', checklist: 'ตรวจขนาดช่องเปิดประตู, แนวผนังกันเสียง และตำแหน่งแอร์แต่ละห้อง', color: '#ea580c', x: 23, y: 82, w: 22, h: 11 },
-            { id: makeUniqueId('r'), code: 'R8', name: 'โถงบันไดและทางออกด้านล่างขวา', grid: 'Grid 8-12 / ล่างสุด', phase: 'เฟส 3 - งานสถาปัตย์ & บันได', status: 'Pending', checklist: 'ตรวจระยะชานพักบันได, ประตูทนไฟ และไฟฉุกเฉิน', color: '#9333ea', x: 46, y: 87, w: 17, h: 7 }
+            { id: makeUniqueId('r'), zone: 'Zone A', code: 'R1', name: 'ห้องย่อยโซนมุมบนซ้าย', grid: 'Grid 1-4 / บนสุด', phase: 'เฟส 2 - งานผนัง & เปิดช่อง', status: 'Pending', checklist: 'ตรวจแนวผนังภายนอก, ขอบหน้าต่าง และกันสาด', color: '#2563eb', x: 23, y: 12, w: 12, h: 10 },
+            { id: makeUniqueId('r'), zone: 'Zone A', code: 'R2', name: 'โถงใหญ่ / ช่องเปิดช่วงบน', grid: 'Grid 1-8 / ช่วงบน', phase: 'เฟส 2 - โครงสร้างหลังคา & ฝ้า', status: 'Pending', checklist: 'ตรวจแนวโครงหลังคา, ท่อลมหลัก และแนวช่องเปิด Double Volume', color: '#0891b2', x: 23, y: 23, w: 22, h: 25 },
+            { id: makeUniqueId('r'), zone: 'Zone B', code: 'R3', name: 'โซนทางเชื่อม / ระเบียงขวาบน', grid: 'Grid 8-12 / ช่วงบน', phase: 'เฟส 2 - งานกันซึม & ราวกันตก', status: 'Cleared', checklist: 'ตรวจระดับลดพื้นกันน้ำย้อน, ท่อระบายน้ำฝน (Roof Drain) และแนวคาน', color: '#059669', x: 46, y: 23, w: 17, h: 16 },
+            { id: makeUniqueId('r'), zone: 'Zone A', code: 'R4', name: 'โถงทางเดินขวางช่วงกลาง', grid: 'Grid 1-8 / ช่วงกลาง', phase: 'เฟส 3 - งานฝ้า & MEP', status: 'Pending', checklist: 'ตรวจรางสายไฟเมน, ท่อดับเพลิง และระยะความสูงฝ้าสุทธิ', color: '#65a30d', x: 23, y: 49, w: 22, h: 8 },
+            { id: makeUniqueId('r'), zone: 'Zone C', code: 'R5', name: 'พื้นที่ใช้งานหลักช่วงล่าง', grid: 'Grid 1-8 / ช่วงล่าง', phase: 'เฟส 3 - งานสถาปัตย์ & ระบบ', status: 'Pending', checklist: 'ตรวจตำแหน่งแนวผนังเบา, สวิตช์ปลั๊ก และตำแหน่งหัวจ่ายลม', color: '#d97706', x: 23, y: 58, w: 22, h: 23 },
+            { id: makeUniqueId('r'), zone: 'Zone B', code: 'R6', name: 'กลุ่มห้องน้ำและโถงบริการชั้น 2', grid: 'Grid 8-12 / ช่วงล่าง', phase: 'เฟส 2 (จุดวิกฤต MEP)', status: 'In Progress', checklist: 'ตรวจท่อน้ำทิ้งห้อยใต้พื้นชั้น 2 ไม่ให้ชนฝ้าชั้น 1 และเช็คช่องชาร์ป', color: '#dc2626', x: 46, y: 72, w: 17, h: 14 },
+            { id: makeUniqueId('r'), zone: 'Zone C', code: 'R7', name: 'แถวห้องพัก / ห้องย่อยด้านล่างซ้าย', grid: 'Grid 1-8 / ล่างสุด', phase: 'เฟส 3 - งานตกแต่งภายใน', status: 'Pending', checklist: 'ตรวจขนาดช่องเปิดประตู, แนวผนังกันเสียง และตำแหน่งแอร์แต่ละห้อง', color: '#ea580c', x: 23, y: 82, w: 22, h: 11 },
+            { id: makeUniqueId('r'), zone: 'Zone C', code: 'R8', name: 'โถงบันไดและทางออกด้านล่างขวา', grid: 'Grid 8-12 / ล่างสุด', phase: 'เฟส 3 - งานสถาปัตย์ & บันได', status: 'Pending', checklist: 'ตรวจระยะชานพักบันได, ประตูทนไฟ และไฟฉุกเฉิน', color: '#9333ea', x: 46, y: 87, w: 17, h: 7 }
           ]
         }
       ];
@@ -821,6 +872,7 @@
           previousDriveFileId: String(f.previousDriveFileId || ''),
           rooms: rooms.map((r, rIdx) => ({
             id: String(r.id || ('r-' + Date.now() + '-' + fIdx + '-' + rIdx)),
+            zone: String(r.zone || '').trim(),
             code: String(r.code || ('R' + (rIdx + 1))),
             name: String(r.name || ''),
             grid: String(r.grid || ''),
@@ -889,6 +941,9 @@
     let floors = createDefaultFloors();
     let activeFloorId = floors[0].id;
     let selectedRoomId = floors[0].rooms[0] ? String(floors[0].rooms[0].id) : null;
+    let activeZoneFilter = 'ALL';
+    let showZonePrefixOnCanvas = true;
+    let zonePopoverOpen = false;
     let showHighlights = true;
     let isViewerMode = false;
     let treeDrawerOpen = false;
@@ -1280,8 +1335,8 @@
             bFloors.forEach(f => (f.rooms || []).forEach(r => {
               rows.push({
                 projectCode: proj.code, buildingCode: b.code, buildingName: b.name, floorName: f.name,
-                code: r.code, name: r.name, grid: r.grid, phase: r.phase, status: r.status || 'Pending',
-                checklist: r.checklist, x: r.x, y: r.y, w: r.w, h: r.h
+                zone: String(r.zone || '').trim(), code: r.code, name: r.name, grid: r.grid, phase: r.phase,
+                status: r.status || 'Pending', checklist: r.checklist, x: r.x, y: r.y, w: r.w, h: r.h
               });
             }));
           }
@@ -1608,6 +1663,8 @@
 
         const wantedFloor = targetFloorId && floors.find(f => String(f.id) === String(targetFloorId));
         activeFloorId = wantedFloor ? wantedFloor.id : floors[0].id;
+        activeZoneFilter = 'ALL';
+        zonePopoverOpen = false;
         const activeFl = getActiveFloor();
         selectedRoomId = activeFl.rooms[0] ? String(activeFl.rooms[0].id) : null;
         if (floors.length >= 6) treeDrawerOpen = true;
@@ -1646,12 +1703,250 @@
     }
 
     /* =========================================================
+       ZONE TAG HELPERS & RENDERERS
+       ========================================================= */
+    const ZONE_ACCENT_COLORS = ['#2563eb', '#0891b2', '#059669', '#d97706', '#9333ea', '#dc2626'];
+
+    function getZoneAbbrev(zoneName) {
+      const clean = String(zoneName || '').trim();
+      if (!clean) return '';
+      const m = clean.match(/^zone\s*([a-z0-9]+)/i);
+      if (m) return 'Z' + m[1].toUpperCase();
+      return clean.slice(0, 4).toUpperCase();
+    }
+
+    function getFloorDistinctZones(floor) {
+      const seen = new Set();
+      const zones = [];
+      let hasUnassigned = false;
+      const list = floor && Array.isArray(floor.rooms) ? floor.rooms : [];
+      list.forEach(r => {
+        const z = String(r.zone || '').trim();
+        if (!z) {
+          hasUnassigned = true;
+          return;
+        }
+        if (!seen.has(z)) {
+          seen.add(z);
+          zones.push(z);
+        }
+      });
+      return { zones, hasUnassigned };
+    }
+
+    function roomMatchesZoneFilter(room) {
+      if (activeZoneFilter === 'ALL') return true;
+      const z = String((room && room.zone) || '').trim();
+      if (activeZoneFilter === '__UNASSIGNED__') return !z;
+      return z === activeZoneFilter;
+    }
+
+    function setZoneFilter(zoneVal) {
+      activeZoneFilter = zoneVal || 'ALL';
+      zonePopoverOpen = false;
+      renderZoneSummaryAndFilters();
+      renderOverlayBoxes();
+      renderTable();
+    }
+
+    function toggleShowZonePrefix(checked) {
+      showZonePrefixOnCanvas = Boolean(checked);
+      renderOverlayBoxes();
+    }
+
+    function scrollZoneStrip(dir) {
+      const strip = document.getElementById('zoneKpiStrip');
+      if (!strip) return;
+      strip.scrollBy({ left: dir * 260, behavior: 'smooth' });
+    }
+
+    function toggleZonePopover(force) {
+      zonePopoverOpen = typeof force === 'boolean' ? force : !zonePopoverOpen;
+      renderZoneSummaryAndFilters();
+    }
+
+    function refreshZoneDatalist() {
+      const dl = document.getElementById('zoneSuggestionsList');
+      if (!dl) return;
+      const seen = new Set(['Zone A', 'Zone B', 'Zone C', 'MEP Core']);
+      (floors || []).forEach(fl => {
+        (fl.rooms || []).forEach(r => {
+          const z = String(r.zone || '').trim();
+          if (z) seen.add(z);
+        });
+      });
+      dl.innerHTML = Array.from(seen).map(z => `<option value="${escapeHtml(z)}"></option>`).join('');
+    }
+
+    function renderZoneSummaryAndFilters() {
+      const floor = getActiveFloor();
+      const rooms = floor && Array.isArray(floor.rooms) ? floor.rooms : [];
+      const { zones, hasUnassigned } = getFloorDistinctZones(floor);
+
+      if (activeZoneFilter !== 'ALL') {
+        if (activeZoneFilter === '__UNASSIGNED__' && !hasUnassigned) {
+          activeZoneFilter = 'ALL';
+        } else if (activeZoneFilter !== '__UNASSIGNED__' && zones.indexOf(activeZoneFilter) === -1) {
+          activeZoneFilter = 'ALL';
+        }
+      }
+
+      const kpiSection = document.getElementById('zoneKpiSection');
+      const tableZoneSelect = document.getElementById('tableZoneFilter');
+      const popoverWrap = document.getElementById('zonePopoverWrap');
+      const showZoneUi = zones.length > 0;
+
+      if (kpiSection) {
+        kpiSection.classList.toggle('hidden', !showZoneUi);
+        kpiSection.classList.toggle('flex', showZoneUi);
+      }
+      if (!showZoneUi) {
+        zonePopoverOpen = false;
+      }
+
+      if (showZoneUi) {
+        const totalCleared = rooms.filter(r => r.status === 'Cleared').length;
+        const totalPct = rooms.length ? Math.round((totalCleared / rooms.length) * 100) : 0;
+
+        const allChip = document.getElementById('btnZoneAllChip');
+        if (allChip) {
+          const allActive = activeZoneFilter === 'ALL';
+          allChip.className = allActive
+            ? 'shrink-0 px-3 py-1.5 rounded-lg border border-slate-900 bg-slate-900 text-white text-xs font-semibold transition flex items-center gap-1.5'
+            : 'shrink-0 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-semibold transition flex items-center gap-1.5';
+          allChip.innerHTML = `<span>ทุกโซน</span><span class="tabular-nums opacity-90">${totalPct}%</span><span class="opacity-75 font-normal">(${totalCleared}/${rooms.length})</span>`;
+        }
+
+        const zoneItems = zones.map((z, idx) => {
+          const list = rooms.filter(r => String(r.zone || '').trim() === z);
+          const cleared = list.filter(r => r.status === 'Cleared').length;
+          const hold = list.filter(r => r.status === 'Hold').length;
+          const pct = list.length ? Math.round((cleared / list.length) * 100) : 0;
+          return {
+            key: z,
+            title: z,
+            total: list.length,
+            cleared,
+            hold,
+            pct,
+            accent: ZONE_ACCENT_COLORS[idx % ZONE_ACCENT_COLORS.length]
+          };
+        });
+
+        if (hasUnassigned) {
+          const unList = rooms.filter(r => !String(r.zone || '').trim());
+          const cleared = unList.filter(r => r.status === 'Cleared').length;
+          zoneItems.push({
+            key: '__UNASSIGNED__',
+            title: 'ยังไม่ระบุ Zone',
+            total: unList.length,
+            cleared,
+            hold: unList.filter(r => r.status === 'Hold').length,
+            pct: unList.length ? Math.round((cleared / unList.length) * 100) : 0,
+            accent: '#64748b'
+          });
+        }
+
+        const strip = document.getElementById('zoneKpiStrip');
+        if (strip) {
+          strip.innerHTML = zoneItems.map(c => {
+            const isSel = activeZoneFilter === c.key;
+            const ringCls = isSel
+              ? 'ring-2 ring-slate-900 border-slate-900 bg-slate-50'
+              : 'border-slate-200 bg-white hover:bg-slate-50';
+            return `
+              <button type="button" data-zone-filter="${escapeHtml(c.key)}" class="relative shrink-0 px-2.5 py-1.5 rounded-lg border text-xs transition flex items-center gap-2 overflow-hidden ${ringCls}" title="${escapeHtml(c.title)}: ${c.cleared}/${c.total} Cleared">
+                <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${c.accent};"></span>
+                <span class="font-semibold text-slate-800 whitespace-nowrap">${escapeHtml(c.title)}</span>
+                <span class="font-bold tabular-nums" style="color:${c.accent};">${c.pct}%</span>
+                ${c.hold > 0 ? `<span class="px-1.5 rounded-full bg-rose-50 text-rose-600 font-semibold">!${c.hold}</span>` : ''}
+                <span class="absolute left-0 right-0 bottom-0 h-0.5 bg-slate-100">
+                  <span class="block h-full transition-all" style="width:${c.pct}%; background-color:${c.accent};"></span>
+                </span>
+              </button>
+            `;
+          }).join('');
+        }
+
+        const popBtn = document.getElementById('btnZonePopoverToggle');
+        if (popBtn) {
+          popBtn.textContent = `ดูทั้งหมด (${zoneItems.length})`;
+          popBtn.className = zonePopoverOpen
+            ? 'px-2.5 py-1.5 rounded-lg border border-slate-900 bg-slate-900 text-white text-xs font-semibold whitespace-nowrap transition'
+            : 'px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-medium whitespace-nowrap transition';
+        }
+
+        if (popoverWrap) {
+          popoverWrap.classList.toggle('hidden', !zonePopoverOpen);
+          popoverWrap.classList.toggle('flex', zonePopoverOpen);
+          if (zonePopoverOpen) {
+            const popGrid = document.getElementById('zonePopoverGrid');
+            if (popGrid) {
+              const allEntry = {
+                key: 'ALL',
+                title: 'ทุกโซน (ทั้งหมด)',
+                total: rooms.length,
+                cleared: totalCleared,
+                hold: rooms.filter(r => r.status === 'Hold').length,
+                pct: totalPct,
+                accent: '#0f172a'
+              };
+              popGrid.innerHTML = [allEntry, ...zoneItems].map(c => {
+                const isSel = activeZoneFilter === c.key;
+                const cls = isSel ? 'ring-2 ring-slate-900 border-slate-900 bg-slate-50' : 'border-slate-200 bg-white hover:bg-slate-50';
+                return `
+                  <button type="button" data-zone-filter="${escapeHtml(c.key)}" class="text-left px-2.5 py-2 rounded-lg border transition flex flex-col gap-1 text-xs ${cls}">
+                    <div class="flex items-center justify-between gap-2">
+                      <span class="font-semibold text-slate-800 truncate">${escapeHtml(c.title)}</span>
+                      <span class="font-bold tabular-nums" style="color:${c.accent};">${c.pct}%</span>
+                    </div>
+                    <div class="w-full h-1 rounded-full bg-slate-100 overflow-hidden">
+                      <div class="h-full rounded-full" style="width:${c.pct}%; background-color:${c.accent};"></div>
+                    </div>
+                    <div class="flex items-center justify-between text-[11px] text-slate-500">
+                      <span>${c.cleared}/${c.total} Cleared</span>
+                      ${c.hold > 0 ? `<span class="text-rose-600 font-semibold">Hold ${c.hold}</span>` : ''}
+                    </div>
+                  </button>
+                `;
+              }).join('');
+            }
+          }
+        }
+      } else if (popoverWrap) {
+        popoverWrap.classList.add('hidden');
+        popoverWrap.classList.remove('flex');
+      }
+
+      if (tableZoneSelect) {
+        const optsHtml = ['<option value="ALL">โซน: ทั้งหมด</option>']
+          .concat(zones.map(z => `<option value="${escapeHtml(z)}">${escapeHtml(z)}</option>`));
+        if (hasUnassigned) optsHtml.push('<option value="__UNASSIGNED__">ยังไม่ระบุ Zone</option>');
+        tableZoneSelect.innerHTML = optsHtml.join('');
+        tableZoneSelect.value = activeZoneFilter;
+      }
+
+      const visibleCount = rooms.filter(roomMatchesZoneFilter).length;
+      const countEl = document.getElementById('roomCountText');
+      if (countEl) {
+        if (activeZoneFilter === 'ALL') {
+          countEl.textContent = `จำนวนห้อง: ${rooms.length} ห้อง`;
+        } else {
+          const zLbl = activeZoneFilter === '__UNASSIGNED__' ? 'ยังไม่ระบุ Zone' : activeZoneFilter;
+          countEl.textContent = `แสดง ${visibleCount} / ${rooms.length} ห้อง (${zLbl})`;
+        }
+      }
+    }
+
+    /* =========================================================
        RENDER FUNCTIONS (WORKSPACE)
        ========================================================= */
     function renderAll() {
       renderBreadcrumbs();
       renderTreeDrawer();
       renderFloorTabs();
+      renderZoneSummaryAndFilters();
+      refreshZoneDatalist();
       renderPlanImage();
       renderOverlayBoxes();
       renderInspector();
@@ -1783,7 +2078,7 @@
 
       if (!showHighlights || !floor) return;
 
-      floor.rooms.forEach(room => {
+      floor.rooms.filter(roomMatchesZoneFilter).forEach(room => {
         const box = document.createElement('div');
         const isSel = String(room.id) === String(selectedRoomId);
         box.className = 'room-box' + (isSel ? ' selected' : '') + (isViewerMode ? ' viewer-readonly' : '');
@@ -1802,7 +2097,8 @@
         dot.className = 'w-2 h-2 rounded-full shrink-0 border border-white/80';
         dot.style.backgroundColor = st.dot;
         const txt = document.createElement('span');
-        txt.textContent = `${room.code}: ${room.name}`;
+        const zPrefix = (showZonePrefixOnCanvas && room.zone) ? `${getZoneAbbrev(room.zone)} · ` : '';
+        txt.textContent = `${zPrefix}${room.code}: ${room.name}`;
         label.appendChild(dot);
         label.appendChild(txt);
         box.appendChild(label);
@@ -1849,10 +2145,11 @@
         roEl.classList.add('flex');
         const st = STATUS_META[room.status] || STATUS_META['Pending'];
         roEl.innerHTML = `
-          <div class="flex items-center justify-between gap-2">
+          <div class="flex items-center justify-between gap-2 flex-wrap">
             <span class="text-sm font-bold text-slate-900">${escapeHtml(room.code)} — ${escapeHtml(room.name)}</span>
             <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border ${st.badge}">${escapeHtml(st.label)}</span>
           </div>
+          ${room.zone ? `<div class="text-slate-600">โซน: <span class="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 font-semibold text-slate-800">${escapeHtml(room.zone)}</span></div>` : ''}
           <div class="text-slate-600">แนวเสา: <strong class="text-slate-900">${escapeHtml(room.grid || '-')}</strong></div>
           <div class="text-slate-600">เฟสงาน: <strong class="text-slate-900">${escapeHtml(room.phase || '-')}</strong></div>
           <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 leading-relaxed">
@@ -1869,6 +2166,7 @@
       formEl.classList.remove('hidden');
       delBtn.classList.remove('hidden');
 
+      document.getElementById('inpZone').value = room.zone || '';
       document.getElementById('inpCode').value = room.code || '';
       document.getElementById('inpName').value = room.name || '';
       document.getElementById('inpGrid').value = room.grid || '';
@@ -1889,11 +2187,11 @@
       tbody.innerHTML = '';
 
       const list = (floor && floor.rooms ? floor.rooms : []).filter(r =>
-        filterVal === 'ALL' || (r.status || 'Pending') === filterVal
+        roomMatchesZoneFilter(r) && (filterVal === 'ALL' || (r.status || 'Pending') === filterVal)
       );
 
       if (list.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="7" class="py-8 text-center text-slate-400">ยังไม่มีรายการห้องในชั้นนี้ที่ตรงกับเงื่อนไข</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="8" class="py-8 text-center text-slate-400">ยังไม่มีรายการห้องในชั้นนี้ที่ตรงกับเงื่อนไข</td></tr>';
         return;
       }
 
@@ -1903,6 +2201,11 @@
         const tr = document.createElement('tr');
         tr.className = isSel ? 'bg-slate-100/90' : 'hover:bg-slate-50';
         tr.innerHTML = `
+          <td class="py-2.5 px-3 whitespace-nowrap">
+            ${room.zone
+              ? `<span class="inline-block px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-medium">${escapeHtml(room.zone)}</span>`
+              : '<span class="text-slate-300">-</span>'}
+          </td>
           <td class="py-2.5 px-3 font-semibold whitespace-nowrap">
             <span class="inline-flex items-center gap-1.5">
               <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${escapeHtml(room.color)}"></span>
@@ -1968,7 +2271,7 @@
       const hideIds = [
         'mainViewSwitchWrap', 'btnGasSave', 'btnOpenAi', 'btnExportSites',
         'lblImportJson', 'btnResetDefault', 'btnBackToHub', 'btnAddBuilding',
-        'btnEditBuilding', 'floorEditControls', 'btnAddRoom', 'btnAutoSortRooms'
+        'btnEditBuilding', 'floorEditControls', 'btnAddRoom', 'btnAutoSortRooms', 'btnAutoSortByZone'
       ];
       hideIds.forEach(id => {
         const el = document.getElementById(id);
@@ -2057,6 +2360,8 @@
        ========================================================= */
     function switchFloor(floorId) {
       activeFloorId = floorId;
+      activeZoneFilter = 'ALL';
+      zonePopoverOpen = false;
       const active = getActiveFloor();
       selectedRoomId = active && active.rooms[0] ? String(active.rooms[0].id) : null;
       renderAll();
@@ -2139,8 +2444,10 @@
       const floor = getActiveFloor();
       const nextNum = floor.rooms.length + 1;
       const color = COLOR_PRESETS[(nextNum - 1) % COLOR_PRESETS.length];
+      const defaultZone = (activeZoneFilter !== 'ALL' && activeZoneFilter !== '__UNASSIGNED__') ? activeZoneFilter : '';
       const newRoom = {
         id: 'r-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+        zone: defaultZone,
         code: 'R' + nextNum,
         name: 'ห้องใหม่ ' + nextNum,
         grid: 'ระบุแนวเสา',
@@ -2165,6 +2472,10 @@
       const room = getSelectedRoom();
       if (!room) return;
       room[field] = value;
+      if (field === 'zone' || field === 'status') {
+        renderZoneSummaryAndFilters();
+        if (field === 'zone') refreshZoneDatalist();
+      }
       renderOverlayBoxes();
       renderTable();
       scheduleAutoSave();
@@ -2220,6 +2531,32 @@
       renderAll();
       scheduleAutoSave();
       showToast('เรียงลำดับ R1–R' + floor.rooms.length + ' จากบนลงล่างแล้ว');
+    }
+
+    function autoSortRoomsByZone() {
+      if (isViewerMode) return;
+      const floor = getActiveFloor();
+      floor.rooms.sort((a, b) => {
+        const za = String(a.zone || '').trim();
+        const zb = String(b.zone || '').trim();
+        if (za !== zb) {
+          if (!za) return 1;
+          if (!zb) return -1;
+          return za.localeCompare(zb, 'th');
+        }
+        if (Math.abs(a.y - b.y) > 4) return a.y - b.y;
+        return a.x - b.x;
+      });
+      const zoneCounters = {};
+      floor.rooms.forEach(r => {
+        const z = String(r.zone || '').trim();
+        const prefix = z ? (getZoneAbbrev(z) + '-') : '';
+        zoneCounters[prefix] = (zoneCounters[prefix] || 0) + 1;
+        r.code = prefix + 'R' + zoneCounters[prefix];
+      });
+      renderAll();
+      scheduleAutoSave();
+      showToast('จัดเรียงรหัสแยกตาม Zone เรียบร้อยแล้ว');
     }
 
     function toggleHighlightVisibility() {
@@ -2500,9 +2837,9 @@
       const proj = getActiveProject();
       const bld = getActiveBuilding();
       const floor = getActiveFloor();
-      const headers = ['Project', 'Building', 'Floor', 'Code', 'RoomName', 'GridLine', 'Phase', 'Status', 'Checklist', 'X%', 'Y%', 'W%', 'H%'];
+      const headers = ['Project', 'Building', 'Floor', 'Zone', 'Code', 'RoomName', 'GridLine', 'Phase', 'Status', 'Checklist', 'X%', 'Y%', 'W%', 'H%'];
       const rows = (floor.rooms || []).map(r => [
-        proj ? proj.code : '', bld ? bld.code : '', floor.name, r.code, r.name,
+        proj ? proj.code : '', bld ? bld.code : '', floor.name, r.zone || '', r.code, r.name,
         r.grid, r.phase, r.status || 'Pending', r.checklist,
         Number(r.x).toFixed(1), Number(r.y).toFixed(1), Number(r.w).toFixed(1), Number(r.h).toFixed(1)
       ]);
@@ -2514,12 +2851,12 @@
     function exportCurrentBuildingCsv() {
       const proj = getActiveProject();
       const bld = getActiveBuilding();
-      const headers = ['Project', 'Building', 'Floor', 'Code', 'RoomName', 'GridLine', 'Phase', 'Status', 'Checklist', 'X%', 'Y%', 'W%', 'H%'];
+      const headers = ['Project', 'Building', 'Floor', 'Zone', 'Code', 'RoomName', 'GridLine', 'Phase', 'Status', 'Checklist', 'X%', 'Y%', 'W%', 'H%'];
       const rows = [];
       floors.forEach(fl => {
         (fl.rooms || []).forEach(r => {
           rows.push([
-            proj ? proj.code : '', bld ? bld.code : '', fl.name, r.code, r.name,
+            proj ? proj.code : '', bld ? bld.code : '', fl.name, r.zone || '', r.code, r.name,
             r.grid, r.phase, r.status || 'Pending', r.checklist,
             Number(r.x).toFixed(1), Number(r.y).toFixed(1), Number(r.w).toFixed(1), Number(r.h).toFixed(1)
           ]);
@@ -2532,9 +2869,9 @@
     async function exportCurrentProjectCsv() {
       try {
         const res = await apiClient.exportProjectRooms(activeProjectId);
-        const headers = ['Project', 'BuildingCode', 'BuildingName', 'Floor', 'Code', 'RoomName', 'GridLine', 'Phase', 'Status', 'Checklist', 'X%', 'Y%', 'W%', 'H%'];
+        const headers = ['Project', 'BuildingCode', 'BuildingName', 'Floor', 'Zone', 'Code', 'RoomName', 'GridLine', 'Phase', 'Status', 'Checklist', 'X%', 'Y%', 'W%', 'H%'];
         const rows = (res.rows || []).map(r => [
-          r.projectCode, r.buildingCode, r.buildingName, r.floorName,
+          r.projectCode, r.buildingCode, r.buildingName, r.floorName, r.zone || '',
           r.code, r.name, r.grid, r.phase, r.status || 'Pending', r.checklist,
           Number(r.x).toFixed(1), Number(r.y).toFixed(1), Number(r.w).toFixed(1), Number(r.h).toFixed(1)
         ]);
@@ -2654,7 +2991,7 @@
       const keyInput = docClone.querySelector('#aiApiKeyInput');
       if (keyInput) keyInput.setAttribute('value', '');
 
-      ['#btnGasSave', '#btnGasOpenSheet', '#btnEditorAuth', '#unsavedBadge', '#viewHub', '#projectModal', '#buildingModal', '#shareModal', '#aiModal', '#exportModal', '#passcodeModal'].forEach(sel => {
+      ['#btnGasSave', '#btnGasOpenSheet', '#btnEditorAuth', '#unsavedBadge', '#viewHub', '#zonePopoverWrap', '#projectModal', '#buildingModal', '#shareModal', '#aiModal', '#exportModal', '#passcodeModal'].forEach(sel => {
         const el = docClone.querySelector(sel);
         if (el) {
           el.classList.add('hidden');
@@ -2784,6 +3121,7 @@
 {
   "rooms": [
     {
+      "zone": "โซน เช่น Zone A หรือ MEP Core (เว้นว่างได้)",
       "code": "R1",
       "name": "ชื่อห้องภาษาไทย",
       "grid": "แนวเสา เช่น Grid 1-4 / A-B",
@@ -2840,6 +3178,7 @@
       const stamp = Date.now();
       return arr.map((item, idx) => ({
         id: 'ai-' + stamp + '-' + idx,
+        zone: String(item.zone || '').trim(),
         code: item.code || ('R' + (idx + 1)),
         name: item.name || ('ห้อง ' + (idx + 1)),
         grid: item.grid || 'ระบุแนวเสา',
@@ -3140,6 +3479,11 @@
        BOOTSTRAP
        ========================================================= */
     function attachDelegatedListeners() {
+      document.getElementById('zoneKpiSection').addEventListener('click', e => {
+        const btn = e.target.closest('[data-zone-filter]');
+        if (btn) setZoneFilter(btn.dataset.zoneFilter || 'ALL');
+      });
+
       document.getElementById('hubStatusFilters').addEventListener('click', e => {
         const btn = e.target.closest('[data-action="hub-filter"]');
         if (btn) setHubStatusFilter(btn.dataset.status || 'ALL');

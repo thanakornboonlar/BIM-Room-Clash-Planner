@@ -10,7 +10,7 @@
  * ============================================================================
  */
 
-const APP_VERSION = 'v2.0.2';
+const APP_VERSION = 'v2.1.1';
 const SHEET_NAME_PROJECTS = 'Projects';
 const SHEET_NAME_BUILDINGS = 'Buildings';
 const SHEET_NAME_FLOORS = 'Floors';
@@ -37,7 +37,7 @@ const HEADERS_FLOORS = [
 const HEADERS_ROOMS = [
   'RoomID', 'ProjectID', 'BuildingID', 'FloorID', 'ProjectCode', 'BuildingCode',
   'FloorName', 'Code', 'RoomName', 'Color', 'X', 'Y', 'W', 'H',
-  'GridLine', 'Phase', 'Status', 'Checklist', 'UpdatedAt', 'UpdatedBy'
+  'GridLine', 'Phase', 'Status', 'Checklist', 'UpdatedAt', 'UpdatedBy', 'Zone'
 ];
 
 const PROVIDER_KEY_MAP = {
@@ -452,7 +452,8 @@ function runV1ToV2Migration_(projectsSheet, buildingsSheet, floorsSheet, roomsSh
         'Pending',
         String(row[12] || ''),
         String(row[13] || nowIso),
-        userEmail
+        userEmail,
+        ''
       ]);
     });
 
@@ -464,6 +465,28 @@ function runV1ToV2Migration_(projectsSheet, buildingsSheet, floorsSheet, roomsSh
       roomsSheet.getRange(2, 1, newRoomRows.length, HEADERS_ROOMS.length).setValues(newRoomRows);
     }
   }
+}
+
+/**
+ * เพิ่มคอลัมน์ Zone ต่อท้ายแท็บ Rooms_Schedule แบบไม่กระทบข้อมูลเดิม (v2.0.x -> v2.1.0)
+ */
+function ensureRoomsZoneColumn_(roomsSheet) {
+  if (!roomsSheet || roomsSheet.getLastRow() < 1) return;
+  const firstColHeader = String(roomsSheet.getRange(1, 1).getValue() || '').trim();
+  if (firstColHeader !== 'RoomID') return;
+
+  const zoneCol = HEADERS_ROOMS.length;
+  if (typeof roomsSheet.getMaxColumns === 'function' && roomsSheet.getMaxColumns() < zoneCol) {
+    roomsSheet.insertColumnsAfter(roomsSheet.getMaxColumns(), zoneCol - roomsSheet.getMaxColumns());
+  }
+  const currentZoneHeader = String(roomsSheet.getRange(1, zoneCol).getValue() || '').trim();
+  if (currentZoneHeader === 'Zone') return;
+
+  roomsSheet.getRange(1, zoneCol)
+    .setValue('Zone')
+    .setFontWeight('bold')
+    .setBackground('#312e81')
+    .setFontColor('#ffffff');
 }
 
 /**
@@ -518,6 +541,8 @@ function ensureDatabaseSheets_(ss, alreadyLocked) {
       }
     }
   }
+
+  ensureRoomsZoneColumn_(roomsSheet);
 
   return { projectsSheet, buildingsSheet, floorsSheet, roomsSheet };
 }
@@ -839,6 +864,7 @@ function loadBuildingWorkspace(projectId, buildingId, targetFloorId) {
     if (st === 'Cleared') clearedCount += 1;
     targetFloor.rooms.push({
       id: String(row[0] || ('r-' + Date.now() + '-' + idx)).trim(),
+      zone: String(row[20] || '').trim(),
       code: String(row[7] || `R${targetFloor.rooms.length + 1}`),
       name: String(row[8] || ''),
       color: String(row[9] || '#2563eb'),
@@ -987,7 +1013,13 @@ function saveBuildingWorkspace(req) {
     // 2. Scoped update แท็บ Rooms_Schedule
     const rLast = roomsSheet.getLastRow();
     const existingRooms = rLast >= 2 ? roomsSheet.getRange(2, 1, rLast - 1, HEADERS_ROOMS.length).getValues() : [];
-    const preservedRooms = existingRooms.filter(row => String(row[2] || '').trim() !== buildingId && String(row[0] || '').trim() !== '');
+    const preservedRooms = existingRooms
+      .filter(row => String(row[2] || '').trim() !== buildingId && String(row[0] || '').trim() !== '')
+      .map(row => {
+        const padded = row.slice(0, HEADERS_ROOMS.length);
+        while (padded.length < HEADERS_ROOMS.length) padded.push('');
+        return padded;
+      });
     const newRoomRows = [];
     req.floors.forEach((f, fIdx) => {
       const fid = String(f.id || ('fl_' + Date.now() + '_' + fIdx));
@@ -1014,7 +1046,8 @@ function saveBuildingWorkspace(req) {
           String(r.status || 'Pending'),
           String(r.checklist || ''),
           nowIso,
-          userEmail
+          userEmail,
+          String(r.zone || '').trim()
         ]);
       });
     });
@@ -1428,6 +1461,7 @@ function exportProjectRooms(projectId) {
         buildingCode: String(r[5] || ''),
         buildingName: buildingNameById[bid] || String(r[5] || ''),
         floorName: String(r[6] || ''),
+        zone: String(r[20] || '').trim(),
         code: String(r[7] || ''),
         name: String(r[8] || ''),
         grid: String(r[14] || ''),
