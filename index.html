@@ -1,0 +1,1577 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BIM Room Clash & Zone Highlighter</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .plan-stage {
+      position: relative;
+      width: 100%;
+      background-color: #f1f5f9;
+      background-image:
+        linear-gradient(to right, rgba(148, 163, 184, 0.16) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(148, 163, 184, 0.16) 1px, transparent 1px);
+      background-size: 28px 28px;
+      user-select: none;
+      overflow: hidden;
+    }
+    .room-box {
+      position: absolute;
+      box-sizing: border-box;
+      border-width: 2px;
+      border-style: solid;
+      border-radius: 6px;
+      cursor: move;
+      transition: box-shadow 0.15s ease;
+    }
+    .room-box.selected {
+      box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.25), 0 8px 20px rgba(15, 23, 42, 0.16);
+      z-index: 30;
+    }
+    .room-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #ffffff;
+      border-radius: 4px;
+      margin: 4px;
+      max-width: calc(100% - 12px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    }
+    .resize-handle {
+      position: absolute;
+      right: -5px;
+      bottom: -5px;
+      width: 12px;
+      height: 12px;
+      border-radius: 3px;
+      background: #ffffff;
+      border: 2px solid #0f172a;
+      cursor: nwse-resize;
+      z-index: 40;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-40">
+    <div class="max-w-[1600px] mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-slate-900 text-white flex items-center justify-center font-bold text-sm">
+          BIM
+        </div>
+        <div>
+          <h1 class="text-base font-semibold text-slate-900 leading-tight">
+            Interactive Room Highlighter &amp; Clash Sequence Planner
+          </h1>
+          <p class="text-xs text-slate-500">
+            แบ่งโซนและลำดับงานสถาปัตยกรรมตามแนวเสา (Grid Line) สำหรับตรวจโมเดล Revit / Navisworks
+          </p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Cloud Sync Buttons (Visible when running in Google Apps Script) -->
+        <button id="btnGasSave" onclick="saveToGoogleSheets()" class="hidden px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition">
+          บันทึกขึ้น Sheets
+        </button>
+        <button id="btnGasOpenSheet" onclick="openBoundGoogleSheet()" class="hidden px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium transition">
+          เปิด Sheet
+        </button>
+
+        <button onclick="openAiModal()" class="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-medium transition">
+          AI วิเคราะห์ &amp; ไฮไลต์ห้อง
+        </button>
+        <button onclick="openGoogleSitesExportModal()" class="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium transition">
+          ส่งออก / ฝัง Google Sites
+        </button>
+        <button onclick="exportJsonFile()" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium transition">
+          Export JSON
+        </button>
+        <label class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium cursor-pointer transition">
+          Import JSON
+          <input type="file" id="importJsonInput" accept=".json,application/json" class="hidden" onchange="importJsonFile(event)" />
+        </label>
+        <button id="btnResetDefault" onclick="resetAllDefaultData()" class="px-3 py-1.5 rounded-lg bg-white border border-rose-200 hover:bg-rose-50 text-rose-600 text-xs font-medium transition">
+          รีเซ็ตข้อมูลเริ่มต้น
+        </button>
+      </div>
+    </div>
+
+    <!-- Floor Switcher Bar -->
+    <div class="bg-slate-50 border-t border-slate-200">
+      <div class="max-w-[1600px] mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar" id="floorTabsContainer"></div>
+        <div class="flex flex-wrap items-center gap-2">
+          <input id="floorNameInput" type="text" class="px-2.5 py-1 text-xs bg-white border border-slate-300 rounded-md w-44 focus:outline-none focus:ring-2 focus:ring-slate-400" placeholder="ชื่อชั้น..." oninput="renameActiveFloor(this.value)" />
+          <label class="px-2.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium cursor-pointer transition">
+            อัปโหลดรูปแปลนชั้นนี้
+            <input type="file" id="planUploadInput" accept="image/png,image/jpeg,image/webp" class="hidden" onchange="handlePlanUpload(event)" />
+          </label>
+          <button onclick="addNewFloor()" class="px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium transition">
+            + เพิ่มชั้นใหม่
+          </button>
+          <button onclick="deleteActiveFloor()" class="px-2.5 py-1 rounded-md bg-white border border-rose-200 hover:bg-rose-50 text-rose-600 text-xs font-medium transition">
+            ลบชั้นนี้
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-[1600px] w-full mx-auto px-4 py-4 flex-1 flex flex-col gap-5">
+    <div class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-start">
+
+      <!-- Left: Plan Canvas -->
+      <section class="xl:col-span-8 bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col">
+        <div class="px-4 py-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2 bg-white">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold text-slate-800" id="activeFloorBadge">ชั้น 1 (1st Floor)</span>
+            <span class="text-xs text-slate-400">|</span>
+            <span class="text-xs text-slate-500">คลิกลากกรอบเพื่อย้าย • ดึงมุมขวาล่างเพื่อปรับขนาด</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button onclick="addNewRoom()" class="px-2.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition">
+              + เพิ่มกรอบห้องใหม่
+            </button>
+            <button onclick="autoSortRoomsTopToBottom()" class="px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium transition">
+              เรียงลำดับบนลงล่างอัตโนมัติ
+            </button>
+            <button id="btnToggleHighlights" onclick="toggleHighlightVisibility()" class="px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium transition">
+              ซ่อนกรอบสี
+            </button>
+          </div>
+        </div>
+
+        <!-- Stage -->
+        <div class="p-3 bg-slate-100">
+          <div id="planStage" class="plan-stage rounded-lg border border-slate-300 min-h-[460px] flex items-center justify-center">
+            <img id="planImg" alt="Floor Plan" class="w-full h-auto block pointer-events-none select-none hidden" />
+            <div id="planPlaceholder" class="text-center px-6 py-16 text-slate-500 pointer-events-none">
+              <div class="text-sm font-semibold text-slate-700 mb-1">ยังไม่ได้อัปโหลดรูปแปลนสำหรับชั้นนี้</div>
+              <p class="text-xs text-slate-500 max-w-md mx-auto">
+                กดปุ่ม <strong>"อัปโหลดรูปแปลนชั้นนี้"</strong> ด้านบนเพื่อนำเข้ารูปแปลน PNG/JPG (แนะนำ 300 DPI)
+                หรือสามารถลากปรับตำแหน่งกรอบไฮไลต์บนพื้นที่ตารางนี้ก่อนได้ทันที
+              </p>
+            </div>
+            <div id="overlayLayer" class="absolute inset-0"></div>
+          </div>
+        </div>
+
+        <!-- Status Footer -->
+        <div class="px-4 py-2 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+          <span id="saveStatusText">พร้อมใช้งาน (Auto-Save ในเบราว์เซอร์เปิดอยู่)</span>
+          <span id="roomCountText">จำนวนห้อง: 0 ห้อง</span>
+        </div>
+      </section>
+
+      <!-- Right: Room Inspector Panel -->
+      <aside class="xl:col-span-4 bg-white border border-slate-200 rounded-xl shadow-sm p-4 flex flex-col gap-3">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+          <h2 class="text-sm font-semibold text-slate-900">รายละเอียดห้องที่เลือก</h2>
+          <button id="btnDeleteRoom" onclick="deleteSelectedRoom()" class="text-xs text-rose-600 hover:text-rose-700 font-medium">
+            ลบกรอบนี้
+          </button>
+        </div>
+
+        <div id="inspectorEmpty" class="py-10 text-center text-xs text-slate-400 hidden">
+          คลิกเลือกกรอบห้องบนแปลน หรือกด "+ เพิ่มกรอบห้องใหม่" เพื่อแก้ไขรายละเอียด
+        </div>
+
+        <div id="inspectorForm" class="flex flex-col gap-3">
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-[11px] font-medium text-slate-500 mb-1">รหัสห้อง</label>
+              <input id="inpCode" type="text" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-400" oninput="updateSelectedRoomField('code', this.value)" />
+            </div>
+            <div class="col-span-2">
+              <label class="block text-[11px] font-medium text-slate-500 mb-1">ชื่อห้อง / พื้นที่</label>
+              <input id="inpName" type="text" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-400" oninput="updateSelectedRoomField('name', this.value)" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <div>
+              <label class="block text-[11px] font-medium text-slate-500 mb-1">แนวเสา (Grid Line)</label>
+              <input id="inpGrid" type="text" placeholder="เช่น Grid 1-5 / A-C" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-400" oninput="updateSelectedRoomField('grid', this.value)" />
+            </div>
+            <div>
+              <label class="block text-[11px] font-medium text-slate-500 mb-1">เฟส / ลำดับงาน</label>
+              <input id="inpPhase" type="text" placeholder="เช่น Phase 1 - งานโครงสร้าง" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-400" oninput="updateSelectedRoomField('phase', this.value)" />
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-medium text-slate-500 mb-1">สีไฮไลต์</label>
+            <div class="flex items-center gap-2 flex-wrap">
+              <input id="inpColor" type="color" class="w-8 h-8 rounded cursor-pointer border border-slate-300 p-0.5 bg-white" oninput="updateSelectedRoomField('color', this.value)" />
+              <div id="colorPresets" class="flex items-center gap-1.5 flex-wrap"></div>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-medium text-slate-500 mb-1">เช็กลิสต์ตรวจ Clash Detection (สถาปัตย์ / MEP)</label>
+            <textarea id="inpChecklist" rows="3" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-400" oninput="updateSelectedRoomField('checklist', this.value)"></textarea>
+          </div>
+
+          <!-- Fine Coordinate Inputs -->
+          <div class="pt-2 border-t border-slate-100">
+            <label class="block text-[11px] font-medium text-slate-500 mb-1.5">ปรับพิกัดและขนาด (% ของแปลน)</label>
+            <div class="grid grid-cols-4 gap-2">
+              <div>
+                <span class="block text-[10px] text-slate-400 mb-0.5">X (%)</span>
+                <input id="inpX" type="number" step="0.5" min="0" max="98" class="w-full px-2 py-1 text-xs border border-slate-300 rounded-md" oninput="updateSelectedRoomCoord('x', this.value)" />
+              </div>
+              <div>
+                <span class="block text-[10px] text-slate-400 mb-0.5">Y (%)</span>
+                <input id="inpY" type="number" step="0.5" min="0" max="98" class="w-full px-2 py-1 text-xs border border-slate-300 rounded-md" oninput="updateSelectedRoomCoord('y', this.value)" />
+              </div>
+              <div>
+                <span class="block text-[10px] text-slate-400 mb-0.5">กว้าง (%)</span>
+                <input id="inpW" type="number" step="0.5" min="2" max="100" class="w-full px-2 py-1 text-xs border border-slate-300 rounded-md" oninput="updateSelectedRoomCoord('w', this.value)" />
+              </div>
+              <div>
+                <span class="block text-[10px] text-slate-400 mb-0.5">สูง (%)</span>
+                <input id="inpH" type="number" step="0.5" min="2" max="100" class="w-full px-2 py-1 text-xs border border-slate-300 rounded-md" oninput="updateSelectedRoomCoord('h', this.value)" />
+              </div>
+            </div>
+          </div>
+        </div>
+      </aside>
+    </div>
+
+    <!-- Bottom: Room Sequence Table -->
+    <section class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <h2 class="text-sm font-semibold text-slate-900">ตารางสรุปลำดับงานตรวจโมเดลรายห้อง (Room-by-Room Sequence)</h2>
+          <p class="text-xs text-slate-500">อัปเดตอัตโนมัติตามกรอบไฮไลต์ที่ปรับแก้ พร้อมส่งออกเป็น CSV เพื่อผูกกับ Master Schedule</p>
+        </div>
+        <button onclick="exportCurrentFloorCsv()" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition">
+          Export ตาราง CSV (ชั้นนี้)
+        </button>
+      </div>
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] font-semibold text-slate-600 uppercase">
+              <th class="py-2.5 px-3 w-20">รหัส</th>
+              <th class="py-2.5 px-3 w-52">ชื่อห้อง / พื้นที่</th>
+              <th class="py-2.5 px-3 w-40">แนวเสา (Grid Line)</th>
+              <th class="py-2.5 px-3 w-44">เฟส / ลำดับงาน</th>
+              <th class="py-2.5 px-3">เช็กลิสต์จุดตรวจ Clash Detection</th>
+              <th class="py-2.5 px-3 w-24 text-right">จัดการ</th>
+            </tr>
+          </thead>
+          <tbody id="roomTableBody" class="divide-y divide-slate-100 text-xs text-slate-700"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- AI Vision Modal -->
+  <div id="aiModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl border border-slate-200 max-w-xl w-full overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-900">AI Vision วิเคราะห์แปลน &amp; สร้างกรอบไฮไลต์ห้อง</h3>
+          <p class="text-xs text-slate-500">รองรับ Gemini 4, DeepSeek, OpenAI, Claude, OpenRouter และ Custom Endpoint</p>
+        </div>
+        <button onclick="closeAiModal()" class="text-slate-400 hover:text-slate-700 text-lg leading-none">&times;</button>
+      </div>
+
+      <div class="p-5 flex flex-col gap-3.5 max-h-[75vh] overflow-y-auto">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">ผู้ให้บริการ AI (Provider)</label>
+            <select id="aiProviderSelect" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white" onchange="onAiProviderChange()">
+              <option value="gemini">Google Gemini (Official API)</option>
+              <option value="deepseek">DeepSeek (Official API)</option>
+              <option value="openai">OpenAI (Official API)</option>
+              <option value="anthropic">Anthropic Claude (Official API)</option>
+              <option value="openrouter">OpenRouter (รวมหลายค่าย / ไม่ติด CORS)</option>
+              <option value="custom">Custom OpenAI-Compatible</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">เลือกโมเดล (Vision Model)</label>
+            <select id="aiModelSelect" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white" onchange="updateAiModelHint()"></select>
+          </div>
+        </div>
+
+        <div id="aiCustomModelWrap" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">Endpoint URL</label>
+            <input id="aiEndpointInput" type="text" placeholder="https://api.example.com/v1/chat/completions" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+          </div>
+          <div>
+            <label class="block text-xs font-medium text-slate-700 mb-1">ชื่อ Model ID</label>
+            <input id="aiCustomModelInput" type="text" placeholder="เช่น deepseek-flash หรือ qwen2.5-vl" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+          </div>
+        </div>
+
+        <div id="aiModelHint" class="text-[11px] bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-600"></div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">
+            API Key <span id="aiKeyOptionalBadge" class="text-slate-400 font-normal">(ไม่ถูกบันทึกฝังลงโค้ด Google Sites)</span>
+          </label>
+          <input id="aiApiKeyInput" type="password" autocomplete="off" placeholder="วาง API Key ของคุณที่นี่..." class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-slate-700 mb-1">คำสั่งเพิ่มเติมให้ AI</label>
+          <textarea id="aiInstructionInput" rows="2" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg">วิเคราะห์แปลนสถาปัตยกรรมนี้และแบ่งกรอบห้องสำคัญ 6-10 โซน เรียงลำดับจากด้านบนลงด้านล่าง พร้อมระบุแนวเสา (Grid Line) และเช็กลิสต์ตรวจ Clash Detection สำหรับงาน BIM</textarea>
+        </div>
+
+        <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+          <input id="aiReplaceCheckbox" type="checkbox" checked class="rounded border-slate-300" />
+          แทนที่กรอบห้องเดิมทั้งหมดของชั้นนี้ (หากไม่ติ๊กจะเป็นการเพิ่มต่อท้าย)
+        </label>
+
+        <div id="aiStatusBox" class="hidden text-xs px-3 py-2 rounded-lg border"></div>
+      </div>
+
+      <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2">
+        <button onclick="closeAiModal()" class="px-3.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium">
+          ปิด
+        </button>
+        <button id="btnRunAi" onclick="runAiVisionAnalysis()" class="px-4 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-medium">
+          เริ่มวิเคราะห์แปลน
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Google Sites Export Modal -->
+  <div id="exportModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] z-50 hidden items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl border border-slate-200 max-w-2xl w-full overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-900">ส่งออกโค้ดสำหรับฝังใน Google Sites / ไฟล์ .html</h3>
+          <p class="text-xs text-slate-500">นำไปวางที่ Google Sites &gt; แทรก (Insert) &gt; ฝัง (Embed) &gt; ฝังโค้ด (Embed code)</p>
+        </div>
+        <button onclick="closeExportModal()" class="text-slate-400 hover:text-slate-700 text-lg leading-none">&times;</button>
+      </div>
+
+      <div class="p-5 flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-lg px-3 py-2">
+          <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+            <input id="exportIncludeImages" type="checkbox" checked class="rounded border-slate-300" onchange="buildGoogleSitesExportCode()" />
+            บีบอัดและฝังรูปแปลนทุกชั้นเข้าไปในโค้ดด้วย (เปิดแล้วเห็นรูปทันที)
+          </label>
+          <span id="exportSizeBadge" class="text-xs font-semibold text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded">
+            กำลังคำนวณ...
+          </span>
+        </div>
+
+        <textarea id="exportCodeArea" readonly rows="11" class="w-full p-3 text-[11px] font-mono bg-slate-900 text-emerald-300 rounded-lg border border-slate-700 focus:outline-none"></textarea>
+
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-[11px] text-slate-500">ระบบจะล้าง API Key ออกอัตโนมัติก่อนสร้างโค้ดเพื่อความปลอดภัย</span>
+          <div class="flex items-center gap-2">
+            <button onclick="downloadStandaloneHtml()" class="px-3.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium">
+              ดาวน์โหลดไฟล์ .html
+            </button>
+            <button onclick="copyExportCodeToClipboard()" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium">
+              คัดลอกโค้ดทั้งหมด
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-lg bg-slate-900 text-white text-xs font-medium shadow-lg transition-opacity duration-200 opacity-0 pointer-events-none"></div>
+
+  <script>
+    /* =========================================================
+       EMBEDDED INITIAL STATE (Replaced automatically on Export)
+       ========================================================= */
+    const EMBEDDED_WORKSPACE_DATA = null;
+
+    const COLOR_PRESETS = [
+      '#2563eb', '#0891b2', '#059669', '#65a30d',
+      '#d97706', '#ea580c', '#dc2626', '#9333ea'
+    ];
+
+    const AI_MODELS = {
+      gemini: [
+        { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen (Free API Tier)', hint: 'ใช้งานได้บน Free API Tier เหมาะกับงานวิเคราะห์แปลนและสร้างพิกัด JSON ทั่วไป' },
+        { id: 'gemini-4-neon', label: 'Gemini 4 Neon (Paid / เครดิตฟรี AI Pro)', hint: 'ต้องใช้ Paid API Key (สามารถใช้เครดิตฟรี $10/เดือน ของ Google AI Pro ได้)' },
+        { id: 'gemini-4-carbon', label: 'Gemini 4 Carbon (Paid / งานซับซ้อนสูง)', hint: 'ต้องใช้ Paid API Key เหมาะกับแปลนความละเอียดสูงที่มีห้องย่อยจำนวนมาก' },
+        { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash', hint: 'รวดเร็วและรองรับการส่งออก JSON พิกัดห้องได้ดี' },
+        { id: 'gemini-3-flash-preview', label: 'Gemini 3 Flash Preview', hint: 'รุ่นพรีวิวสำหรับทดสอบวิเคราะห์ภาพแปลน' }
+      ],
+      deepseek: [
+        { id: 'deepseek-flash', label: 'DeepSeek V4.1 Flash (Vision)', hint: 'รองรับการอ่านรูปแปลนโดยตรง แนะนำให้รันผ่าน Google Apps Script เพื่อหลีกเลี่ยง CORS' }
+      ],
+      openai: [
+        { id: 'gpt-6.1-terra', label: 'GPT-6.1 Terra (Visual Reasoning)', hint: 'เด่นด้านการอ่านแบบแปลนและจัดกลุ่มพื้นที่อย่างแม่นยำ' },
+        { id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol', hint: 'ประมวลผลเร็ว เหมาะกับการแบ่งโซนมาตรฐาน' },
+        { id: 'gpt-6-luna', label: 'GPT-6 Luna', hint: 'โมเดลสมดุลด้านราคาและความแม่นยำ' },
+        { id: 'gpt-6.2-astra', label: 'GPT-6.2 Astra', hint: 'เหมาะกับงานวิเคราะห์โครงสร้างแปลนที่ซับซ้อน' }
+      ],
+      anthropic: [
+        { id: 'claude-sonnet-5-5', label: 'Claude Sonnet 5.5', hint: 'รองรับ Direct Browser Access และอ่านรายละเอียดแบบได้ดีมาก' },
+        { id: 'claude-haiku-5-5', label: 'Claude Haiku 5.5 (เร็ว/ประหยัด)', hint: 'ตอบสนองเร็วมาก เหมาะกับการแบ่งโซนเบื้องต้น' },
+        { id: 'claude-opus-5-5', label: 'Claude Opus 5.5', hint: 'ความแม่นยำสูงสุดสำหรับแปลนอาคารขนาดใหญ่' },
+        { id: 'claude-fable-5-2', label: 'Claude Fable 5.2', hint: 'รุ่นมาตรฐานรองรับ Vision' }
+      ],
+      openrouter: [
+        { id: 'deepseek/deepseek-v4.1-flash', label: 'DeepSeek V4.1 Flash (via OpenRouter)', hint: 'แนะนำสำหรับ Google Sites: ใช้คีย์เดียว ไม่ติดปัญหา CORS' },
+        { id: 'qwen/qwen-3.8-27b', label: 'Qwen 3.8 27B Vision (via OpenRouter)', hint: 'เด่นด้านการอ่านตัวอักษรและพิกัดบนภาพ' },
+        { id: 'moonshotai/kimi-k3', label: 'Kimi K3 (via OpenRouter)', hint: 'รองรับบริบทขนาดใหญ่และภาพความละเอียดสูง' },
+        { id: 'anthropic/claude-sonnet-5.5', label: 'Claude Sonnet 5.5 (via OpenRouter)', hint: 'เรียกใช้ Claude ผ่าน OpenRouter ไม่ติด CORS' },
+        { id: 'openai/gpt-6.1-terra', label: 'GPT-6.1 Terra (via OpenRouter)', hint: 'เรียกใช้ OpenAI ผ่าน OpenRouter' }
+      ],
+      custom: [
+        { id: 'custom-model', label: 'กำหนด Endpoint และ Model เอง', hint: 'รองรับ SiliconFlow, Typhoon, Ollama หรือเซิร์ฟเวอร์แบบ OpenAI-Compatible' }
+      ]
+    };
+
+    function createDefaultFloors() {
+      return [
+        {
+          id: 'floor-1',
+          name: 'ชั้น 1 (1st Floor)',
+          imageData: '',
+          driveFileId: '',
+          rooms: [
+            { id: 'f1-r1', code: 'R1', name: 'โซนทางเข้า / พื้นที่ด้านบนซ้าย', grid: 'Grid 1-4 / บนสุด', phase: 'เฟส 1 - โครงสร้าง & งานดิน', checklist: 'ตรวจระยะระดับพื้นภายนอก-ภายใน, แนวท่อระบายน้ำใต้ดิน และช่องเปิดผนัง', color: '#2563eb', x: 18, y: 6, w: 26, h: 15 },
+            { id: 'f1-r2', code: 'R2', name: 'พื้นที่สวน / โซนด้านบนขวา', grid: 'Grid 5-10 / บนสุด', phase: 'เฟส 1 - โครงสร้าง & ภูมิทัศน์', checklist: 'ตรวจแนวคานคอดิน, งานกันซึม และจุดต่อท่อเมนงานระบบ', color: '#0891b2', x: 45, y: 8, w: 22, h: 15 },
+            { id: 'f1-r3', code: 'R3', name: 'โถงใช้งานหลักฝั่งซ้ายบน', grid: 'Grid 1-7 / ช่วงบน', phase: 'เฟส 2 - สถาปัตย์ & MEP หลัก', checklist: 'ตรวจความสูงฝ้าเพดานเทียบแนวท่อลมหลักและรางไฟ (Cable Tray)', color: '#059669', x: 18, y: 23, w: 25, h: 24 },
+            { id: 'f1-r4', code: 'R4', name: 'ห้องงานระบบ / ห้องควบคุมฝั่งขวา', grid: 'Grid 8-12 / ช่วงบน', phase: 'เฟส 2 - งานระบบหลัก', checklist: 'ตรวจตำแหน่ง Sleeve เจาะพื้น-ผนัง, ระยะซ่อมบำรุงอุปกรณ์ และประตูเปิด-ปิด', color: '#65a30d', x: 44, y: 25, w: 18, h: 22 },
+            { id: 'f1-r5', code: 'R5', name: 'แนวกั้นห้องและโถงทางเดินกลาง', grid: 'Grid 1-8 / แนวเส้นประกลาง', phase: 'เฟส 3 - งานผนัง & ฝ้าเพดาน', checklist: 'ตรวจแนวผนังก่ออิฐชนท้องคาน, แนวประตูหนีไฟ และระดับฝ้าทางเดิน', color: '#d97706', x: 18, y: 48, w: 28, h: 10 },
+            { id: 'f1-r6', code: 'R6', name: 'โถงหลักช่วงล่างฝั่งซ้าย', grid: 'Grid 1-7 / ช่วงล่าง', phase: 'เฟส 3 - งานตกแต่ง & ระบบ', checklist: 'ตรวจตำแหน่งหัวจ่ายแอร์, โคมไฟ และสปริงเกลอร์ให้ตรงลายฝ้า', color: '#ea580c', x: 18, y: 60, w: 25, h: 32 },
+            { id: 'f1-r7', code: 'R7', name: 'กลุ่มห้องน้ำและโถงลิฟต์/บันได', grid: 'Grid 8-12 / ช่วงล่าง', phase: 'เฟส 2 (จุดวิกฤต MEP)', checklist: 'ตรวจความลาดเอียงท่อโสโครก, ช่องชาร์ปท่อ (Pipe Shaft) และระยะเปิดประตูห้องน้ำ', color: '#dc2626', x: 44, y: 60, w: 18, h: 22 },
+            { id: 'f1-r8', code: 'R8', name: 'โซนด้านล่างสุด / บันไดหลัก', grid: 'Grid 8-12 / ล่างสุด', phase: 'เฟส 3 - งานสถาปัตย์ & ความปลอดภัย', checklist: 'ตรวจระยะ Headroom บันได, ราวกันตก และป้ายทางออกฉุกเฉิน', color: '#9333ea', x: 44, y: 83, w: 18, h: 11 }
+          ]
+        },
+        {
+          id: 'floor-2',
+          name: 'ชั้น 2 (2nd Floor)',
+          imageData: '',
+          driveFileId: '',
+          rooms: [
+            { id: 'f2-r1', code: 'R1', name: 'ห้องย่อยโซนมุมบนซ้าย', grid: 'Grid 1-4 / บนสุด', phase: 'เฟส 2 - งานผนัง & เปิดช่อง', checklist: 'ตรวจแนวผนังภายนอก, ขอบหน้าต่าง และกันสาด', color: '#2563eb', x: 23, y: 12, w: 12, h: 10 },
+            { id: 'f2-r2', code: 'R2', name: 'โถงใหญ่ / ช่องเปิดช่วงบน', grid: 'Grid 1-8 / ช่วงบน', phase: 'เฟส 2 - โครงสร้างหลังคา & ฝ้า', checklist: 'ตรวจแนวโครงหลังคา, ท่อลมหลัก และแนวช่องเปิด Double Volume', color: '#0891b2', x: 23, y: 23, w: 22, h: 25 },
+            { id: 'f2-r3', code: 'R3', name: 'โซนทางเชื่อม / ระเบียงขวาบน', grid: 'Grid 8-12 / ช่วงบน', phase: 'เฟส 2 - งานกันซึม & ราวกันตก', checklist: 'ตรวจระดับลดพื้นกันน้ำย้อน, ท่อระบายน้ำฝน (Roof Drain) และแนวคาน', color: '#059669', x: 46, y: 23, w: 17, h: 16 },
+            { id: 'f2-r4', code: 'R4', name: 'โถงทางเดินขวางช่วงกลาง', grid: 'Grid 1-8 / ช่วงกลาง', phase: 'เฟส 3 - งานฝ้า & MEP', checklist: 'ตรวจรางสายไฟเมน, ท่อดับเพลิง และระยะความสูงฝ้าสุทธิ', color: '#65a30d', x: 23, y: 49, w: 22, h: 8 },
+            { id: 'f2-r5', code: 'R5', name: 'พื้นที่ใช้งานหลักช่วงล่าง', grid: 'Grid 1-8 / ช่วงล่าง', phase: 'เฟส 3 - งานสถาปัตย์ & ระบบ', checklist: 'ตรวจตำแหน่งแนวผนังเบา, สวิตช์ปลั๊ก และตำแหน่งหัวจ่ายลม', color: '#d97706', x: 23, y: 58, w: 22, h: 23 },
+            { id: 'f2-r6', code: 'R6', name: 'กลุ่มห้องน้ำและโถงบริการชั้น 2', grid: 'Grid 8-12 / ช่วงล่าง', phase: 'เฟส 2 (จุดวิกฤต MEP)', checklist: 'ตรวจท่อน้ำทิ้งห้อยใต้พื้นชั้น 2 ไม่ให้ชนฝ้าชั้น 1 และเช็คช่องชาร์ป', color: '#dc2626', x: 46, y: 72, w: 17, h: 14 },
+            { id: 'f2-r7', code: 'R7', name: 'แถวห้องพัก / ห้องย่อยด้านล่างซ้าย', grid: 'Grid 1-8 / ล่างสุด', phase: 'เฟส 3 - งานตกแต่งภายใน', checklist: 'ตรวจขนาดช่องเปิดประตู, แนวผนังกันเสียง และตำแหน่งแอร์แต่ละห้อง', color: '#ea580c', x: 23, y: 82, w: 22, h: 11 },
+            { id: 'f2-r8', code: 'R8', name: 'โถงบันไดและทางออกด้านล่างขวา', grid: 'Grid 8-12 / ล่างสุด', phase: 'เฟส 3 - งานสถาปัตย์ & บันได', checklist: 'ตรวจระยะชานพักบันได, ประตูทนไฟ และไฟฉุกเฉิน', color: '#9333ea', x: 46, y: 87, w: 17, h: 7 }
+          ]
+        }
+      ];
+    }
+
+    const IS_GAS_ENV = typeof google !== 'undefined' && google.script && google.script.run;
+    const STORAGE_KEY = 'bim_room_highlighter_state_v2';
+    const IDB_NAME = 'BimRoomHighlighterDB';
+    const IDB_STORE = 'workspace';
+
+    let floors = EMBEDDED_WORKSPACE_DATA ? JSON.parse(JSON.stringify(EMBEDDED_WORKSPACE_DATA)) : createDefaultFloors();
+    let activeFloorId = floors[0].id;
+    let selectedRoomId = floors[0].rooms[0] ? floors[0].rooms[0].id : null;
+    let showHighlights = true;
+    let dragState = null;
+    let toastTimer = null;
+    let autoSaveTimer = null;
+    let resetConfirmArmed = false;
+    let resetConfirmTimer = null;
+    let boundSheetUrl = '';
+
+    /* =========================================================
+       HELPERS
+       ========================================================= */
+    function getActiveFloor() {
+      return floors.find(f => f.id === activeFloorId) || floors[0];
+    }
+
+    function getSelectedRoom() {
+      const floor = getActiveFloor();
+      if (!floor) return null;
+      return floor.rooms.find(r => r.id === selectedRoomId) || null;
+    }
+
+    function showToast(msg, duration = 2600) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.remove('opacity-0');
+      el.classList.add('opacity-100');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        el.classList.remove('opacity-100');
+        el.classList.add('opacity-0');
+      }, duration);
+    }
+
+    function setSaveStatus(text) {
+      const el = document.getElementById('saveStatusText');
+      if (el) el.textContent = text;
+    }
+
+    function hexToRgba(hex, alpha) {
+      const clean = (hex || '#2563eb').replace('#', '');
+      const full = clean.length === 3 ? clean.split('').map(c => c + c).join('') : clean;
+      const num = parseInt(full, 16);
+      const r = (num >> 16) & 255;
+      const g = (num >> 8) & 255;
+      const b = num & 255;
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    /* =========================================================
+       INDEXEDDB AUTO-SAVE (LOCAL PERSISTENCE)
+       ========================================================= */
+    function openIdb() {
+      return new Promise((resolve, reject) => {
+        if (!window.indexedDB) return reject(new Error('IndexedDB unavailable'));
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          if (!req.result.objectStoreNames.contains(IDB_STORE)) {
+            req.result.createObjectStore(IDB_STORE);
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    async function persistWorkspaceNow() {
+      const payload = { floors, activeFloorId, updatedAt: Date.now() };
+      try {
+        const db = await openIdb();
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, 'readwrite');
+          tx.objectStore(IDB_STORE).put(payload, STORAGE_KEY);
+          tx.oncomplete = resolve;
+          tx.onerror = () => reject(tx.error);
+        });
+        const timeStr = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+        setSaveStatus(`บันทึกอัตโนมัติในเบราว์เซอร์แล้ว (${timeStr})`);
+      } catch (e) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+          setSaveStatus('บันทึกอัตโนมัติในเบราว์เซอร์แล้ว (LocalStorage)');
+        } catch (_) {
+          setSaveStatus('รูปภาพมีขนาดใหญ่เกินพื้นที่สำรองชั่วคราว (แนะนำ Export JSON หรือบันทึกขึ้น Sheets)');
+        }
+      }
+    }
+
+    function scheduleAutoSave() {
+      clearTimeout(autoSaveTimer);
+      setSaveStatus('กำลังบันทึก...');
+      autoSaveTimer = setTimeout(() => {
+        persistWorkspaceNow();
+      }, 400);
+    }
+
+    async function loadSavedWorkspaceFromStorage() {
+      if (EMBEDDED_WORKSPACE_DATA) return false;
+      try {
+        const db = await openIdb();
+        const saved = await new Promise((resolve, reject) => {
+          const tx = db.transaction(IDB_STORE, 'readonly');
+          const req = tx.objectStore(IDB_STORE).get(STORAGE_KEY);
+          req.onsuccess = () => resolve(req.result);
+          req.onerror = () => reject(req.error);
+        });
+        if (saved && Array.isArray(saved.floors) && saved.floors.length > 0) {
+          floors = saved.floors;
+          activeFloorId = saved.activeFloorId || floors[0].id;
+          const active = getActiveFloor();
+          selectedRoomId = active.rooms[0] ? active.rooms[0].id : null;
+          setSaveStatus('โหลดข้อมูลและรูปแปลนที่บันทึกไว้ในเบราว์เซอร์แล้ว');
+          return true;
+        }
+      } catch (_) {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (parsed && Array.isArray(parsed.floors) && parsed.floors.length > 0) {
+              floors = parsed.floors;
+              activeFloorId = parsed.activeFloorId || floors[0].id;
+              const active = getActiveFloor();
+              selectedRoomId = active.rooms[0] ? active.rooms[0].id : null;
+              return true;
+            }
+          }
+        } catch (__) {}
+      }
+      return false;
+    }
+
+    /* =========================================================
+       RENDER FUNCTIONS
+       ========================================================= */
+    function renderAll() {
+      renderFloorTabs();
+      renderPlanImage();
+      renderOverlayBoxes();
+      renderInspector();
+      renderTable();
+    }
+
+    function renderFloorTabs() {
+      const container = document.getElementById('floorTabsContainer');
+      const active = getActiveFloor();
+      container.innerHTML = '';
+
+      floors.forEach(floor => {
+        const isActive = floor.id === active.id;
+        const btn = document.createElement('button');
+        btn.className = isActive
+          ? 'px-3 py-1.5 rounded-md text-xs font-semibold bg-slate-900 text-white whitespace-nowrap transition'
+          : 'px-3 py-1.5 rounded-md text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 whitespace-nowrap transition';
+        btn.textContent = `${floor.name} (${floor.rooms.length})`;
+        btn.onclick = () => switchFloor(floor.id);
+        container.appendChild(btn);
+      });
+
+      document.getElementById('floorNameInput').value = active.name;
+      document.getElementById('activeFloorBadge').textContent = active.name;
+      document.getElementById('roomCountText').textContent = `จำนวนห้อง: ${active.rooms.length} ห้อง`;
+    }
+
+    function renderPlanImage() {
+      const floor = getActiveFloor();
+      const img = document.getElementById('planImg');
+      const placeholder = document.getElementById('planPlaceholder');
+      const stage = document.getElementById('planStage');
+
+      if (floor.imageData) {
+        img.src = floor.imageData;
+        img.classList.remove('hidden');
+        placeholder.classList.add('hidden');
+        stage.classList.remove('min-h-[460px]');
+      } else {
+        img.removeAttribute('src');
+        img.classList.add('hidden');
+        placeholder.classList.remove('hidden');
+        stage.classList.add('min-h-[460px]');
+      }
+    }
+
+    function handlePlanImageLoad() {
+      document.getElementById('planImg').classList.remove('hidden');
+      document.getElementById('planPlaceholder').classList.add('hidden');
+    }
+
+    function handlePlanImageError() {
+      document.getElementById('planImg').classList.add('hidden');
+      document.getElementById('planPlaceholder').classList.remove('hidden');
+    }
+
+    function renderOverlayBoxes() {
+      const layer = document.getElementById('overlayLayer');
+      const floor = getActiveFloor();
+      layer.innerHTML = '';
+
+      if (!showHighlights) return;
+
+      floor.rooms.forEach(room => {
+        const box = document.createElement('div');
+        const isSel = room.id === selectedRoomId;
+        box.className = 'room-box' + (isSel ? ' selected' : '');
+        box.style.left = `${room.x}%`;
+        box.style.top = `${room.y}%`;
+        box.style.width = `${room.w}%`;
+        box.style.height = `${room.h}%`;
+        box.style.borderColor = room.color || '#2563eb';
+        box.style.backgroundColor = hexToRgba(room.color || '#2563eb', isSel ? 0.30 : 0.18);
+
+        const label = document.createElement('div');
+        label.className = 'room-label';
+        label.style.backgroundColor = room.color || '#2563eb';
+        label.textContent = `${room.code}: ${room.name}`;
+        box.appendChild(label);
+
+        const handle = document.createElement('div');
+        handle.className = 'resize-handle';
+        handle.addEventListener('pointerdown', e => startDrag(e, room.id, 'resize'));
+        box.appendChild(handle);
+
+        box.addEventListener('pointerdown', e => {
+          if (e.target === handle) return;
+          startDrag(e, room.id, 'move');
+        });
+
+        layer.appendChild(box);
+      });
+    }
+
+    function renderInspector() {
+      const room = getSelectedRoom();
+      const emptyEl = document.getElementById('inspectorEmpty');
+      const formEl = document.getElementById('inspectorForm');
+      const delBtn = document.getElementById('btnDeleteRoom');
+
+      if (!room) {
+        emptyEl.classList.remove('hidden');
+        formEl.classList.add('hidden');
+        delBtn.classList.add('hidden');
+        return;
+      }
+
+      emptyEl.classList.add('hidden');
+      formEl.classList.remove('hidden');
+      delBtn.classList.remove('hidden');
+
+      document.getElementById('inpCode').value = room.code || '';
+      document.getElementById('inpName').value = room.name || '';
+      document.getElementById('inpGrid').value = room.grid || '';
+      document.getElementById('inpPhase').value = room.phase || '';
+      document.getElementById('inpColor').value = room.color || '#2563eb';
+      document.getElementById('inpChecklist').value = room.checklist || '';
+      document.getElementById('inpX').value = Number(room.x).toFixed(1);
+      document.getElementById('inpY').value = Number(room.y).toFixed(1);
+      document.getElementById('inpW').value = Number(room.w).toFixed(1);
+      document.getElementById('inpH').value = Number(room.h).toFixed(1);
+    }
+
+    function renderTable() {
+      const tbody = document.getElementById('roomTableBody');
+      const floor = getActiveFloor();
+      tbody.innerHTML = '';
+
+      if (floor.rooms.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-8 text-center text-slate-400">ยังไม่มีรายการห้องในชั้นนี้</td></tr>';
+        return;
+      }
+
+      floor.rooms.forEach(room => {
+        const isSel = room.id === selectedRoomId;
+        const tr = document.createElement('tr');
+        tr.className = isSel ? 'bg-slate-100/90' : 'hover:bg-slate-50';
+        tr.innerHTML = `
+          <td class="py-2.5 px-3 font-semibold whitespace-nowrap">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${escapeHtml(room.color)}"></span>
+              ${escapeHtml(room.code)}
+            </span>
+          </td>
+          <td class="py-2.5 px-3 font-medium text-slate-900">${escapeHtml(room.name)}</td>
+          <td class="py-2.5 px-3 text-slate-600">${escapeHtml(room.grid)}</td>
+          <td class="py-2.5 px-3">
+            <span class="inline-block px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[11px]">
+              ${escapeHtml(room.phase)}
+            </span>
+          </td>
+          <td class="py-2.5 px-3 text-slate-600">${escapeHtml(room.checklist)}</td>
+          <td class="py-2.5 px-3 text-right whitespace-nowrap">
+            <button onclick="selectRoom('${room.id}')" class="text-blue-600 hover:underline mr-2 font-medium">เลือก</button>
+            <button onclick="deleteRoomById('${room.id}')" class="text-rose-600 hover:underline font-medium">ลบ</button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function initColorPresets() {
+      const wrap = document.getElementById('colorPresets');
+      wrap.innerHTML = '';
+      COLOR_PRESETS.forEach(hex => {
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'w-6 h-6 rounded-full border border-slate-300 hover:scale-110 transition';
+        btn.style.backgroundColor = hex;
+        btn.title = hex;
+        btn.onclick = () => {
+          document.getElementById('inpColor').value = hex;
+          updateSelectedRoomField('color', hex);
+        };
+        wrap.appendChild(btn);
+      });
+    }
+
+    /* =========================================================
+       DRAG & RESIZE INTERACTION
+       ========================================================= */
+    function startDrag(e, roomId, mode) {
+      e.preventDefault();
+      selectedRoomId = roomId;
+      const room = getSelectedRoom();
+      const stage = document.getElementById('planStage');
+      const rect = stage.getBoundingClientRect();
+
+      dragState = {
+        mode,
+        roomId,
+        startX: e.clientX,
+        startY: e.clientY,
+        origX: room.x,
+        origY: room.y,
+        origW: room.w,
+        origH: room.h,
+        stageW: rect.width || 1,
+        stageH: rect.height || 1
+      };
+
+      renderOverlayBoxes();
+      renderInspector();
+      renderTable();
+
+      window.addEventListener('pointermove', onDragMove);
+      window.addEventListener('pointerup', onDragEnd);
+    }
+
+    function onDragMove(e) {
+      if (!dragState) return;
+      const room = getSelectedRoom();
+      if (!room) return;
+
+      const dxPct = ((e.clientX - dragState.startX) / dragState.stageW) * 100;
+      const dyPct = ((e.clientY - dragState.startY) / dragState.stageH) * 100;
+
+      if (dragState.mode === 'move') {
+        room.x = Math.max(0, Math.min(100 - room.w, dragState.origX + dxPct));
+        room.y = Math.max(0, Math.min(100 - room.h, dragState.origY + dyPct));
+      } else {
+        room.w = Math.max(3, Math.min(100 - room.x, dragState.origW + dxPct));
+        room.h = Math.max(3, Math.min(100 - room.y, dragState.origH + dyPct));
+      }
+
+      renderOverlayBoxes();
+      document.getElementById('inpX').value = room.x.toFixed(1);
+      document.getElementById('inpY').value = room.y.toFixed(1);
+      document.getElementById('inpW').value = room.w.toFixed(1);
+      document.getElementById('inpH').value = room.h.toFixed(1);
+    }
+
+    function onDragEnd() {
+      if (!dragState) return;
+      dragState = null;
+      window.removeEventListener('pointermove', onDragMove);
+      window.removeEventListener('pointerup', onDragEnd);
+      scheduleAutoSave();
+    }
+
+    /* =========================================================
+       FLOOR & ROOM ACTIONS
+       ========================================================= */
+    function switchFloor(floorId) {
+      activeFloorId = floorId;
+      const active = getActiveFloor();
+      selectedRoomId = active.rooms[0] ? active.rooms[0].id : null;
+      renderAll();
+      scheduleAutoSave();
+    }
+
+    function renameActiveFloor(val) {
+      const active = getActiveFloor();
+      active.name = val || 'ไม่ระบุชื่อชั้น';
+      renderFloorTabs();
+      scheduleAutoSave();
+    }
+
+    function addNewFloor() {
+      const idx = floors.length + 1;
+      const newFloor = {
+        id: 'floor-' + Date.now(),
+        name: `ชั้น ${idx} (Floor ${idx})`,
+        imageData: '',
+        driveFileId: '',
+        rooms: []
+      };
+      floors.push(newFloor);
+      switchFloor(newFloor.id);
+      showToast(`เพิ่ม ${newFloor.name} แล้ว`);
+    }
+
+    function deleteActiveFloor() {
+      if (floors.length <= 1) {
+        showToast('ต้องมีอย่างน้อย 1 ชั้นในโปรเจกต์');
+        return;
+      }
+      floors = floors.filter(f => f.id !== activeFloorId);
+      activeFloorId = floors[0].id;
+      selectedRoomId = floors[0].rooms[0] ? floors[0].rooms[0].id : null;
+      renderAll();
+      scheduleAutoSave();
+      showToast('ลบชั้นเรียบร้อยแล้ว');
+    }
+
+    function handlePlanUpload(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const active = getActiveFloor();
+        active.imageData = reader.result;
+        active.driveFileId = '';
+        renderPlanImage();
+        scheduleAutoSave();
+        showToast('อัปโหลดรูปแปลนเรียบร้อยแล้ว (บันทึกอัตโนมัติในเบราว์เซอร์)');
+      };
+      reader.readAsDataURL(file);
+      e.target.value = '';
+    }
+
+    function selectRoom(roomId) {
+      selectedRoomId = roomId;
+      renderOverlayBoxes();
+      renderInspector();
+      renderTable();
+    }
+
+    function addNewRoom() {
+      const floor = getActiveFloor();
+      const nextNum = floor.rooms.length + 1;
+      const color = COLOR_PRESETS[(nextNum - 1) % COLOR_PRESETS.length];
+      const newRoom = {
+        id: 'r-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
+        code: 'R' + nextNum,
+        name: 'ห้องใหม่ ' + nextNum,
+        grid: 'ระบุแนวเสา',
+        phase: 'เฟส 2 - งานสถาปัตย์ & MEP',
+        checklist: 'ตรวจระยะฝ้าเพดาน, แนวผนัง และจุดชนงานระบบ',
+        color,
+        x: 20 + ((nextNum * 3) % 30),
+        y: 15 + ((nextNum * 4) % 45),
+        w: 22,
+        h: 16
+      };
+      floor.rooms.push(newRoom);
+      selectedRoomId = newRoom.id;
+      renderAll();
+      scheduleAutoSave();
+      showToast(`เพิ่มกรอบ ${newRoom.code} แล้ว`);
+    }
+
+    function updateSelectedRoomField(field, value) {
+      const room = getSelectedRoom();
+      if (!room) return;
+      room[field] = value;
+      renderOverlayBoxes();
+      renderTable();
+      scheduleAutoSave();
+    }
+
+    function updateSelectedRoomCoord(coord, value) {
+      const room = getSelectedRoom();
+      if (!room) return;
+      const num = parseFloat(value);
+      if (isNaN(num)) return;
+      if (coord === 'x') room.x = Math.max(0, Math.min(100 - room.w, num));
+      if (coord === 'y') room.y = Math.max(0, Math.min(100 - room.h, num));
+      if (coord === 'w') room.w = Math.max(2, Math.min(100 - room.x, num));
+      if (coord === 'h') room.h = Math.max(2, Math.min(100 - room.y, num));
+      renderOverlayBoxes();
+      scheduleAutoSave();
+    }
+
+    function deleteSelectedRoom() {
+      if (!selectedRoomId) return;
+      deleteRoomById(selectedRoomId);
+    }
+
+    function deleteRoomById(roomId) {
+      const floor = getActiveFloor();
+      floor.rooms = floor.rooms.filter(r => r.id !== roomId);
+      if (selectedRoomId === roomId) {
+        selectedRoomId = floor.rooms[0] ? floor.rooms[0].id : null;
+      }
+      renderAll();
+      scheduleAutoSave();
+      showToast('ลบกรอบห้องแล้ว');
+    }
+
+    function autoSortRoomsTopToBottom() {
+      const floor = getActiveFloor();
+      floor.rooms.sort((a, b) => {
+        if (Math.abs(a.y - b.y) > 4) return a.y - b.y;
+        return a.x - b.x;
+      });
+      floor.rooms.forEach((r, idx) => {
+        r.code = 'R' + (idx + 1);
+      });
+      renderAll();
+      scheduleAutoSave();
+      showToast('เรียงลำดับ R1–R' + floor.rooms.length + ' จากบนลงล่างแล้ว');
+    }
+
+    function toggleHighlightVisibility() {
+      showHighlights = !showHighlights;
+      const btn = document.getElementById('btnToggleHighlights');
+      btn.textContent = showHighlights ? 'ซ่อนกรอบสี' : 'แสดงกรอบสี';
+      renderOverlayBoxes();
+    }
+
+    /* =========================================================
+       EXPORT / IMPORT JSON, CSV & RESET
+       ========================================================= */
+    function exportJsonFile() {
+      const data = {
+        version: '2.0',
+        exportedAt: new Date().toISOString(),
+        floors
+      };
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'bim_room_zones.json';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('ส่งออกไฟล์ bim_room_zones.json แล้ว');
+    }
+
+    function importJsonFile(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          const importedFloors = Array.isArray(parsed) ? parsed : parsed.floors;
+          if (!Array.isArray(importedFloors) || importedFloors.length === 0) {
+            throw new Error('โครงสร้างไฟล์ JSON ไม่ถูกต้อง');
+          }
+          floors = importedFloors;
+          activeFloorId = floors[0].id;
+          selectedRoomId = floors[0].rooms && floors[0].rooms[0] ? floors[0].rooms[0].id : null;
+          renderAll();
+          scheduleAutoSave();
+          showToast('นำเข้าข้อมูล JSON สำเร็จ');
+        } catch (err) {
+          showToast('นำเข้าไม่สำเร็จ: ' + err.message, 3500);
+        }
+      };
+      reader.readAsText(file);
+      e.target.value = '';
+    }
+
+    function exportCurrentFloorCsv() {
+      const floor = getActiveFloor();
+      const headers = ['Floor', 'Code', 'RoomName', 'GridLine', 'Phase', 'Checklist', 'X%', 'Y%', 'W%', 'H%'];
+      const csvCell = v => '"' + String(v || '').replace(/"/g, '""') + '"';
+      const rows = [headers.map(csvCell).join(',')];
+      floor.rooms.forEach(r => {
+        rows.push([
+          floor.name, r.code, r.name, r.grid, r.phase, r.checklist,
+          Number(r.x).toFixed(1), Number(r.y).toFixed(1), Number(r.w).toFixed(1), Number(r.h).toFixed(1)
+        ].map(csvCell).join(','));
+      });
+      const blob = new Blob(['\uFEFF' + rows.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${floor.name.replace(/[^\wก-๙-]+/g, '_')}_clash_sequence.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('ส่งออกไฟล์ CSV เรียบร้อยแล้ว');
+    }
+
+    async function resetAllDefaultData() {
+      const btn = document.getElementById('btnResetDefault');
+      if (!resetConfirmArmed) {
+        resetConfirmArmed = true;
+        btn.textContent = 'คลิกอีกครั้งเพื่อยืนยันรีเซ็ต';
+        btn.classList.add('bg-rose-600', 'text-white');
+        btn.classList.remove('bg-white', 'text-rose-600');
+        clearTimeout(resetConfirmTimer);
+        resetConfirmTimer = setTimeout(() => {
+          resetConfirmArmed = false;
+          btn.textContent = 'รีเซ็ตข้อมูลเริ่มต้น';
+          btn.classList.remove('bg-rose-600', 'text-white');
+          btn.classList.add('bg-white', 'text-rose-600');
+        }, 4000);
+        return;
+      }
+
+      resetConfirmArmed = false;
+      clearTimeout(resetConfirmTimer);
+      btn.textContent = 'รีเซ็ตข้อมูลเริ่มต้น';
+      btn.classList.remove('bg-rose-600', 'text-white');
+      btn.classList.add('bg-white', 'text-rose-600');
+
+      floors = createDefaultFloors();
+      activeFloorId = floors[0].id;
+      selectedRoomId = floors[0].rooms[0] ? floors[0].rooms[0].id : null;
+
+      try {
+        const db = await openIdb();
+        const tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).delete(STORAGE_KEY);
+      } catch (_) {}
+      try { localStorage.removeItem(STORAGE_KEY); } catch (_) {}
+
+      renderAll();
+      setSaveStatus('รีเซ็ตกลับเป็นข้อมูลเริ่มต้นแล้ว');
+      showToast('รีเซ็ตข้อมูลเริ่มต้นเรียบร้อยแล้ว');
+    }
+
+    /* =========================================================
+       GOOGLE SITES STANDALONE EXPORT
+       ========================================================= */
+    function compressDataUrl(dataUrl, maxWidth = 1400, quality = 0.72) {
+      return new Promise(resolve => {
+        if (!dataUrl || !dataUrl.startsWith('data:image')) return resolve(dataUrl || '');
+        const img = new Image();
+        img.onload = () => {
+          const scale = Math.min(1, maxWidth / (img.width || maxWidth));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.round(img.width * scale);
+          canvas.height = Math.round(img.height * scale);
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#ffffff';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          resolve(canvas.toDataURL('image/jpeg', quality));
+        };
+        img.onerror = () => resolve(dataUrl);
+        img.src = dataUrl;
+      });
+    }
+
+    function openGoogleSitesExportModal() {
+      document.getElementById('exportModal').classList.remove('hidden');
+      document.getElementById('exportModal').classList.add('flex');
+      buildGoogleSitesExportCode();
+    }
+
+    function closeExportModal() {
+      document.getElementById('exportModal').classList.add('hidden');
+      document.getElementById('exportModal').classList.remove('flex');
+    }
+
+    async function buildGoogleSitesExportCode() {
+      const includeImages = document.getElementById('exportIncludeImages').checked;
+      const area = document.getElementById('exportCodeArea');
+      const badge = document.getElementById('exportSizeBadge');
+      badge.textContent = 'กำลังสร้างโค้ด...';
+
+      const exportFloors = [];
+      for (const f of floors) {
+        const copy = JSON.parse(JSON.stringify(f));
+        if (includeImages && copy.imageData) {
+          copy.imageData = await compressDataUrl(copy.imageData, 1400, 0.72);
+        } else {
+          copy.imageData = '';
+        }
+        exportFloors.push(copy);
+      }
+
+      // Clear API key input in cloned DOM before serialization
+      const docClone = document.documentElement.cloneNode(true);
+      const keyInput = docClone.querySelector('#aiApiKeyInput');
+      if (keyInput) keyInput.setAttribute('value', '');
+
+      const modalExp = docClone.querySelector('#exportModal');
+      if (modalExp) {
+        modalExp.classList.add('hidden');
+        modalExp.classList.remove('flex');
+      }
+
+      const rawJson = JSON.stringify(exportFloors)
+        .replace(new RegExp('<' + '\\/script>', 'gi'), '<\\/script>');
+
+      let html = '<!DOCTYPE html>\n' + docClone.outerHTML;
+      html = html.replace(
+        /const EMBEDDED_WORKSPACE_DATA = [\s\S]*?;/,
+        'const EMBEDDED_WORKSPACE_DATA = ' + rawJson + ';'
+      );
+
+      area.value = html;
+      const kb = (new Blob([html]).size / 1024).toFixed(1);
+      badge.textContent = `ขนาดไฟล์: ${kb} KB`;
+    }
+
+    async function copyExportCodeToClipboard() {
+      const area = document.getElementById('exportCodeArea');
+      area.select();
+      try {
+        await navigator.clipboard.writeText(area.value);
+        showToast('คัดลอกโค้ด HTML แล้ว นำไปวางใน Google Sites ได้เลย');
+      } catch (_) {
+        document.execCommand('copy');
+        showToast('คัดลอกแล้ว (หรือกด Ctrl+C ในกล่องโค้ด)');
+      }
+    }
+
+    function downloadStandaloneHtml() {
+      const area = document.getElementById('exportCodeArea');
+      const blob = new Blob([area.value], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'bim_room_highlighter.html';
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('ดาวน์โหลดไฟล์ bim_room_highlighter.html แล้ว');
+    }
+
+    /* =========================================================
+       AI VISION ANALYSIS (CLIENT + GOOGLE APPS SCRIPT PROXY)
+       ========================================================= */
+    function openAiModal() {
+      document.getElementById('aiModal').classList.remove('hidden');
+      document.getElementById('aiModal').classList.add('flex');
+      document.getElementById('aiStatusBox').classList.add('hidden');
+      if (IS_GAS_ENV) {
+        document.getElementById('aiKeyOptionalBadge').textContent = '(เว้นว่างได้ ระบบจะใช้คีย์ที่ซ่อนไว้ใน Script Properties หลังบ้าน)';
+      }
+      onAiProviderChange();
+    }
+
+    function closeAiModal() {
+      document.getElementById('aiModal').classList.add('hidden');
+      document.getElementById('aiModal').classList.remove('flex');
+    }
+
+    function onAiProviderChange() {
+      const provider = document.getElementById('aiProviderSelect').value;
+      const select = document.getElementById('aiModelSelect');
+      const customWrap = document.getElementById('aiCustomModelWrap');
+      select.innerHTML = '';
+
+      (AI_MODELS[provider] || []).forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = m.id;
+        opt.textContent = m.label;
+        select.appendChild(opt);
+      });
+
+      if (provider === 'custom') {
+        customWrap.classList.remove('hidden');
+      } else {
+        customWrap.classList.add('hidden');
+      }
+      updateAiModelHint();
+    }
+
+    function updateAiModelHint() {
+      const provider = document.getElementById('aiProviderSelect').value;
+      const modelId = document.getElementById('aiModelSelect').value;
+      const found = (AI_MODELS[provider] || []).find(m => m.id === modelId);
+      document.getElementById('aiModelHint').textContent = found ? found.hint : '';
+    }
+
+    function setAiStatus(msg, isError = false) {
+      const box = document.getElementById('aiStatusBox');
+      box.classList.remove('hidden', 'bg-rose-50', 'border-rose-200', 'text-rose-700', 'bg-violet-50', 'border-violet-200', 'text-violet-700');
+      if (isError) {
+        box.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-700');
+      } else {
+        box.classList.add('bg-violet-50', 'border-violet-200', 'text-violet-700');
+      }
+      box.textContent = msg;
+    }
+
+    function buildAiPrompt(userInstruction) {
+      return `${userInstruction}
+ตอบกลับเป็น JSON Array เท่านั้น (ห้ามใส่ข้อความอธิบายอื่นหรือ Markdown) โดยแต่ละรายการมีโครงสร้าง:
+[
+  {
+    "code": "R1",
+    "name": "ชื่อห้องภาษาไทย",
+    "grid": "แนวเสา เช่น Grid 1-4 / A-B",
+    "phase": "เฟสงาน เช่น เฟส 2 - งานสถาปัตย์ & MEP",
+    "checklist": "จุดตรวจ Clash Detection ที่สำคัญของห้องนี้",
+    "x": 15,
+    "y": 10,
+    "w": 25,
+    "h": 20
+  }
+]
+หมายเหตุ: ค่า x, y, w, h คือตำแหน่งและขนาดเป็นเปอร์เซ็นต์ (0-100) บนภาพแปลน โดยเรียงลำดับจากด้านบนลงด้านล่าง`;
+    }
+
+    function parseRoomsFromAiText(rawText) {
+      const cleaned = String(rawText || '').replace(/```json/gi, '').replace(/```/g, '').trim();
+      const start = cleaned.indexOf('[');
+      const end = cleaned.lastIndexOf(']');
+      if (start === -1 || end === -1) throw new Error('AI ไม่ได้ส่งข้อมูล JSON Array กลับมา');
+      const arr = JSON.parse(cleaned.slice(start, end + 1));
+      if (!Array.isArray(arr) || arr.length === 0) throw new Error('ไม่พบรายการห้องจากการวิเคราะห์');
+      return arr.map((item, idx) => ({
+        id: 'ai-' + Date.now() + '-' + idx,
+        code: item.code || ('R' + (idx + 1)),
+        name: item.name || ('ห้อง ' + (idx + 1)),
+        grid: item.grid || 'ระบุแนวเสา',
+        phase: item.phase || 'เฟส 2 - งานสถาปัตย์ & MEP',
+        checklist: item.checklist || 'ตรวจระยะฝ้าเพดานและแนวท่อระบบ',
+        color: COLOR_PRESETS[idx % COLOR_PRESETS.length],
+        x: Math.max(0, Math.min(90, Number(item.x) || 10)),
+        y: Math.max(0, Math.min(90, Number(item.y) || (10 + idx * 8))),
+        w: Math.max(5, Math.min(95, Number(item.w) || 20)),
+        h: Math.max(5, Math.min(95, Number(item.h) || 15))
+      }));
+    }
+
+    async function runAiVisionAnalysis() {
+      const floor = getActiveFloor();
+      if (!floor.imageData) {
+        setAiStatus('กรุณาอัปโหลดรูปแปลนของชั้นนี้ก่อนเริ่มวิเคราะห์ด้วย AI', true);
+        return;
+      }
+
+      const provider = document.getElementById('aiProviderSelect').value;
+      const selectedModel = provider === 'custom'
+        ? document.getElementById('aiCustomModelInput').value.trim()
+        : document.getElementById('aiModelSelect').value;
+      const endpointUrl = document.getElementById('aiEndpointInput').value.trim();
+      const userInstruction = document.getElementById('aiInstructionInput').value.trim();
+      const replaceMode = document.getElementById('aiReplaceCheckbox').checked;
+      const customKey = document.getElementById('aiApiKeyInput').value.trim();
+
+      if (!IS_GAS_ENV && !customKey) {
+        setAiStatus('กรุณากรอก API Key ก่อนเริ่มวิเคราะห์', true);
+        return;
+      }
+
+      const btn = document.getElementById('btnRunAi');
+      btn.disabled = true;
+      btn.textContent = 'กำลังวิเคราะห์แปลน...';
+      setAiStatus('กำลังส่งรูปแปลนให้ AI วิเคราะห์ขอบเขตห้องและแนวเสา...');
+
+      try {
+        const compressedImage = await compressDataUrl(floor.imageData, 1400, 0.8);
+        const base64Data = compressedImage.split(',')[1];
+        const mimeType = compressedImage.split(';')[0].split(':')[1] || 'image/jpeg';
+        const prompt = buildAiPrompt(userInstruction);
+
+        let aiText = '';
+
+        if (IS_GAS_ENV) {
+          aiText = await new Promise((resolve, reject) => {
+            google.script.run
+              .withSuccessHandler(resolve)
+              .withFailureHandler(reject)
+              .analyzePlanWithAI({
+                provider,
+                model: selectedModel,
+                endpointUrl,
+                apiKey: customKey,
+                prompt,
+                mimeType,
+                base64Data
+              });
+          });
+        } else {
+          aiText = await callClientAiProvider({
+            provider, model: selectedModel, endpointUrl, apiKey: customKey, prompt, mimeType, base64Data
+          });
+        }
+
+        const newRooms = parseRoomsFromAiText(aiText);
+        if (replaceMode) {
+          floor.rooms = newRooms;
+        } else {
+          floor.rooms = floor.rooms.concat(newRooms);
+        }
+        selectedRoomId = floor.rooms[0] ? floor.rooms[0].id : null;
+        renderAll();
+        scheduleAutoSave();
+        closeAiModal();
+        showToast(`AI สร้างกรอบไฮไลต์สำเร็จ ${newRooms.length} ห้อง`);
+      } catch (err) {
+        setAiStatus('เกิดข้อผิดพลาด: ' + (err.message || err), true);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'เริ่มวิเคราะห์แปลน';
+      }
+    }
+
+    async function callClientAiProvider({ provider, model, endpointUrl, apiKey, prompt, mimeType, base64Data }) {
+      if (provider === 'gemini') {
+        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{
+              parts: [
+                { text: prompt },
+                { inline_data: { mime_type: mimeType, data: base64Data } }
+              ]
+            }]
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error ? data.error.message : res.statusText);
+        return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+      }
+
+      if (provider === 'anthropic') {
+        const res = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': apiKey,
+            'anthropic-version': '2023-06-01',
+            'anthropic-dangerous-direct-browser-access': 'true'
+          },
+          body: JSON.stringify({
+            model,
+            max_tokens: 2048,
+            messages: [{
+              role: 'user',
+              content: [
+                { type: 'image', source: { type: 'base64', media_type: mimeType, data: base64Data } },
+                { type: 'text', text: prompt }
+              ]
+            }]
+          })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error ? data.error.message : res.statusText);
+        return data.content?.[0]?.text || '';
+      }
+
+      let url = 'https://api.openai.com/v1/chat/completions';
+      if (provider === 'deepseek') url = 'https://api.deepseek.com/v1/chat/completions';
+      if (provider === 'openrouter') url = 'https://openrouter.ai/api/v1/chat/completions';
+      if (provider === 'custom') url = endpointUrl;
+
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${apiKey}`
+        },
+        body: JSON.stringify({
+          model,
+          messages: [{
+            role: 'user',
+            content: [
+              { type: 'text', text: prompt },
+              { type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64Data}` } }
+            ]
+          }]
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ? data.error.message : res.statusText);
+      return data.choices?.[0]?.message?.content || '';
+    }
+
+    /* =========================================================
+       GOOGLE APPS SCRIPT CLOUD SYNC
+       ========================================================= */
+    function initGasIntegration() {
+      if (!IS_GAS_ENV) return;
+      document.getElementById('btnGasSave').classList.remove('hidden');
+      document.getElementById('btnGasOpenSheet').classList.remove('hidden');
+      setSaveStatus('กำลังซิงก์ข้อมูลจาก Google Sheets & Drive...');
+
+      google.script.run
+        .withSuccessHandler(res => {
+          if (res && res.sheetUrl) boundSheetUrl = res.sheetUrl;
+          if (res && Array.isArray(res.floors) && res.floors.length > 0) {
+            floors = res.floors;
+            activeFloorId = floors[0].id;
+            selectedRoomId = floors[0].rooms && floors[0].rooms[0] ? floors[0].rooms[0].id : null;
+            renderAll();
+            setSaveStatus('เชื่อมต่อและโหลดข้อมูลจาก Google Sheets สำเร็จ');
+          } else {
+            setSaveStatus('เชื่อมต่อ Google Apps Script แล้ว (กด "บันทึกขึ้น Sheets" เพื่อส่งข้อมูลเริ่มต้น)');
+          }
+        })
+        .withFailureHandler(err => {
+          setSaveStatus('ไม่สามารถโหลดจาก Sheets ได้: ' + (err.message || err));
+        })
+        .loadWorkspaceData();
+    }
+
+    async function saveToGoogleSheets() {
+      if (!IS_GAS_ENV) return;
+      const btn = document.getElementById('btnGasSave');
+      btn.disabled = true;
+      btn.textContent = 'กำลังบันทึก...';
+      setSaveStatus('กำลังอัปโหลดรูปแปลนลง Drive และบันทึกข้อมูลลง Google Sheets...');
+
+      try {
+        const preparedFloors = [];
+        for (const f of floors) {
+          const copy = JSON.parse(JSON.stringify(f));
+          if (copy.imageData && copy.imageData.startsWith('data:image')) {
+            copy.imageData = await compressDataUrl(copy.imageData, 1600, 0.8);
+          }
+          preparedFloors.push(copy);
+        }
+
+        google.script.run
+          .withSuccessHandler(res => {
+            btn.disabled = false;
+            btn.textContent = 'บันทึกขึ้น Sheets';
+            if (res && res.sheetUrl) boundSheetUrl = res.sheetUrl;
+            if (res && Array.isArray(res.floors)) {
+              floors = res.floors;
+            }
+            const t = new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' });
+            setSaveStatus(`บันทึกลง Google Sheets & Drive สำเร็จ (${t})`);
+            showToast('บันทึกข้อมูลและรูปแปลนขึ้น Cloud เรียบร้อยแล้ว');
+          })
+          .withFailureHandler(err => {
+            btn.disabled = false;
+            btn.textContent = 'บันทึกขึ้น Sheets';
+            showToast('บันทึกไม่สำเร็จ: ' + (err.message || err), 4000);
+          })
+          .saveWorkspaceData({ floors: preparedFloors });
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = 'บันทึกขึ้น Sheets';
+        showToast('เตรียมข้อมูลไม่สำเร็จ: ' + err.message, 4000);
+      }
+    }
+
+    function openBoundGoogleSheet() {
+      if (boundSheetUrl) {
+        window.open(boundSheetUrl, '_blank');
+      } else {
+        showToast('ยังไม่พบลิงก์ Google Sheets กรุณากดบันทึกก่อน');
+      }
+    }
+
+    /* =========================================================
+       BOOTSTRAP
+       ========================================================= */
+    document.addEventListener('DOMContentLoaded', async () => {
+      const imgEl = document.getElementById('planImg');
+      imgEl.addEventListener('load', handlePlanImageLoad);
+      imgEl.addEventListener('error', handlePlanImageError);
+
+      initColorPresets();
+      await loadSavedWorkspaceFromStorage();
+      renderAll();
+      initGasIntegration();
+    });
+  </script>
+</body>
+</html>

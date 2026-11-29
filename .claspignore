@@ -1,0 +1,6 @@
+graphify-out/**
+node_modules/**
+.git/**
+.gitignore
+.claspignore
+.clasp.json
