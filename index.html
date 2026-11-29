@@ -90,7 +90,7 @@
               Interactive Room Highlighter &amp; Clash Sequence Planner
             </h1>
             <span id="appVersionBadge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
-              v2.1.2
+              v2.1.3
             </span>
           </div>
           <p class="text-xs text-slate-500">
@@ -113,9 +113,6 @@
         <!-- Cloud Sync Buttons (Visible when running in Google Apps Script) -->
         <button id="btnEditorAuth" type="button" onclick="onEditorAuthButtonClick()" class="hidden px-2.5 py-1.5 rounded-lg border text-xs font-medium transition">
           🔒 ล็อกสิทธิ์แก้ไข
-        </button>
-        <button id="btnGasSave" type="button" onclick="saveCurrentBuildingToCloud()" class="hidden px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition">
-          บันทึกอาคารนี้
         </button>
         <button id="btnGasOpenSheet" type="button" onclick="openBoundGoogleSheet()" class="hidden px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium transition">
           เปิด Sheet
@@ -193,6 +190,9 @@
             <span id="unsavedBadge" class="hidden items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-medium bg-amber-50 border border-amber-200 text-amber-700">
               ● มีการแก้ไขยังไม่บันทึกขึ้น Sheets
             </span>
+            <button id="btnGasSave" type="button" onclick="saveCurrentBuildingToCloud()" class="hidden px-3 py-1 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition" title="บันทึกอาคารนี้ขึ้น Google Sheets &amp; Drive (Ctrl+S)">
+              💾 บันทึกอาคารนี้ (Ctrl+S)
+            </button>
             <label id="lblViewerToggle" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md bg-white border border-slate-300 text-xs font-medium text-slate-700 cursor-pointer">
               <input id="viewerModeCheckbox" type="checkbox" onchange="setViewerMode(this.checked)" class="rounded border-slate-300" />
               โหมด Viewer
@@ -737,8 +737,21 @@
     </div>
   </div>
 
+  <!-- Hybrid Bottom-Center Unsaved Floating Save Bar -->
+  <div id="floatingSaveBar" class="hidden fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[min(92vw,540px)]">
+    <div class="px-4 py-2.5 rounded-2xl border border-amber-300 bg-white/95 backdrop-blur-sm shadow-xl flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2 min-w-0 text-xs text-slate-800">
+        <span class="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse shrink-0"></span>
+        <span id="floatingSaveText" class="font-semibold truncate">มีการแก้ไขที่ยังไม่บันทึกลง Google Sheets</span>
+      </div>
+      <button id="btnFloatingGasSave" type="button" onclick="saveCurrentBuildingToCloud()" class="shrink-0 px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition">
+        💾 บันทึกเลย (Ctrl+S)
+      </button>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
-  <div id="toast" class="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-lg bg-slate-900 text-white text-xs font-medium shadow-lg transition-opacity duration-200 opacity-0 pointer-events-none"></div>
+  <div id="toast" class="fixed bottom-20 sm:bottom-5 right-5 z-50 px-4 py-2.5 rounded-lg bg-slate-900 text-white text-xs font-medium shadow-lg transition-opacity duration-200 opacity-0 pointer-events-none"></div>
 
   <!-- Inert Embedded Workspace JSON Store -->
   <div id="embeddedWorkspaceData" class="hidden" aria-hidden="true"></div>
@@ -770,7 +783,7 @@
     const GAS_INITIAL_PARAMS = readJsonFromAttribute('#gasInitParamsMeta', 'content');
     const EMBEDDED_WORKSPACE_DATA = readJsonFromTextContent('#embeddedWorkspaceData');
 
-    const APP_VERSION = 'v2.1.2';
+    const APP_VERSION = 'v2.1.3';
     const IS_GAS_ENV = typeof google !== 'undefined' && google.script && google.script.run;
     const IDB_NAME = 'BimRoomHighlighterDB_v2';
     const IDB_STORE = 'workspace';
@@ -968,6 +981,7 @@
     let isViewerMode = false;
     let treeDrawerOpen = false;
     let hasUnsavedCloudChanges = false;
+    let isCloudSaving = false;
     let dragState = null;
     let toastTimer = null;
     let autoSaveTimer = null;
@@ -1504,13 +1518,42 @@
     function markCloudDirty(flag) {
       hasUnsavedCloudChanges = Boolean(flag);
       const badge = document.getElementById('unsavedBadge');
-      if (!badge) return;
-      if (IS_GAS_ENV && hasUnsavedCloudChanges && !isViewerMode) {
-        badge.classList.remove('hidden');
-        badge.classList.add('inline-flex');
-      } else {
-        badge.classList.add('hidden');
-        badge.classList.remove('inline-flex');
+      if (badge) {
+        if (IS_GAS_ENV && hasUnsavedCloudChanges && !isViewerMode) {
+          badge.classList.remove('hidden');
+          badge.classList.add('inline-flex');
+        } else {
+          badge.classList.add('hidden');
+          badge.classList.remove('inline-flex');
+        }
+      }
+      renderFloatingSaveBar();
+    }
+
+    function renderFloatingSaveBar() {
+      const floatBar = document.getElementById('floatingSaveBar');
+      const floatText = document.getElementById('floatingSaveText');
+      const floatBtn = document.getElementById('btnFloatingGasSave');
+      const wsBtn = document.getElementById('btnGasSave');
+
+      if (wsBtn) {
+        wsBtn.disabled = isCloudSaving;
+        wsBtn.textContent = isCloudSaving ? 'กำลังบันทึก...' : '💾 บันทึกอาคารนี้ (Ctrl+S)';
+        wsBtn.classList.toggle('ring-2', hasUnsavedCloudChanges && !isCloudSaving && !isViewerMode);
+        wsBtn.classList.toggle('ring-amber-400', hasUnsavedCloudChanges && !isCloudSaving && !isViewerMode);
+      }
+      if (floatBtn) {
+        floatBtn.disabled = isCloudSaving;
+        floatBtn.textContent = isCloudSaving ? 'กำลังบันทึก...' : '💾 บันทึกเลย (Ctrl+S)';
+      }
+      if (floatText) {
+        floatText.textContent = isCloudSaving
+          ? 'กำลังอัปโหลดและบันทึกลง Google Sheets...'
+          : 'มีการแก้ไขที่ยังไม่บันทึกลง Google Sheets';
+      }
+      if (floatBar) {
+        const showFloat = Boolean(IS_GAS_ENV && mainView === 'workspace' && !isViewerMode && (hasUnsavedCloudChanges || isCloudSaving));
+        floatBar.classList.toggle('hidden', !showFloat);
       }
     }
 
@@ -1628,6 +1671,7 @@
       } else {
         renderAll();
       }
+      renderFloatingSaveBar();
     }
 
     function setHubStatusFilter(status) {
@@ -2402,6 +2446,7 @@
           : 'คลิกลากกรอบเพื่อย้าย • ดึงมุมขวาล่างเพื่อปรับขนาด';
       }
       renderEditorAuthBadge();
+      renderFloatingSaveBar();
     }
 
     /* =========================================================
@@ -3112,7 +3157,7 @@
       const keyInput = docClone.querySelector('#aiApiKeyInput');
       if (keyInput) keyInput.setAttribute('value', '');
 
-      ['#btnGasSave', '#btnGasOpenSheet', '#btnEditorAuth', '#unsavedBadge', '#viewHub', '#zonePopoverWrap', '#projectModal', '#buildingModal', '#shareModal', '#aiModal', '#exportModal', '#passcodeModal', '#actionModal'].forEach(sel => {
+      ['#btnGasSave', '#btnGasOpenSheet', '#btnEditorAuth', '#unsavedBadge', '#floatingSaveBar', '#viewHub', '#zonePopoverWrap', '#projectModal', '#buildingModal', '#shareModal', '#aiModal', '#exportModal', '#passcodeModal', '#actionModal'].forEach(sel => {
         const el = docClone.querySelector(sel);
         if (el) {
           el.classList.add('hidden');
@@ -3512,12 +3557,9 @@
     }
 
     async function saveCurrentBuildingToCloud(forceOverwrite = false, skipShrinkCheck = false) {
-      if (isViewerMode) return;
-      const btn = document.getElementById('btnGasSave');
-      if (btn) {
-        btn.disabled = true;
-        btn.textContent = 'กำลังบันทึก...';
-      }
+      if (isViewerMode || (isCloudSaving && !forceOverwrite)) return;
+      isCloudSaving = true;
+      renderFloatingSaveBar();
       setSaveStatus('กำลังตรวจสอบข้อมูลและเตรียมบันทึกลง Google Sheets...');
 
       const uploadedThisAttempt = [];
@@ -3670,10 +3712,8 @@
         setSaveStatus('บันทึกไม่สำเร็จ: ' + (err.message || err));
         showToast('บันทึกไม่สำเร็จ: ' + (err.message || err), 4000);
       } finally {
-        if (btn) {
-          btn.disabled = false;
-          btn.textContent = 'บันทึกอาคารนี้';
-        }
+        isCloudSaving = false;
+        renderFloatingSaveBar();
       }
     }
 
@@ -3747,6 +3787,18 @@
           if (e.target === actionModal) resolveActionModal('cancel');
         });
       }
+
+      document.addEventListener('keydown', e => {
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+          if (mainView !== 'workspace' || isViewerMode) return;
+          e.preventDefault();
+          if (IS_GAS_ENV) {
+            saveCurrentBuildingToCloud();
+          } else {
+            persistWorkspaceNow().then(() => showToast('บันทึกข้อมูลลงเบราว์เซอร์แล้ว (Ctrl+S)'));
+          }
+        }
+      });
     }
 
     async function bootstrapApp() {
