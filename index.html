@@ -3,6 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta id="gasInitParamsMeta" name="gas-init-params" content="" />
   <title>BIM Room Clash &amp; Zone Highlighter</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -89,7 +90,7 @@
               Interactive Room Highlighter &amp; Clash Sequence Planner
             </h1>
             <span id="appVersionBadge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
-              v2.0.0
+              v2.0.2
             </span>
           </div>
           <p class="text-xs text-slate-500">
@@ -110,6 +111,9 @@
         </div>
 
         <!-- Cloud Sync Buttons (Visible when running in Google Apps Script) -->
+        <button id="btnEditorAuth" type="button" onclick="onEditorAuthButtonClick()" class="hidden px-2.5 py-1.5 rounded-lg border text-xs font-medium transition">
+          🔒 ล็อกสิทธิ์แก้ไข
+        </button>
         <button id="btnGasSave" type="button" onclick="saveCurrentBuildingToCloud()" class="hidden px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition">
           บันทึกอาคารนี้
         </button>
@@ -632,19 +636,70 @@
     </div>
   </div>
 
+  <!-- Editor Passcode Modal -->
+  <div id="passcodeModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] items-center justify-center p-4">
+    <div class="bg-white rounded-xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm font-semibold text-slate-900">ยืนยันรหัสผ่านผู้แก้ไข (Editor Passcode)</h3>
+          <p class="text-xs text-slate-500">บุคคลทั่วไปสามารถเปิดดูแปลนได้ฟรี แต่การบันทึกข้อมูล/AI ต้องใช้รหัสผ่านทีม</p>
+        </div>
+        <button type="button" onclick="cancelPasscodeModal()" class="text-slate-400 hover:text-slate-700 text-lg leading-none">&times;</button>
+      </div>
+
+      <div class="p-5 flex flex-col gap-3">
+        <div>
+          <label for="editorPasscodeInput" class="block text-xs font-medium text-slate-700 mb-1">รหัสผ่านผู้แก้ไข</label>
+          <input id="editorPasscodeInput" type="password" autocomplete="off" placeholder="กรอกรหัสผ่านผู้แก้ไข..." class="w-full px-3 py-2 rounded-lg border border-slate-300 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div id="passcodeErrorBox" class="hidden text-xs rounded-lg p-2.5 bg-rose-50 border border-rose-200 text-rose-700"></div>
+      </div>
+
+      <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2">
+        <button type="button" onclick="cancelPasscodeModal()" class="px-3.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium">
+          ยกเลิก
+        </button>
+        <button id="btnSubmitPasscode" type="button" onclick="submitPasscodeModal()" class="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium">
+          ยืนยันรหัสผ่าน
+        </button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notification -->
   <div id="toast" class="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-lg bg-slate-900 text-white text-xs font-medium shadow-lg transition-opacity duration-200 opacity-0 pointer-events-none"></div>
+
+  <!-- Inert Embedded Workspace JSON Store -->
+  <div id="embeddedWorkspaceData" class="hidden" aria-hidden="true"></div>
 
   <script>
     /* =========================================================
        EMBEDDED & SERVER BOOTSTRAP PARAMS
        ========================================================= */
-    const GAS_INITIAL_PARAMS = /*__GAS_INIT_PARAMS__*/null;
-    /*__EMBEDDED_DATA_START__*/
-    const EMBEDDED_WORKSPACE_DATA = null;
-    /*__EMBEDDED_DATA_END__*/
+    function readJsonFromAttribute(selector, attrName) {
+      try {
+        const el = document.querySelector(selector);
+        const raw = el ? (el.getAttribute(attrName) || '').trim() : '';
+        return raw ? JSON.parse(raw) : null;
+      } catch (_) {
+        return null;
+      }
+    }
 
-    const APP_VERSION = 'v2.0.0';
+    function readJsonFromTextContent(selector) {
+      try {
+        const el = document.querySelector(selector);
+        const raw = el ? (el.textContent || '').trim() : '';
+        return raw ? JSON.parse(raw) : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    const GAS_INITIAL_PARAMS = readJsonFromAttribute('#gasInitParamsMeta', 'content');
+    const EMBEDDED_WORKSPACE_DATA = readJsonFromTextContent('#embeddedWorkspaceData');
+
+    const APP_VERSION = 'v2.0.2';
     const IS_GAS_ENV = typeof google !== 'undefined' && google.script && google.script.run;
     const IDB_NAME = 'BimRoomHighlighterDB_v2';
     const IDB_STORE = 'workspace';
@@ -697,42 +752,48 @@
       ]
     };
 
+    function makeUniqueId(prefix) {
+      return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
     function createDefaultFloors() {
+      const f1Id = makeUniqueId('fl1');
+      const f2Id = makeUniqueId('fl2');
       return [
         {
-          id: 'floor-1',
+          id: f1Id,
           code: 'FL01',
           name: 'ชั้น 1 (1st Floor)',
           imageData: '',
           driveFileId: '',
           previousDriveFileId: '',
           rooms: [
-            { id: 'f1-r1', code: 'R1', name: 'โซนทางเข้า / พื้นที่ด้านบนซ้าย', grid: 'Grid 1-4 / บนสุด', phase: 'เฟส 1 - โครงสร้าง & งานดิน', status: 'Cleared', checklist: 'ตรวจระยะระดับพื้นภายนอก-ภายใน, แนวท่อระบายน้ำใต้ดิน และช่องเปิดผนัง', color: '#2563eb', x: 18, y: 6, w: 26, h: 15 },
-            { id: 'f1-r2', code: 'R2', name: 'พื้นที่สวน / โซนด้านบนขวา', grid: 'Grid 5-10 / บนสุด', phase: 'เฟส 1 - โครงสร้าง & ภูมิทัศน์', status: 'In Progress', checklist: 'ตรวจแนวคานคอดิน, งานกันซึม และจุดต่อท่อเมนงานระบบ', color: '#0891b2', x: 45, y: 8, w: 22, h: 15 },
-            { id: 'f1-r3', code: 'R3', name: 'โถงใช้งานหลักฝั่งซ้ายบน', grid: 'Grid 1-7 / ช่วงบน', phase: 'เฟส 2 - สถาปัตย์ & MEP หลัก', status: 'Pending', checklist: 'ตรวจความสูงฝ้าเพดานเทียบแนวท่อลมหลักและรางไฟ (Cable Tray)', color: '#059669', x: 18, y: 23, w: 25, h: 24 },
-            { id: 'f1-r4', code: 'R4', name: 'ห้องงานระบบ / ห้องควบคุมฝั่งขวา', grid: 'Grid 8-12 / ช่วงบน', phase: 'เฟส 2 - งานระบบหลัก', status: 'Hold', checklist: 'ตรวจตำแหน่ง Sleeve เจาะพื้น-ผนัง, ระยะซ่อมบำรุงอุปกรณ์ และประตูเปิด-ปิด', color: '#65a30d', x: 44, y: 25, w: 18, h: 22 },
-            { id: 'f1-r5', code: 'R5', name: 'แนวกั้นห้องและโถงทางเดินกลาง', grid: 'Grid 1-8 / แนวเส้นประกลาง', phase: 'เฟส 3 - งานผนัง & ฝ้าเพดาน', status: 'Pending', checklist: 'ตรวจแนวผนังก่ออิฐชนท้องคาน, แนวประตูหนีไฟ และระดับฝ้าทางเดิน', color: '#d97706', x: 18, y: 48, w: 28, h: 10 },
-            { id: 'f1-r6', code: 'R6', name: 'โถงหลักช่วงล่างฝั่งซ้าย', grid: 'Grid 1-7 / ช่วงล่าง', phase: 'เฟส 3 - งานตกแต่ง & ระบบ', status: 'Pending', checklist: 'ตรวจตำแหน่งหัวจ่ายแอร์, โคมไฟ และสปริงเกลอร์ให้ตรงลายฝ้า', color: '#ea580c', x: 18, y: 60, w: 25, h: 32 },
-            { id: 'f1-r7', code: 'R7', name: 'กลุ่มห้องน้ำและโถงลิฟต์/บันได', grid: 'Grid 8-12 / ช่วงล่าง', phase: 'เฟส 2 (จุดวิกฤต MEP)', status: 'In Progress', checklist: 'ตรวจความลาดเอียงท่อโสโครก, ช่องชาร์ปท่อ (Pipe Shaft) และระยะเปิดประตูห้องน้ำ', color: '#dc2626', x: 44, y: 60, w: 18, h: 22 },
-            { id: 'f1-r8', code: 'R8', name: 'โซนด้านล่างสุด / บันไดหลัก', grid: 'Grid 8-12 / ล่างสุด', phase: 'เฟส 3 - งานสถาปัตย์ & ความปลอดภัย', status: 'Pending', checklist: 'ตรวจระยะ Headroom บันได, ราวกันตก และป้ายทางออกฉุกเฉิน', color: '#9333ea', x: 44, y: 83, w: 18, h: 11 }
+            { id: makeUniqueId('r'), code: 'R1', name: 'โซนทางเข้า / พื้นที่ด้านบนซ้าย', grid: 'Grid 1-4 / บนสุด', phase: 'เฟส 1 - โครงสร้าง & งานดิน', status: 'Cleared', checklist: 'ตรวจระยะระดับพื้นภายนอก-ภายใน, แนวท่อระบายน้ำใต้ดิน และช่องเปิดผนัง', color: '#2563eb', x: 18, y: 6, w: 26, h: 15 },
+            { id: makeUniqueId('r'), code: 'R2', name: 'พื้นที่สวน / โซนด้านบนขวา', grid: 'Grid 5-10 / บนสุด', phase: 'เฟส 1 - โครงสร้าง & ภูมิทัศน์', status: 'In Progress', checklist: 'ตรวจแนวคานคอดิน, งานกันซึม และจุดต่อท่อเมนงานระบบ', color: '#0891b2', x: 45, y: 8, w: 22, h: 15 },
+            { id: makeUniqueId('r'), code: 'R3', name: 'โถงใช้งานหลักฝั่งซ้ายบน', grid: 'Grid 1-7 / ช่วงบน', phase: 'เฟส 2 - สถาปัตย์ & MEP หลัก', status: 'Pending', checklist: 'ตรวจความสูงฝ้าเพดานเทียบแนวท่อลมหลักและรางไฟ (Cable Tray)', color: '#059669', x: 18, y: 23, w: 25, h: 24 },
+            { id: makeUniqueId('r'), code: 'R4', name: 'ห้องงานระบบ / ห้องควบคุมฝั่งขวา', grid: 'Grid 8-12 / ช่วงบน', phase: 'เฟส 2 - งานระบบหลัก', status: 'Hold', checklist: 'ตรวจตำแหน่ง Sleeve เจาะพื้น-ผนัง, ระยะซ่อมบำรุงอุปกรณ์ และประตูเปิด-ปิด', color: '#65a30d', x: 44, y: 25, w: 18, h: 22 },
+            { id: makeUniqueId('r'), code: 'R5', name: 'แนวกั้นห้องและโถงทางเดินกลาง', grid: 'Grid 1-8 / แนวเส้นประกลาง', phase: 'เฟส 3 - งานผนัง & ฝ้าเพดาน', status: 'Pending', checklist: 'ตรวจแนวผนังก่ออิฐชนท้องคาน, แนวประตูหนีไฟ และระดับฝ้าทางเดิน', color: '#d97706', x: 18, y: 48, w: 28, h: 10 },
+            { id: makeUniqueId('r'), code: 'R6', name: 'โถงหลักช่วงล่างฝั่งซ้าย', grid: 'Grid 1-7 / ช่วงล่าง', phase: 'เฟส 3 - งานตกแต่ง & ระบบ', status: 'Pending', checklist: 'ตรวจตำแหน่งหัวจ่ายแอร์, โคมไฟ และสปริงเกลอร์ให้ตรงลายฝ้า', color: '#ea580c', x: 18, y: 60, w: 25, h: 32 },
+            { id: makeUniqueId('r'), code: 'R7', name: 'กลุ่มห้องน้ำและโถงลิฟต์/บันได', grid: 'Grid 8-12 / ช่วงล่าง', phase: 'เฟส 2 (จุดวิกฤต MEP)', status: 'In Progress', checklist: 'ตรวจความลาดเอียงท่อโสโครก, ช่องชาร์ปท่อ (Pipe Shaft) และระยะเปิดประตูห้องน้ำ', color: '#dc2626', x: 44, y: 60, w: 18, h: 22 },
+            { id: makeUniqueId('r'), code: 'R8', name: 'โซนด้านล่างสุด / บันไดหลัก', grid: 'Grid 8-12 / ล่างสุด', phase: 'เฟส 3 - งานสถาปัตย์ & ความปลอดภัย', status: 'Pending', checklist: 'ตรวจระยะ Headroom บันได, ราวกันตก และป้ายทางออกฉุกเฉิน', color: '#9333ea', x: 44, y: 83, w: 18, h: 11 }
           ]
         },
         {
-          id: 'floor-2',
+          id: f2Id,
           code: 'FL02',
           name: 'ชั้น 2 (2nd Floor)',
           imageData: '',
           driveFileId: '',
           previousDriveFileId: '',
           rooms: [
-            { id: 'f2-r1', code: 'R1', name: 'ห้องย่อยโซนมุมบนซ้าย', grid: 'Grid 1-4 / บนสุด', phase: 'เฟส 2 - งานผนัง & เปิดช่อง', status: 'Pending', checklist: 'ตรวจแนวผนังภายนอก, ขอบหน้าต่าง และกันสาด', color: '#2563eb', x: 23, y: 12, w: 12, h: 10 },
-            { id: 'f2-r2', code: 'R2', name: 'โถงใหญ่ / ช่องเปิดช่วงบน', grid: 'Grid 1-8 / ช่วงบน', phase: 'เฟส 2 - โครงสร้างหลังคา & ฝ้า', status: 'Pending', checklist: 'ตรวจแนวโครงหลังคา, ท่อลมหลัก และแนวช่องเปิด Double Volume', color: '#0891b2', x: 23, y: 23, w: 22, h: 25 },
-            { id: 'f2-r3', code: 'R3', name: 'โซนทางเชื่อม / ระเบียงขวาบน', grid: 'Grid 8-12 / ช่วงบน', phase: 'เฟส 2 - งานกันซึม & ราวกันตก', status: 'Cleared', checklist: 'ตรวจระดับลดพื้นกันน้ำย้อน, ท่อระบายน้ำฝน (Roof Drain) และแนวคาน', color: '#059669', x: 46, y: 23, w: 17, h: 16 },
-            { id: 'f2-r4', code: 'R4', name: 'โถงทางเดินขวางช่วงกลาง', grid: 'Grid 1-8 / ช่วงกลาง', phase: 'เฟส 3 - งานฝ้า & MEP', status: 'Pending', checklist: 'ตรวจรางสายไฟเมน, ท่อดับเพลิง และระยะความสูงฝ้าสุทธิ', color: '#65a30d', x: 23, y: 49, w: 22, h: 8 },
-            { id: 'f2-r5', code: 'R5', name: 'พื้นที่ใช้งานหลักช่วงล่าง', grid: 'Grid 1-8 / ช่วงล่าง', phase: 'เฟส 3 - งานสถาปัตย์ & ระบบ', status: 'Pending', checklist: 'ตรวจตำแหน่งแนวผนังเบา, สวิตช์ปลั๊ก และตำแหน่งหัวจ่ายลม', color: '#d97706', x: 23, y: 58, w: 22, h: 23 },
-            { id: 'f2-r6', code: 'R6', name: 'กลุ่มห้องน้ำและโถงบริการชั้น 2', grid: 'Grid 8-12 / ช่วงล่าง', phase: 'เฟส 2 (จุดวิกฤต MEP)', status: 'In Progress', checklist: 'ตรวจท่อน้ำทิ้งห้อยใต้พื้นชั้น 2 ไม่ให้ชนฝ้าชั้น 1 และเช็คช่องชาร์ป', color: '#dc2626', x: 46, y: 72, w: 17, h: 14 },
-            { id: 'f2-r7', code: 'R7', name: 'แถวห้องพัก / ห้องย่อยด้านล่างซ้าย', grid: 'Grid 1-8 / ล่างสุด', phase: 'เฟส 3 - งานตกแต่งภายใน', status: 'Pending', checklist: 'ตรวจขนาดช่องเปิดประตู, แนวผนังกันเสียง และตำแหน่งแอร์แต่ละห้อง', color: '#ea580c', x: 23, y: 82, w: 22, h: 11 },
-            { id: 'f2-r8', code: 'R8', name: 'โถงบันไดและทางออกด้านล่างขวา', grid: 'Grid 8-12 / ล่างสุด', phase: 'เฟส 3 - งานสถาปัตย์ & บันได', status: 'Pending', checklist: 'ตรวจระยะชานพักบันได, ประตูทนไฟ และไฟฉุกเฉิน', color: '#9333ea', x: 46, y: 87, w: 17, h: 7 }
+            { id: makeUniqueId('r'), code: 'R1', name: 'ห้องย่อยโซนมุมบนซ้าย', grid: 'Grid 1-4 / บนสุด', phase: 'เฟส 2 - งานผนัง & เปิดช่อง', status: 'Pending', checklist: 'ตรวจแนวผนังภายนอก, ขอบหน้าต่าง และกันสาด', color: '#2563eb', x: 23, y: 12, w: 12, h: 10 },
+            { id: makeUniqueId('r'), code: 'R2', name: 'โถงใหญ่ / ช่องเปิดช่วงบน', grid: 'Grid 1-8 / ช่วงบน', phase: 'เฟส 2 - โครงสร้างหลังคา & ฝ้า', status: 'Pending', checklist: 'ตรวจแนวโครงหลังคา, ท่อลมหลัก และแนวช่องเปิด Double Volume', color: '#0891b2', x: 23, y: 23, w: 22, h: 25 },
+            { id: makeUniqueId('r'), code: 'R3', name: 'โซนทางเชื่อม / ระเบียงขวาบน', grid: 'Grid 8-12 / ช่วงบน', phase: 'เฟส 2 - งานกันซึม & ราวกันตก', status: 'Cleared', checklist: 'ตรวจระดับลดพื้นกันน้ำย้อน, ท่อระบายน้ำฝน (Roof Drain) และแนวคาน', color: '#059669', x: 46, y: 23, w: 17, h: 16 },
+            { id: makeUniqueId('r'), code: 'R4', name: 'โถงทางเดินขวางช่วงกลาง', grid: 'Grid 1-8 / ช่วงกลาง', phase: 'เฟส 3 - งานฝ้า & MEP', status: 'Pending', checklist: 'ตรวจรางสายไฟเมน, ท่อดับเพลิง และระยะความสูงฝ้าสุทธิ', color: '#65a30d', x: 23, y: 49, w: 22, h: 8 },
+            { id: makeUniqueId('r'), code: 'R5', name: 'พื้นที่ใช้งานหลักช่วงล่าง', grid: 'Grid 1-8 / ช่วงล่าง', phase: 'เฟส 3 - งานสถาปัตย์ & ระบบ', status: 'Pending', checklist: 'ตรวจตำแหน่งแนวผนังเบา, สวิตช์ปลั๊ก และตำแหน่งหัวจ่ายลม', color: '#d97706', x: 23, y: 58, w: 22, h: 23 },
+            { id: makeUniqueId('r'), code: 'R6', name: 'กลุ่มห้องน้ำและโถงบริการชั้น 2', grid: 'Grid 8-12 / ช่วงล่าง', phase: 'เฟส 2 (จุดวิกฤต MEP)', status: 'In Progress', checklist: 'ตรวจท่อน้ำทิ้งห้อยใต้พื้นชั้น 2 ไม่ให้ชนฝ้าชั้น 1 และเช็คช่องชาร์ป', color: '#dc2626', x: 46, y: 72, w: 17, h: 14 },
+            { id: makeUniqueId('r'), code: 'R7', name: 'แถวห้องพัก / ห้องย่อยด้านล่างซ้าย', grid: 'Grid 1-8 / ล่างสุด', phase: 'เฟส 3 - งานตกแต่งภายใน', status: 'Pending', checklist: 'ตรวจขนาดช่องเปิดประตู, แนวผนังกันเสียง และตำแหน่งแอร์แต่ละห้อง', color: '#ea580c', x: 23, y: 82, w: 22, h: 11 },
+            { id: makeUniqueId('r'), code: 'R8', name: 'โถงบันไดและทางออกด้านล่างขวา', grid: 'Grid 8-12 / ล่างสุด', phase: 'เฟส 3 - งานสถาปัตย์ & บันได', status: 'Pending', checklist: 'ตรวจระยะชานพักบันได, ประตูทนไฟ และไฟฉุกเฉิน', color: '#9333ea', x: 46, y: 87, w: 17, h: 7 }
           ]
         }
       ];
@@ -843,6 +904,10 @@
     let loadingDriveFloorIds = new Set();
     let editingProjectId = null;
     let editingBuildingMode = false;
+    const PASSCODE_SESSION_KEY = 'bim_editor_passcode_v2';
+    let editorPasscode = '';
+    let serverRequiresEditorPasscode = false;
+    let passcodeModalResolver = null;
 
     /* =========================================================
        INDEXEDDB SCOPED STORAGE HELPERS
@@ -927,31 +992,166 @@
         }
         google.script.run
           .withSuccessHandler(resolve)
-          .withFailureHandler(err => reject(err instanceof Error ? err : new Error(err && err.message ? err.message : String(err))))
+          .withFailureHandler(err => {
+            const msg = err && err.message ? err.message : String(err);
+            if (msg.indexOf('AUTH_REQUIRED:') !== -1) {
+              editorPasscode = '';
+              try { sessionStorage.removeItem(PASSCODE_SESSION_KEY); } catch (_) {}
+              renderEditorAuthBadge();
+            }
+            reject(err instanceof Error ? err : new Error(msg));
+          })
           [methodName](...args);
+      });
+    }
+
+    function renderEditorAuthBadge() {
+      const btn = document.getElementById('btnEditorAuth');
+      if (!btn) return;
+      if (!IS_GAS_ENV || !serverRequiresEditorPasscode || isViewerMode) {
+        btn.classList.add('hidden');
+        return;
+      }
+      btn.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-700', 'hover:bg-emerald-100', 'bg-amber-50', 'border-amber-200', 'text-amber-800', 'hover:bg-amber-100');
+      if (editorPasscode) {
+        btn.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-700', 'hover:bg-emerald-100');
+        btn.textContent = '🔓 ปลดล็อกแก้ไขแล้ว';
+        btn.title = 'คลิกเพื่อล็อกสิทธิ์แก้ไขกลับคืน';
+      } else {
+        btn.classList.add('bg-amber-50', 'border-amber-200', 'text-amber-800', 'hover:bg-amber-100');
+        btn.textContent = '🔒 ล็อกสิทธิ์แก้ไข';
+        btn.title = 'คลิกเพื่อกรอกรหัสผ่านผู้แก้ไข';
+      }
+    }
+
+    function openPasscodeModal() {
+      const modal = document.getElementById('passcodeModal');
+      const input = document.getElementById('editorPasscodeInput');
+      const errBox = document.getElementById('passcodeErrorBox');
+      if (errBox) {
+        errBox.textContent = '';
+        errBox.classList.add('hidden');
+      }
+      if (input) input.value = '';
+      if (modal) {
+        modal.classList.remove('hidden');
+        modal.classList.add('flex');
+      }
+      setTimeout(() => {
+        if (input) input.focus();
+      }, 30);
+    }
+
+    function cancelPasscodeModal() {
+      const modal = document.getElementById('passcodeModal');
+      if (modal) {
+        modal.classList.add('hidden');
+        modal.classList.remove('flex');
+      }
+      if (passcodeModalResolver) {
+        const resolver = passcodeModalResolver;
+        passcodeModalResolver = null;
+        resolver.reject(new Error('ยกเลิก: จำเป็นต้องระบุรหัสผ่านผู้แก้ไข'));
+      }
+    }
+
+    async function submitPasscodeModal() {
+      const input = document.getElementById('editorPasscodeInput');
+      const errBox = document.getElementById('passcodeErrorBox');
+      const btn = document.getElementById('btnSubmitPasscode');
+      const code = input ? input.value.trim() : '';
+      if (!code) {
+        if (errBox) {
+          errBox.textContent = 'กรุณากรอกรหัสผ่านผู้แก้ไข';
+          errBox.classList.remove('hidden');
+        }
+        return;
+      }
+
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = 'กำลังตรวจสอบ...';
+      }
+      if (errBox) errBox.classList.add('hidden');
+
+      try {
+        await apiClient.verifyEditorPasscode(code);
+        editorPasscode = code;
+        try { sessionStorage.setItem(PASSCODE_SESSION_KEY, code); } catch (_) {}
+        renderEditorAuthBadge();
+        const modal = document.getElementById('passcodeModal');
+        if (modal) {
+          modal.classList.add('hidden');
+          modal.classList.remove('flex');
+        }
+        showToast('ยืนยันรหัสผ่านผู้แก้ไขสำเร็จแล้ว');
+        if (passcodeModalResolver) {
+          const resolver = passcodeModalResolver;
+          passcodeModalResolver = null;
+          resolver.resolve(true);
+        }
+      } catch (err) {
+        if (errBox) {
+          errBox.textContent = err && err.message ? err.message : 'รหัสผ่านไม่ถูกต้อง กรุณาลองใหม่';
+          errBox.classList.remove('hidden');
+        }
+        if (input) input.focus();
+      } finally {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = 'ยืนยันรหัสผ่าน';
+        }
+      }
+    }
+
+    function onEditorAuthButtonClick() {
+      if (!IS_GAS_ENV || !serverRequiresEditorPasscode || isViewerMode) return;
+      if (editorPasscode) {
+        editorPasscode = '';
+        try { sessionStorage.removeItem(PASSCODE_SESSION_KEY); } catch (_) {}
+        renderEditorAuthBadge();
+        showToast('ล็อกสิทธิ์แก้ไขแล้ว');
+        return;
+      }
+      ensureEditorPasscodeIfNeeded().catch(() => {});
+    }
+
+    async function ensureEditorPasscodeIfNeeded() {
+      if (!IS_GAS_ENV || !serverRequiresEditorPasscode || editorPasscode) return;
+      return new Promise((resolve, reject) => {
+        if (passcodeModalResolver) {
+          passcodeModalResolver.reject(new Error('ยกเลิก: มีหน้าต่างกรอกรหัสผ่านใหม่เปิดอยู่'));
+        }
+        passcodeModalResolver = { resolve, reject };
+        openPasscodeModal();
       });
     }
 
     const GasAdapter = {
       getServerStatus: () => runGas('getServerStatus'),
+      verifyEditorPasscode: (passcode) => runGas('verifyEditorPasscode', passcode),
       loadCatalog: () => runGas('loadCatalog'),
-      loadBuildingWorkspace: (projectId, buildingId) => runGas('loadBuildingWorkspace', projectId, buildingId),
-      saveBuildingWorkspace: (req) => runGas('saveBuildingWorkspace', req),
-      createProject: (req) => runGas('createProject', req),
-      updateProject: (req) => runGas('updateProject', req),
-      createBuilding: (req) => runGas('createBuilding', req),
-      updateBuilding: (req) => runGas('updateBuilding', req),
-      deleteBuilding: (projectId, buildingId) => runGas('deleteBuilding', projectId, buildingId),
+      loadBuildingWorkspace: (projectId, buildingId, targetFloorId) =>
+        runGas('loadBuildingWorkspace', projectId, buildingId, targetFloorId || ''),
+      saveBuildingWorkspace: (req) => runGas('saveBuildingWorkspace', { ...req, editorPasscode }),
+      createProject: (req) => runGas('createProject', { ...req, editorPasscode }),
+      updateProject: (req) => runGas('updateProject', { ...req, editorPasscode }),
+      createBuilding: (req) => runGas('createBuilding', { ...req, editorPasscode }),
+      updateBuilding: (req) => runGas('updateBuilding', { ...req, editorPasscode }),
+      deleteBuilding: (projectId, buildingId) => runGas('deleteBuilding', projectId, buildingId, editorPasscode),
       uploadFloorPlan: (floorId, floorName, dataUrl, prevFileId, projectId, buildingId) =>
-        runGas('uploadFloorPlanToDrive', floorId, floorName, dataUrl, prevFileId || '', projectId || '', buildingId || ''),
+        runGas('uploadFloorPlanToDrive', floorId, floorName, dataUrl, prevFileId || '', projectId || '', buildingId || '', editorPasscode),
       getFloorImage: (driveFileId) => runGas('getDriveImageBase64', driveFileId),
       exportProjectRooms: (projectId) => runGas('exportProjectRooms', projectId),
-      analyzeFloorWithAi: (req) => runGas('analyzeFloorWithAiServer', req)
+      analyzeFloorWithAi: (req) => runGas('analyzeFloorWithAiServer', { ...req, editorPasscode })
     };
 
     const LocalAdapter = {
       async getServerStatus() {
         return { ok: true, isGas: false, appVersion: APP_VERSION, configuredProviders: {}, spreadsheetUrl: '', webAppUrl: '' };
+      },
+      async verifyEditorPasscode() {
+        return { ok: true, authorized: true };
       },
       async loadCatalog() {
         let projects = await idbGet(CATALOG_STORAGE_KEY);
@@ -1172,7 +1372,8 @@
         .replace(/&/g, '&amp;')
         .replace(/</g, '&lt;')
         .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
     function renderAppVersion(ver) {
@@ -1232,6 +1433,14 @@
       }, 350);
     }
 
+    function scheduleLocalPersistOnly() {
+      if (isViewerMode || (EMBEDDED_WORKSPACE_DATA && !IS_GAS_ENV)) return;
+      clearTimeout(autoSaveTimer);
+      autoSaveTimer = setTimeout(() => {
+        persistWorkspaceNow();
+      }, 350);
+    }
+
     /* =========================================================
        VIEW SWITCHING & PROJECT HUB
        ========================================================= */
@@ -1277,7 +1486,7 @@
           ? 'px-3 py-1 rounded-lg text-xs font-semibold bg-slate-900 text-white'
           : 'px-3 py-1 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-50';
         const lbl = f === 'ALL' ? 'ทั้งหมด' : f;
-        return `<button type="button" onclick="setHubStatusFilter('${f}')" class="${cls}">${lbl}</button>`;
+        return `<button type="button" data-action="hub-filter" data-status="${escapeHtml(f)}" class="${cls}">${lbl}</button>`;
       }).join('');
 
       let totalBuildings = 0, totalFloors = 0, totalRooms = 0, totalCleared = 0;
@@ -1322,7 +1531,7 @@
           : (p.status === 'Archived' ? 'bg-slate-100 text-slate-600 border-slate-200' : 'bg-blue-50 text-blue-700 border-blue-200');
 
         const bldPills = (p.buildings || []).map(b => `
-          <button type="button" onclick="openProjectBuilding('${escapeHtml(p.id)}', '${escapeHtml(b.id)}')" class="px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition">
+          <button type="button" data-action="open-building" data-project-id="${escapeHtml(p.id)}" data-building-id="${escapeHtml(b.id)}" class="px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition">
             ${escapeHtml(b.code)} (${Number(b.floorCount) || 0} ชั้น)
           </button>
         `).join('');
@@ -1353,10 +1562,10 @@
                 <div class="h-full rounded-full bg-emerald-500 transition-all" style="width:${pct}%"></div>
               </div>
               <div class="flex items-center justify-between gap-2 pt-1 text-xs">
-                <button type="button" onclick="openProjectModal('${escapeHtml(p.id)}')" class="text-slate-500 hover:text-slate-900 font-medium">
+                <button type="button" data-action="edit-project" data-project-id="${escapeHtml(p.id)}" class="text-slate-500 hover:text-slate-900 font-medium">
                   ✎ แก้ไขโครงการ
                 </button>
-                <button type="button" onclick="openProjectBuilding('${escapeHtml(p.id)}', '${escapeHtml(firstBldId)}')" class="text-blue-600 hover:underline font-semibold">
+                <button type="button" data-action="open-building" data-project-id="${escapeHtml(p.id)}" data-building-id="${escapeHtml(firstBldId)}" class="text-blue-600 hover:underline font-semibold">
                   เปิด Workspace →
                 </button>
               </div>
@@ -1375,14 +1584,16 @@
 
       setSaveStatus('กำลังโหลดข้อมูลอาคาร...');
       try {
-        const res = await apiClient.loadBuildingWorkspace(projectId, buildingId);
+        const res = await apiClient.loadBuildingWorkspace(projectId, buildingId, targetFloorId || '');
         if (!res || !res.project || !res.building) {
           throw new Error('ไม่พบข้อมูลโครงการหรืออาคาร');
         }
 
         // Sync catalog entry if needed
         const existingIdx = catalogProjects.findIndex(p => p.id === res.project.id);
-        if (existingIdx !== -1) catalogProjects[existingIdx] = res.project;
+        if (existingIdx !== -1) {
+          catalogProjects[existingIdx] = { ...catalogProjects[existingIdx], ...res.project };
+        }
 
         activeProjectId = res.project.id;
         activeBuildingId = res.building.id;
@@ -1391,7 +1602,7 @@
 
         const loadedFloors = normalizeFloors(res.floors || []);
         floors = loadedFloors.length > 0 ? loadedFloors : [{
-          id: 'fl_' + Date.now(), code: 'FL01', name: 'ชั้น 1 (1st Floor)',
+          id: makeUniqueId('fl'), code: 'FL01', name: 'ชั้น 1 (1st Floor)',
           sortOrder: 1, imageData: '', driveFileId: '', previousDriveFileId: '', rooms: []
         }];
 
@@ -1402,9 +1613,13 @@
         if (floors.length >= 6) treeDrawerOpen = true;
 
         markCloudDirty(false);
-        await persistWorkspaceNow();
+        if (!isViewerMode) {
+          await persistWorkspaceNow();
+        }
         switchMainView('workspace');
-        ensureFloorImageLoaded(activeFl);
+        if (activeFl && !activeFl.imageData && activeFl.driveFileId) {
+          ensureFloorImageLoaded(activeFl);
+        }
         setSaveStatus(`โหลด ${res.project.code} / ${res.building.code} สำเร็จ`);
         return true;
       } catch (err) {
@@ -1492,9 +1707,9 @@
               const cls = isFl
                 ? 'w-full text-left px-2.5 py-1.5 rounded-md text-xs font-semibold bg-slate-900 text-white flex items-center justify-between'
                 : 'w-full text-left px-2.5 py-1.5 rounded-md text-xs text-slate-700 hover:bg-slate-100 flex items-center justify-between';
-              return `<button type="button" onclick="switchFloor('${escapeHtml(fl.id)}')" class="${cls}"><span class="truncate">${escapeHtml(fl.name)}</span><span class="opacity-75">${fl.rooms.length}</span></button>`;
+              return `<button type="button" data-action="tree-floor" data-floor-id="${escapeHtml(fl.id)}" class="${cls}"><span class="truncate">${escapeHtml(fl.name)}</span><span class="opacity-75">${fl.rooms.length}</span></button>`;
             }).join('')
-          : `<button type="button" onclick="openProjectBuilding('${escapeHtml(proj.id)}', '${escapeHtml(b.id)}')" class="w-full text-left px-2.5 py-1.5 rounded-md text-xs text-blue-600 hover:bg-blue-50">คลิกเพื่อโหลด ${Number(b.floorCount) || 0} ชั้น →</button>`;
+          : `<button type="button" data-action="tree-building" data-project-id="${escapeHtml(proj.id)}" data-building-id="${escapeHtml(b.id)}" class="w-full text-left px-2.5 py-1.5 rounded-md text-xs text-blue-600 hover:bg-blue-50">คลิกเพื่อโหลด ${Number(b.floorCount) || 0} ชั้น →</button>`;
 
         return `
           <div class="border border-slate-200 rounded-lg p-2 bg-slate-50/70">
@@ -1771,6 +1986,7 @@
           ? 'โหมด Viewer (อ่านอย่างเดียว) — คลิกกรอบห้องเพื่อดูเช็กลิสต์'
           : 'คลิกลากกรอบเพื่อย้าย • ดึงมุมขวาล่างเพื่อปรับขนาด';
       }
+      renderEditorAuthBadge();
     }
 
     /* =========================================================
@@ -1814,11 +2030,11 @@
       const dyPct = ((e.clientY - dragState.startY) / dragState.stageH) * 100;
 
       if (dragState.mode === 'move') {
-        room.x = Math.max(0, Math.min(100 - room.w, dragState.origX + dxPct));
-        room.y = Math.max(0, Math.min(100 - room.h, dragState.origY + dyPct));
+        room.x = Math.round(Math.max(0, Math.min(100 - room.w, dragState.origX + dxPct)) * 10) / 10;
+        room.y = Math.round(Math.max(0, Math.min(100 - room.h, dragState.origY + dyPct)) * 10) / 10;
       } else {
-        room.w = Math.max(3, Math.min(100 - room.x, dragState.origW + dxPct));
-        room.h = Math.max(3, Math.min(100 - room.y, dragState.origH + dyPct));
+        room.w = Math.round(Math.max(3, Math.min(100 - room.x, dragState.origW + dxPct)) * 10) / 10;
+        room.h = Math.round(Math.max(3, Math.min(100 - room.y, dragState.origH + dyPct)) * 10) / 10;
       }
 
       renderOverlayBoxes();
@@ -1844,8 +2060,10 @@
       const active = getActiveFloor();
       selectedRoomId = active && active.rooms[0] ? String(active.rooms[0].id) : null;
       renderAll();
-      scheduleAutoSave();
-      ensureFloorImageLoaded(active);
+      scheduleLocalPersistOnly();
+      if (active && !active.imageData && active.driveFileId) {
+        ensureFloorImageLoaded(active);
+      }
     }
 
     function renameActiveFloor(val) {
@@ -1958,10 +2176,15 @@
       if (!room) return;
       const num = parseFloat(value);
       if (isNaN(num)) return;
-      if (coord === 'x') room.x = Math.max(0, Math.min(100 - room.w, num));
-      if (coord === 'y') room.y = Math.max(0, Math.min(100 - room.h, num));
-      if (coord === 'w') room.w = Math.max(2, Math.min(100 - room.x, num));
-      if (coord === 'h') room.h = Math.max(2, Math.min(100 - room.y, num));
+      if (coord === 'x') room.x = Math.round(Math.max(0, Math.min(100 - room.w, num)) * 10) / 10;
+      if (coord === 'y') room.y = Math.round(Math.max(0, Math.min(100 - room.h, num)) * 10) / 10;
+      if (coord === 'w') room.w = Math.round(Math.max(2, Math.min(100 - room.x, num)) * 10) / 10;
+      if (coord === 'h') room.h = Math.round(Math.max(2, Math.min(100 - room.y, num)) * 10) / 10;
+      const inputId = 'inp' + coord.toUpperCase();
+      const inp = document.getElementById(inputId);
+      if (inp && Number(inp.value) !== room[coord]) {
+        inp.value = room[coord].toFixed(1);
+      }
       renderOverlayBoxes();
       scheduleAutoSave();
     }
@@ -2055,6 +2278,7 @@
       const btn = document.getElementById('btnSaveProjectModal');
       btn.disabled = true;
       try {
+        await ensureEditorPasscodeIfNeeded();
         if (editingProjectId) {
           await apiClient.updateProject({ id: editingProjectId, code, name, client, status });
           const cat = await apiClient.loadCatalog();
@@ -2116,8 +2340,12 @@
       const btn = document.getElementById('btnSaveBuildingModal');
       btn.disabled = true;
       try {
+        await ensureEditorPasscodeIfNeeded();
         if (editingBuildingMode) {
-          await apiClient.updateBuilding({ projectId: activeProjectId, id: activeBuildingId, code, name });
+          const res = await apiClient.updateBuilding({ projectId: activeProjectId, id: activeBuildingId, code, name });
+          if (res && res.updatedAt) {
+            activeBuildingUpdatedAt = res.updatedAt;
+          }
           const cat = await apiClient.loadCatalog();
           if (cat && Array.isArray(cat.projects)) catalogProjects = cat.projects;
           closeModalById('buildingModal');
@@ -2145,6 +2373,7 @@
       if (!bld) return;
       if (!confirm(`ยืนยันการลบอาคาร "${bld.code} — ${bld.name}" และข้อมูลทุกชั้นในอาคารนี้?`)) return;
       try {
+        await ensureEditorPasscodeIfNeeded();
         await apiClient.deleteBuilding(activeProjectId, activeBuildingId);
         const cat = await apiClient.loadCatalog();
         if (cat && Array.isArray(cat.projects)) catalogProjects = cat.projects;
@@ -2226,7 +2455,18 @@
           if (!Array.isArray(importedFloors) || importedFloors.length === 0) {
             throw new Error('โครงสร้างไฟล์ JSON ไม่ถูกต้อง');
           }
-          floors = normalizeFloors(importedFloors);
+          const normalized = normalizeFloors(importedFloors);
+          floors = normalized.map((f, fIdx) => ({
+            ...f,
+            id: makeUniqueId('fl'),
+            code: f.code || ('FL' + String(fIdx + 1).padStart(2, '0')),
+            driveFileId: '',
+            previousDriveFileId: '',
+            rooms: (f.rooms || []).map(r => ({
+              ...r,
+              id: makeUniqueId('r')
+            }))
+          }));
           activeFloorId = floors[0].id;
           selectedRoomId = floors[0].rooms && floors[0].rooms[0] ? String(floors[0].rooms[0].id) : null;
           renderAll();
@@ -2414,25 +2654,27 @@
       const keyInput = docClone.querySelector('#aiApiKeyInput');
       if (keyInput) keyInput.setAttribute('value', '');
 
-      ['#btnGasSave', '#btnGasOpenSheet'].forEach(sel => {
+      ['#btnGasSave', '#btnGasOpenSheet', '#btnEditorAuth', '#unsavedBadge', '#viewHub', '#projectModal', '#buildingModal', '#shareModal', '#aiModal', '#exportModal', '#passcodeModal'].forEach(sel => {
         const el = docClone.querySelector(sel);
-        if (el) el.classList.add('hidden');
+        if (el) {
+          el.classList.add('hidden');
+          el.classList.remove('flex', 'inline-flex');
+        }
       });
 
-      const modalExp = docClone.querySelector('#exportModal');
-      if (modalExp) {
-        modalExp.classList.add('hidden');
-        modalExp.classList.remove('flex');
+      const wsEl = docClone.querySelector('#viewWorkspace');
+      if (wsEl) {
+        wsEl.classList.remove('hidden');
+        wsEl.classList.add('flex');
       }
 
-      const rawJson = JSON.stringify(exportPayload)
-        .replace(new RegExp('<' + '\\/script>', 'gi'), '<\\/script>');
+      const metaClone = docClone.querySelector('#gasInitParamsMeta');
+      if (metaClone) metaClone.setAttribute('content', '');
 
-      let html = '<!DOCTYPE html>\n' + docClone.outerHTML;
-      html = html.replace(
-        /\/\*__EMBEDDED_DATA_START__\*\/[\s\S]*?\/\*__EMBEDDED_DATA_END__\*\//,
-        '/*__EMBEDDED_DATA_START__*/\n    const EMBEDDED_WORKSPACE_DATA = ' + rawJson + ';\n    /*__EMBEDDED_DATA_END__*/'
-      );
+      const dataClone = docClone.querySelector('#embeddedWorkspaceData');
+      if (dataClone) dataClone.textContent = JSON.stringify(exportPayload);
+
+      const html = '<!DOCTYPE html>\n' + docClone.outerHTML;
 
       area.value = html;
       const kb = (new Blob([html]).size / 1024).toFixed(1);
@@ -2649,6 +2891,9 @@
       setAiStatus('กำลังส่งรูปแปลนให้ AI วิเคราะห์ขอบเขตห้องและแนวเสา...');
 
       try {
+        if (IS_GAS_ENV) {
+          await ensureEditorPasscodeIfNeeded();
+        }
         let base64Data = '';
         let mimeType = 'image/jpeg';
         if (floor.imageData && floor.imageData.startsWith('data:image')) {
@@ -2701,7 +2946,7 @@
 
     async function callClientAiProvider({ provider, model, endpointUrl, apiKey, prompt, mimeType, base64Data }) {
       if (provider === 'gemini') {
-        const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey);
         const res = await fetch(url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -2711,7 +2956,11 @@
                 { text: prompt },
                 { inline_data: { mime_type: mimeType, data: base64Data } }
               ]
-            }]
+            }],
+            generationConfig: {
+              temperature: 0.2,
+              responseMimeType: 'application/json'
+            }
           })
         });
         const data = await res.json();
@@ -2750,22 +2999,27 @@
       if (provider === 'openrouter') url = 'https://openrouter.ai/api/v1/chat/completions';
       if (provider === 'custom') url = endpointUrl;
 
+      const headers = { 'Content-Type': 'application/json' };
+      if (apiKey) headers['Authorization'] = `Bearer ${apiKey}`;
+
+      const reqBody = {
+        model,
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'text', text: prompt },
+            { type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64Data}` } }
+          ]
+        }]
+      };
+      if (provider === 'openai' || provider === 'deepseek') {
+        reqBody.response_format = { type: 'json_object' };
+      }
+
       const res = await fetch(url, {
         method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${apiKey}`
-        },
-        body: JSON.stringify({
-          model,
-          messages: [{
-            role: 'user',
-            content: [
-              { type: 'text', text: prompt },
-              { type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64Data}` } }
-            ]
-          }]
-        })
+        headers,
+        body: JSON.stringify(reqBody)
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ? data.error.message : res.statusText);
@@ -2808,6 +3062,7 @@
 
       try {
         if (IS_GAS_ENV) {
+          await ensureEditorPasscodeIfNeeded();
           for (const f of floors) {
             if (f.imageData && f.imageData.startsWith('data:image') && !f.driveFileId) {
               const compressed = await compressDataUrl(f.imageData, 1600, 0.8);
@@ -2842,6 +3097,10 @@
           const msg = `มีสมาชิก (${res.serverUpdatedBy || 'คนอื่น'}) บันทึกอาคารนี้ไว้ใหม่กว่าเมื่อ ${res.serverUpdatedAt}\nต้องการเขียนทับข้อมูลล่าสุดบนเซิร์ฟเวอร์หรือไม่?`;
           if (confirm(msg)) {
             return await saveCurrentBuildingToCloud(true);
+          }
+          if (confirm('ต้องการโหลดข้อมูลล่าสุดของอาคารนี้จาก Google Sheets แทนหรือไม่?')) {
+            await openProjectBuilding(activeProjectId, activeBuildingId, activeFloorId);
+            return;
           }
           setSaveStatus('ยกเลิกการบันทึกเพื่อป้องกันการเขียนทับ');
           return;
@@ -2880,9 +3139,59 @@
     /* =========================================================
        BOOTSTRAP
        ========================================================= */
+    function attachDelegatedListeners() {
+      document.getElementById('hubStatusFilters').addEventListener('click', e => {
+        const btn = e.target.closest('[data-action="hub-filter"]');
+        if (btn) setHubStatusFilter(btn.dataset.status || 'ALL');
+      });
+
+      document.getElementById('hubProjectGrid').addEventListener('click', e => {
+        const btn = e.target.closest('[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+        if (action === 'open-building') {
+          openProjectBuilding(btn.dataset.projectId, btn.dataset.buildingId);
+        } else if (action === 'edit-project') {
+          openProjectModal(btn.dataset.projectId);
+        }
+      });
+
+      document.getElementById('treeDrawerBody').addEventListener('click', e => {
+        const btn = e.target.closest('[data-action]');
+        if (!btn) return;
+        const action = btn.dataset.action;
+        if (action === 'tree-floor') {
+          switchFloor(btn.dataset.floorId);
+        } else if (action === 'tree-building') {
+          openProjectBuilding(btn.dataset.projectId, btn.dataset.buildingId);
+        }
+      });
+
+      const passInput = document.getElementById('editorPasscodeInput');
+      if (passInput) {
+        passInput.addEventListener('keydown', e => {
+          if (e.key === 'Enter') {
+            e.preventDefault();
+            submitPasscodeModal();
+          } else if (e.key === 'Escape') {
+            e.preventDefault();
+            cancelPasscodeModal();
+          }
+        });
+      }
+
+      const passModal = document.getElementById('passcodeModal');
+      if (passModal) {
+        passModal.addEventListener('click', e => {
+          if (e.target === passModal) cancelPasscodeModal();
+        });
+      }
+    }
+
     async function bootstrapApp() {
       renderAppVersion(APP_VERSION);
       initColorPresets();
+      attachDelegatedListeners();
 
       const imgEl = document.getElementById('planImg');
       imgEl.addEventListener('load', handlePlanImageLoad);
@@ -2925,6 +3234,15 @@
           if (status && status.configuredProviders) serverConfiguredProviders = status.configuredProviders;
           if (status && status.spreadsheetUrl) boundSheetUrl = status.spreadsheetUrl;
           if (status && status.webAppUrl) webAppBaseUrl = status.webAppUrl;
+          if (status) {
+            serverRequiresEditorPasscode = Boolean(status.requiresEditorPasscode);
+            if (serverRequiresEditorPasscode) {
+              try {
+                editorPasscode = sessionStorage.getItem(PASSCODE_SESSION_KEY) || '';
+              } catch (_) {}
+            }
+            renderEditorAuthBadge();
+          }
         } catch (_) {}
       }
 

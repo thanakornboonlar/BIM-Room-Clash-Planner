@@ -37,8 +37,8 @@ function shouldSkipPath(workspaceRoot, rawTarget) {
 
   const parts = rel.split(/[\\/]+/).filter(Boolean);
   if (parts.length === 0) return true;
-  if (IGNORED_DIRS.has(parts[0])) return true;
-  if (IGNORED_FILES.has(path.basename(absTarget))) return true;
+  if (IGNORED_DIRS.has(parts[0].toLowerCase())) return true;
+  if (IGNORED_FILES.has(path.basename(absTarget).toLowerCase())) return true;
   return false;
 }
 
