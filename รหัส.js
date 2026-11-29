@@ -20,6 +20,7 @@
  * ============================================================================
  */
 
+const APP_VERSION = 'v1.0.1';
 const SHEET_NAME_FLOORS = 'Floors';
 const SHEET_NAME_ROOMS = 'Rooms_Schedule';
 const DEFAULT_DRIVE_FOLDER_NAME = 'BIM_Room_Highlighter_Plans';
@@ -182,6 +183,7 @@ function getServerStatus() {
   return {
     ok: true,
     isGas: true,
+    appVersion: APP_VERSION,
     configuredProviders: configuredProviders,
     spreadsheetUrl: ss.getUrl(),
     folderUrl: folder.getUrl(),

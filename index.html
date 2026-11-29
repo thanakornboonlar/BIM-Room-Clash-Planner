@@ -81,9 +81,14 @@
           BIM
         </div>
         <div>
-          <h1 class="text-base font-semibold text-slate-900 leading-tight">
-            Interactive Room Highlighter &amp; Clash Sequence Planner
-          </h1>
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 class="text-base font-semibold text-slate-900 leading-tight">
+              Interactive Room Highlighter &amp; Clash Sequence Planner
+            </h1>
+            <span id="appVersionBadge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
+              v1.0.1
+            </span>
+          </div>
           <p class="text-xs text-slate-500">
             แบ่งโซนและลำดับงานสถาปัตยกรรมตามแนวเสา (Grid Line) สำหรับตรวจโมเดล Revit / Navisworks
           </p>
@@ -491,6 +496,7 @@
       ];
     }
 
+    const APP_VERSION = 'v1.0.1';
     const IS_GAS_ENV = typeof google !== 'undefined' && google.script && google.script.run;
     const STORAGE_KEY = 'bim_room_highlighter_state_v2';
     const IDB_NAME = 'BimRoomHighlighterDB';
@@ -1641,6 +1647,14 @@
       }
     }
 
+    function renderAppVersion(ver) {
+      const badge = document.getElementById('appVersionBadge');
+      if (!badge) return;
+      const label = String(ver || APP_VERSION);
+      badge.textContent = label;
+      badge.title = 'App Version ' + label;
+    }
+
     async function initGasIntegration() {
       if (!IS_GAS_ENV) return;
       document.getElementById('btnGasSave').classList.remove('hidden');
@@ -1649,6 +1663,9 @@
 
       try {
         const status = await runGas('getServerStatus');
+        if (status && status.appVersion) {
+          renderAppVersion(status.appVersion);
+        }
         if (status && status.configuredProviders) {
           serverConfiguredProviders = status.configuredProviders;
         }
@@ -1734,6 +1751,7 @@
       imgEl.addEventListener('load', handlePlanImageLoad);
       imgEl.addEventListener('error', handlePlanImageError);
 
+      renderAppVersion(APP_VERSION);
       initColorPresets();
       await loadSavedWorkspaceFromStorage();
       renderAll();
