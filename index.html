@@ -90,7 +90,7 @@
               Interactive Room Highlighter &amp; Clash Sequence Planner
             </h1>
             <span id="appVersionBadge" class="inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-600 border border-slate-200">
-              v2.1.3
+              v2.2.1
             </span>
           </div>
           <p class="text-xs text-slate-500">
@@ -574,76 +574,253 @@
     </div>
   </div>
 
-  <!-- AI Vision Modal -->
-  <div id="aiModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] z-50 hidden items-center justify-center p-4">
-    <div class="bg-white rounded-xl shadow-xl border border-slate-200 max-w-xl w-full overflow-hidden">
-      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
-        <div>
-          <h3 class="text-sm font-semibold text-slate-900">AI Vision วิเคราะห์แปลน &amp; สร้างกรอบไฮไลต์ห้อง</h3>
-          <p class="text-xs text-slate-500">รองรับ Gemini 4, DeepSeek, OpenAI, Claude, OpenRouter และ Custom Endpoint</p>
+  <!-- AI Vision Provider Hub Modal -->
+  <div id="aiModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] z-50 hidden items-center justify-center p-2 sm:p-4">
+    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-2xl w-full overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <h3 class="text-sm font-semibold text-slate-900 truncate">เชื่อมต่อ AI วิเคราะห์แปลน &amp; ไฮไลต์ห้อง</h3>
+          <p class="text-xs text-slate-500 truncate">รองรับ Cloud API, Subscribe รายเดือน / Antigravity CLI, Local AI และ Gateway</p>
         </div>
-        <button type="button" onclick="closeAiModal()" class="text-slate-400 hover:text-slate-700 text-lg leading-none">&times;</button>
+        <div class="flex items-center gap-2 shrink-0">
+          <span id="aiActiveReadyPill" class="px-2.5 py-1 rounded-full border text-[11px] font-semibold whitespace-nowrap"></span>
+          <button type="button" onclick="closeAiModal()" class="text-slate-400 hover:text-slate-700 text-lg leading-none px-1">&times;</button>
+        </div>
       </div>
 
-      <div class="p-5 flex flex-col gap-3.5 max-h-[75vh] overflow-y-auto">
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <!-- Quick Saved Profiles Strip -->
+      <div class="px-4 sm:px-5 py-2 border-b border-slate-200 bg-white flex flex-wrap items-center gap-2">
+        <span class="text-xs font-semibold text-slate-500 shrink-0">โปรไฟล์ด่วน:</span>
+        <div id="aiQuickProfileStrip" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-1 min-w-0"></div>
+      </div>
+
+      <!-- 4 Connection Mode Tabs -->
+      <div id="aiModeTabs" class="px-4 sm:px-5 pt-2.5 border-b border-slate-200 bg-slate-50 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+        <button type="button" data-ai-tab="cloud" onclick="setAiModeTab('cloud')" class="ai-mode-tab shrink-0 px-3 py-2 rounded-t-lg border border-b-0 text-xs font-semibold transition">
+          ☁️ Cloud API
+        </button>
+        <button type="button" data-ai-tab="subscribe" onclick="setAiModeTab('subscribe')" class="ai-mode-tab shrink-0 px-3 py-2 rounded-t-lg border border-b-0 text-xs font-semibold transition">
+          🎟️ Subscribe / agy
+        </button>
+        <button type="button" data-ai-tab="local" onclick="setAiModeTab('local')" class="ai-mode-tab shrink-0 px-3 py-2 rounded-t-lg border border-b-0 text-xs font-semibold transition">
+          💻 Local AI (Ollama)
+        </button>
+        <button type="button" data-ai-tab="custom" onclick="setAiModeTab('custom')" class="ai-mode-tab shrink-0 px-3 py-2 rounded-t-lg border border-b-0 text-xs font-semibold transition">
+          🔧 Gateway / องค์กร
+        </button>
+      </div>
+
+      <div class="p-4 sm:p-5 flex flex-col gap-3.5 overflow-y-auto flex-1 text-xs">
+        <!-- PANEL 1: CLOUD API -->
+        <div id="aiPanelCloud" class="flex flex-col gap-3">
           <div>
-            <label class="block text-xs font-medium text-slate-700 mb-1">ผู้ให้บริการ AI (Provider)</label>
-            <select id="aiProviderSelect" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white" onchange="onAiProviderChange()">
-              <option value="gemini">Google Gemini (Official API)</option>
-              <option value="deepseek">DeepSeek (Official API)</option>
-              <option value="openai">OpenAI (Official API)</option>
-              <option value="anthropic">Anthropic Claude (Official API)</option>
-              <option value="openrouter">OpenRouter (รวมหลายค่าย / ไม่ติด CORS)</option>
-              <option value="custom">Custom OpenAI-Compatible</option>
-            </select>
+            <span class="block text-xs font-semibold text-slate-600 mb-1.5">เลือกค่าย AI (คลิกเพื่อสลับ)</span>
+            <div id="aiCloudProviderGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2"></div>
           </div>
-          <div>
-            <label class="block text-xs font-medium text-slate-700 mb-1">เลือกโมเดล (Vision Model)</label>
-            <select id="aiModelSelect" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white" onchange="updateAiModelHint()"></select>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="min-w-0">
+              <label for="aiModelSelect" class="block font-medium text-slate-700 mb-1">โมเดล (Vision Model)</label>
+              <select id="aiModelSelect" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white" onchange="updateAiModelHint()"></select>
+            </div>
+            <div class="min-w-0">
+              <div class="flex items-center justify-between gap-2 mb-1">
+                <label for="aiApiKeyInput" class="font-medium text-slate-700">API Key</label>
+                <span id="aiKeyOptionalBadge" class="text-[11px] font-medium truncate"></span>
+              </div>
+              <div class="flex items-center gap-1.5">
+                <input id="aiApiKeyInput" type="password" autocomplete="off" placeholder="วาง API Key ชั่วคราว..." oninput="onAiApiKeyInput(this.value)" class="w-full min-w-0 px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+                <button type="button" onclick="toggleInputPasswordMask('aiApiKeyInput', this)" class="shrink-0 px-2.5 py-2 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs">แสดง</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="aiModelHint" class="text-[11px] bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-600"></div>
+
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="inline-flex items-center gap-2 text-xs text-slate-600 cursor-pointer">
+              <input id="aiRememberKeySession" type="checkbox" checked class="rounded border-slate-300" onchange="onRememberSessionKeyToggle()" />
+              <span>จำคีย์ไว้เฉพาะแท็บเบราว์เซอร์นี้ (ไม่บันทึกลงไฟล์ส่งออก)</span>
+            </label>
+            <button type="button" onclick="testActiveAiConnection()" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
+              ⚡ ทดสอบการเชื่อมต่อ
+            </button>
           </div>
         </div>
 
-        <div id="aiCustomModelWrap" class="hidden grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label class="block text-xs font-medium text-slate-700 mb-1">Endpoint URL</label>
-            <input id="aiEndpointInput" type="text" placeholder="https://api.example.com/v1/chat/completions" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+        <!-- PANEL 2: SUBSCRIBE / ANTIGRAVITY CLI -->
+        <div id="aiPanelSubscribe" class="hidden flex-col gap-3">
+          <div class="p-3 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-700">
+            <div class="font-semibold text-slate-900">ใช้แพ็กเกจรายเดือนที่มีอยู่ (ไม่ต้องเสียค่า API Key เพิ่ม)</div>
+            <div class="text-slate-500 mt-0.5">รองรับ ChatGPT Plus, Claude Pro, Gemini Advanced และ Antigravity CLI (<code>agy</code>)</div>
           </div>
-          <div>
-            <label class="block text-xs font-medium text-slate-700 mb-1">ชื่อ Model ID</label>
-            <input id="aiCustomModelInput" type="text" placeholder="เช่น deepseek-flash หรือ qwen2.5-vl" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+
+          <div class="p-3 rounded-xl border border-slate-200 bg-white flex flex-col gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <span class="font-semibold text-slate-800">ขั้นที่ 1: เลือกแชท / CLI &amp; คัดลอก Prompt มาตรฐาน BIM</span>
+              <div class="flex flex-wrap items-center gap-1.5">
+                <button type="button" data-sub-app="chatgpt" onclick="setAiSubApp('chatgpt')" class="ai-sub-app px-2.5 py-1 rounded-full border text-xs font-medium">ChatGPT</button>
+                <button type="button" data-sub-app="claude" onclick="setAiSubApp('claude')" class="ai-sub-app px-2.5 py-1 rounded-full border text-xs font-medium">Claude</button>
+                <button type="button" data-sub-app="gemini" onclick="setAiSubApp('gemini')" class="ai-sub-app px-2.5 py-1 rounded-full border text-xs font-medium">Gemini</button>
+                <button type="button" data-sub-app="agy" onclick="setAiSubApp('agy')" class="ai-sub-app px-2.5 py-1 rounded-full border text-xs font-medium">Antigravity CLI (agy)</button>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+              <button type="button" onclick="copySubscribePromptText()" class="px-3 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">
+                📋 คัดลอก Prompt มาตรฐาน BIM
+              </button>
+              <button id="btnCopyAgyCmd" type="button" onclick="copyAgyCliCommand()" class="hidden px-3 py-1.5 rounded-lg border border-violet-300 bg-violet-50 hover:bg-violet-100 text-violet-800 text-xs font-semibold transition">
+                ⌨️ คัดลอกคำสั่ง agy -p
+              </button>
+              <button type="button" onclick="toggleSubscribePromptPreview()" class="px-2.5 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium">
+                ดู Prompt
+              </button>
+            </div>
+            <div id="aiSubAppHint" class="text-[11px] text-slate-500"></div>
+            <pre id="aiSubPromptPreview" class="hidden p-2.5 rounded-lg border border-slate-200 bg-slate-50 text-[11px] font-mono text-slate-700 whitespace-pre-wrap overflow-x-auto"></pre>
+          </div>
+
+          <div class="p-3 rounded-xl border border-slate-200 bg-white flex flex-col gap-2">
+            <label for="aiSubJsonInput" class="font-semibold text-slate-800">
+              ขั้นที่ 2–3: แนบรูปแปลน + ส่ง Prompt ในแชท/CLI แล้ววางผล JSON ที่ได้ลงช่องนี้
+            </label>
+            <textarea id="aiSubJsonInput" rows="4" oninput="validateSubscribeJsonInput()" placeholder='วางโค้ด JSON ที่ได้จาก ChatGPT / Claude / Gemini / agy ที่นี่ เช่น {"rooms":[...]}' class="w-full p-2.5 rounded-lg border border-slate-300 bg-slate-50 font-mono text-[11px] focus:outline-none focus:ring-2 focus:ring-violet-500"></textarea>
+            <div id="aiSubJsonStatus" class="text-xs font-medium text-slate-500">ยังไม่ได้วางข้อมูล JSON</div>
           </div>
         </div>
 
-        <div id="aiModelHint" class="text-[11px] bg-slate-50 border border-slate-200 rounded-lg px-3 py-2 text-slate-600"></div>
+        <!-- PANEL 3: LOCAL AI -->
+        <div id="aiPanelLocal" class="hidden flex-col gap-3">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="font-semibold text-slate-600 mr-1">โปรแกรมในเครื่อง:</span>
+            <button type="button" data-local-preset="ollama" onclick="applyLocalAiPreset('ollama')" class="ai-local-preset px-2.5 py-1 rounded-full border text-xs font-semibold">Ollama (11434)</button>
+            <button type="button" data-local-preset="lmstudio" onclick="applyLocalAiPreset('lmstudio')" class="ai-local-preset px-2.5 py-1 rounded-full border text-xs font-semibold">LM Studio (1234)</button>
+            <button type="button" data-local-preset="vllm" onclick="applyLocalAiPreset('vllm')" class="ai-local-preset px-2.5 py-1 rounded-full border text-xs font-semibold">vLLM (8000)</button>
+            <button type="button" data-local-preset="agybridge" onclick="applyLocalAiPreset('agybridge')" class="ai-local-preset px-2.5 py-1 rounded-full border text-xs font-semibold">Antigravity Bridge (8787)</button>
+            <button type="button" data-local-preset="tunnel" onclick="applyLocalAiPreset('tunnel')" class="ai-local-preset px-2.5 py-1 rounded-full border text-xs font-semibold">HTTPS Tunnel</button>
+          </div>
 
-        <div>
-          <label class="block text-xs font-medium text-slate-700 mb-1">
-            API Key <span id="aiKeyOptionalBadge" class="text-slate-400 font-normal">(ไม่ถูกบันทึกฝังลงโค้ด Google Sites)</span>
-          </label>
-          <input id="aiApiKeyInput" type="password" autocomplete="off" placeholder="วาง API Key ของคุณที่นี่..." class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="min-w-0">
+              <label for="aiLocalUrlInput" class="block font-medium text-slate-700 mb-1">Local / Tunnel Chat Endpoint URL</label>
+              <div class="flex items-center gap-1.5">
+                <input id="aiLocalUrlInput" type="text" placeholder="http://localhost:11434/v1/chat/completions" oninput="updateAiReadyPill()" class="w-full min-w-0 px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg" />
+                <button type="button" onclick="discoverLocalAiModels()" class="shrink-0 px-2.5 py-2 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold">
+                  ดึงโมเดล
+                </button>
+              </div>
+            </div>
+            <div class="min-w-0">
+              <label for="aiLocalModelSelect" class="block font-medium text-slate-700 mb-1">Vision Model ในเครื่อง</label>
+              <select id="aiLocalModelSelect" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white" onchange="onLocalModelSelectChange(this.value)"></select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+            <div class="min-w-0">
+              <label for="aiLocalCustomModelInput" class="block font-medium text-slate-700 mb-1">หรือพิมพ์ชื่อ Model ID เอง</label>
+              <input id="aiLocalCustomModelInput" type="text" placeholder="เช่น qwen2.5vl:7b หรือ gemma3:12b" oninput="updateAiReadyPill()" class="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg" />
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <button type="button" onclick="toggleLocalCorsGuide()" class="text-xs text-blue-600 hover:underline font-medium">
+                วิธีเปิด CORS (1 บรรทัด)
+              </button>
+              <button type="button" onclick="testActiveAiConnection()" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
+                ⚡ ทดสอบ Local AI
+              </button>
+            </div>
+          </div>
+
+          <div id="aiLocalCorsGuide" class="hidden p-3 rounded-lg border border-slate-200 bg-slate-50 text-xs text-slate-700 flex-col gap-1.5">
+            <div class="font-semibold text-slate-900">หากเบราว์เซอร์เชื่อมต่อ Localhost ไม่ได้ (CORS / Mixed Content):</div>
+            <div>• สำหรับ Ollama ให้รันคำสั่ง: <code class="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono">OLLAMA_ORIGINS="*" ollama serve</code></div>
+            <div>• สำหรับ LM Studio เปิดสวิตช์ <strong>Enable CORS</strong> ในเมนู Developer Server</div>
+            <div class="text-slate-500">• หากเปิดผ่าน Google Sites (HTTPS) แนะนำให้ใช้ Cloudflare Tunnel ชี้มาที่เครื่องเพื่อให้ URL เป็น https://</div>
+          </div>
         </div>
 
-        <div>
-          <label class="block text-xs font-medium text-slate-700 mb-1">คำสั่งเพิ่มเติมให้ AI</label>
-          <textarea id="aiInstructionInput" rows="2" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg">วิเคราะห์แปลนสถาปัตยกรรมนี้และแบ่งกรอบห้องสำคัญ 6-10 โซน เรียงลำดับจากด้านบนลงด้านล่าง พร้อมระบุแนวเสา (Grid Line) และเช็กลิสต์ตรวจ Clash Detection สำหรับงาน BIM</textarea>
+        <!-- PANEL 4: GATEWAY / CUSTOM / ENTERPRISE -->
+        <div id="aiPanelCustom" class="hidden flex-col gap-3">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <span class="font-semibold text-slate-600 mr-1">ค่าสำเร็จรูป:</span>
+            <button type="button" data-custom-preset="typhoon" onclick="applyCustomAiPreset('typhoon')" class="ai-custom-preset px-2.5 py-1 rounded-full border text-xs font-semibold">Typhoon (SCB 10X)</button>
+            <button type="button" data-custom-preset="siliconflow" onclick="applyCustomAiPreset('siliconflow')" class="ai-custom-preset px-2.5 py-1 rounded-full border text-xs font-semibold">SiliconFlow</button>
+            <button type="button" data-custom-preset="litellm" onclick="applyCustomAiPreset('litellm')" class="ai-custom-preset px-2.5 py-1 rounded-full border text-xs font-semibold">LiteLLM / One-API</button>
+            <button type="button" data-custom-preset="blank" onclick="applyCustomAiPreset('blank')" class="ai-custom-preset px-2.5 py-1 rounded-full border text-xs font-semibold">กำหนดเอง</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="min-w-0">
+              <label for="aiEndpointInput" class="block font-medium text-slate-700 mb-1">Endpoint URL (OpenAI-Compatible)</label>
+              <input id="aiEndpointInput" type="text" placeholder="https://api.example.com/v1/chat/completions" oninput="updateAiReadyPill()" class="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg" />
+            </div>
+            <div class="min-w-0">
+              <label for="aiCustomModelInput" class="block font-medium text-slate-700 mb-1">ชื่อ Model ID</label>
+              <input id="aiCustomModelInput" type="text" placeholder="เช่น Qwen/Qwen2.5-VL-72B-Instruct" oninput="updateAiReadyPill()" class="w-full px-3 py-2 text-xs font-mono border border-slate-300 rounded-lg" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+            <div class="min-w-0">
+              <label for="aiCustomKeyInput" class="block font-medium text-slate-700 mb-1">Bearer API Key (ถ้ามี)</label>
+              <div class="flex items-center gap-1.5">
+                <input id="aiCustomKeyInput" type="password" autocomplete="off" placeholder="เว้นว่างได้หากใช้ CUSTOM_API_KEY หลังบ้าน" class="w-full min-w-0 px-3 py-2 text-xs border border-slate-300 rounded-lg" />
+                <button type="button" onclick="toggleInputPasswordMask('aiCustomKeyInput', this)" class="shrink-0 px-2.5 py-2 rounded-lg border border-slate-300 bg-slate-50 hover:bg-slate-100 text-xs">แสดง</button>
+              </div>
+            </div>
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-3 text-xs text-slate-700">
+                <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input type="radio" name="aiCustomRoute" value="gas" checked onchange="onCustomRouteChange('gas')" class="text-violet-600" />
+                  <span>ผ่านหลังบ้าน GAS</span>
+                </label>
+                <label class="inline-flex items-center gap-1.5 cursor-pointer">
+                  <input type="radio" name="aiCustomRoute" value="direct" onchange="onCustomRouteChange('direct')" class="text-violet-600" />
+                  <span>เรียกตรง</span>
+                </label>
+              </div>
+              <button type="button" onclick="testActiveAiConnection()" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold transition">
+                ⚡ ทดสอบ Gateway
+              </button>
+            </div>
+          </div>
         </div>
 
-        <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
-          <input id="aiReplaceCheckbox" type="checkbox" checked class="rounded border-slate-300" />
-          แทนที่กรอบห้องเดิมทั้งหมดของชั้นนี้ (หากไม่ติ๊กจะเป็นการเพิ่มต่อท้าย)
-        </label>
+        <!-- Shared Progressive-Disclosure Advanced Options -->
+        <div class="border-t border-slate-200 pt-2.5 flex flex-col gap-2">
+          <button type="button" onclick="toggleAiAdvancedOptions()" class="flex items-center justify-between text-xs font-semibold text-slate-600 hover:text-slate-900">
+            <span>▾ ตัวเลือกเพิ่มเติม (คำสั่งเสริมเฉพาะชั้น &amp; โหมดแทนที่ห้อง)</span>
+            <span id="aiAdvancedSummaryHint" class="text-[11px] font-normal text-slate-400">แทนที่กรอบเดิมในชั้นนี้</span>
+          </button>
+
+          <div id="aiAdvancedOptionsWrap" class="hidden flex-col gap-2.5 pt-1">
+            <div>
+              <label for="aiInstructionInput" class="block text-xs font-medium text-slate-700 mb-1">คำสั่งเพิ่มเติมให้ AI</label>
+              <textarea id="aiInstructionInput" rows="2" class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg">วิเคราะห์แปลนสถาปัตยกรรมนี้และแบ่งกรอบห้องสำคัญ 6-10 โซน พร้อมระบุ Zone (เช่น Zone A / MEP Core) เรียงลำดับจากด้านบนลงด้านล่าง ระบุแนวเสา (Grid Line) และเช็กลิสต์ตรวจ Clash Detection สำหรับงาน BIM</textarea>
+            </div>
+
+            <label class="flex items-center gap-2 text-xs text-slate-700 cursor-pointer">
+              <input id="aiReplaceCheckbox" type="checkbox" checked onchange="updateAiAdvancedHint()" class="rounded border-slate-300" />
+              แทนที่กรอบห้องเดิมทั้งหมดของชั้นนี้ (หากไม่ติ๊กจะเป็นการเพิ่มต่อท้าย)
+            </label>
+          </div>
+        </div>
 
         <div id="aiStatusBox" class="hidden text-xs px-3 py-2 rounded-lg border"></div>
       </div>
 
-      <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2">
-        <button type="button" onclick="closeAiModal()" class="px-3.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium">
-          ปิด
+      <div class="px-4 sm:px-5 py-3 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+        <button type="button" onclick="saveCurrentAiProfile()" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium">
+          + บันทึกโปรไฟล์
         </button>
-        <button id="btnRunAi" type="button" onclick="runAiVisionAnalysis()" class="px-4 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-medium">
-          เริ่มวิเคราะห์แปลน
-        </button>
+        <div class="flex items-center gap-2 ml-auto">
+          <button type="button" onclick="closeAiModal()" class="px-3.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium">
+            ปิด
+          </button>
+          <button id="btnRunAi" type="button" onclick="runAiVisionAnalysis()" class="px-4 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold">
+            ✨ เริ่มวิเคราะห์แปลน
+          </button>
+        </div>
       </div>
     </div>
   </div>
@@ -783,7 +960,7 @@
     const GAS_INITIAL_PARAMS = readJsonFromAttribute('#gasInitParamsMeta', 'content');
     const EMBEDDED_WORKSPACE_DATA = readJsonFromTextContent('#embeddedWorkspaceData');
 
-    const APP_VERSION = 'v2.1.3';
+    const APP_VERSION = 'v2.2.1';
     const IS_GAS_ENV = typeof google !== 'undefined' && google.script && google.script.run;
     const IDB_NAME = 'BimRoomHighlighterDB_v2';
     const IDB_STORE = 'workspace';
@@ -1308,7 +1485,8 @@
         runGas('uploadFloorPlanToDrive', floorId, floorName, dataUrl, prevFileId || '', projectId || '', buildingId || '', editorPasscode),
       getFloorImage: (driveFileId) => runGas('getDriveImageBase64', driveFileId),
       exportProjectRooms: (projectId) => runGas('exportProjectRooms', projectId),
-      analyzeFloorWithAi: (req) => runGas('analyzeFloorWithAiServer', { ...req, editorPasscode })
+      analyzeFloorWithAi: (req) => runGas('analyzeFloorWithAiServer', { ...req, editorPasscode }),
+      testAiConnection: (req) => runGas('testAiConnectionServer', { ...req, editorPasscode })
     };
 
     const LocalAdapter = {
@@ -1458,6 +1636,9 @@
           }
         }
         return { ok: true, project: proj, rows };
+      },
+      async testAiConnection(req) {
+        return await testClientAiProvider(req);
       }
     };
 
@@ -1687,7 +1868,7 @@
           ? 'px-3 py-1 rounded-lg text-xs font-semibold bg-slate-900 text-white'
           : 'px-3 py-1 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-50';
         const lbl = f === 'ALL' ? 'ทั้งหมด' : f;
-        return `<button type="button" data-action="hub-filter" data-status="${escapeHtml(f)}" class="${cls}">${lbl}</button>`;
+        return '<button type="button" data-action="hub-filter" data-status="' + escapeHtml(f) + '" class="' + cls + '">' + lbl + '</button>';
       }).join('');
 
       let totalBuildings = 0, totalFloors = 0, totalRooms = 0, totalCleared = 0;
@@ -1699,22 +1880,22 @@
       });
 
       document.getElementById('hubKpiGrid').innerHTML = [
-        { label: 'โครงการทั้งหมด', value: `${catalogProjects.length} โครงการ` },
-        { label: 'อาคารรวม', value: `${totalBuildings} อาคาร` },
-        { label: 'ชั้นแปลนรวม', value: `${totalFloors} ชั้น` },
-        { label: 'ตรวจ Clash ผ่านแล้ว', value: `${totalCleared} / ${totalRooms} ห้อง` }
-      ].map(k => `
-        <div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">
-          <div class="text-xs text-slate-500">${k.label}</div>
-          <div class="text-lg font-bold text-slate-900 mt-0.5">${k.value}</div>
-        </div>
-      `).join('');
+        { label: 'โครงการทั้งหมด', value: catalogProjects.length + ' โครงการ' },
+        { label: 'อาคารรวม', value: totalBuildings + ' อาคาร' },
+        { label: 'ชั้นแปลนรวม', value: totalFloors + ' ชั้น' },
+        { label: 'ตรวจ Clash ผ่านแล้ว', value: totalCleared + ' / ' + totalRooms + ' ห้อง' }
+      ].map(k => (
+        '<div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">' +
+          '<div class="text-xs text-slate-500">' + k.label + '</div>' +
+          '<div class="text-lg font-bold text-slate-900 mt-0.5">' + k.value + '</div>' +
+        '</div>'
+      )).join('');
 
       const q = (document.getElementById('hubSearchInput').value || '').trim().toLowerCase();
       const filtered = catalogProjects.filter(p => {
         if (hubStatusFilter !== 'ALL' && p.status !== hubStatusFilter) return false;
         if (!q) return true;
-        return (`${p.code} ${p.name} ${p.client}`).toLowerCase().includes(q);
+        return (p.code + ' ' + p.name + ' ' + p.client).toLowerCase().includes(q);
       });
 
       const grid = document.getElementById('hubProjectGrid');
@@ -1731,48 +1912,47 @@
           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
           : (p.status === 'Archived' ? 'bg-slate-100 text-slate-600 border-slate-200' : 'bg-blue-50 text-blue-700 border-blue-200');
 
-        const bldPills = (p.buildings || []).map(b => `
-          <button type="button" data-action="open-building" data-project-id="${escapeHtml(p.id)}" data-building-id="${escapeHtml(b.id)}" class="px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition">
-            ${escapeHtml(b.code)} (${Number(b.floorCount) || 0} ชั้น)
-          </button>
-        `).join('');
+        const bldPills = (p.buildings || []).map(b => (
+          '<button type="button" data-action="open-building" data-project-id="' + escapeHtml(p.id) + '" data-building-id="' + escapeHtml(b.id) + '" class="px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition">' +
+            escapeHtml(b.code) + ' (' + (Number(b.floorCount) || 0) + ' ชั้น)' +
+          '</button>'
+        )).join('');
 
         const firstBldId = p.buildings && p.buildings[0] ? p.buildings[0].id : '';
-        return `
-          <article class="bg-white border border-slate-200 rounded-xl shadow-sm p-4 flex flex-col justify-between gap-3">
-            <div class="flex flex-col gap-2">
-              <div class="flex items-start justify-between gap-2">
-                <div class="min-w-0">
-                  <div class="text-[11px] font-mono font-semibold text-slate-500">${escapeHtml(p.code)}</div>
-                  <h3 class="text-sm font-bold text-slate-900 truncate">${escapeHtml(p.name)}</h3>
-                  <div class="text-xs text-slate-500 truncate">${p.client ? 'ลูกค้า: ' + escapeHtml(p.client) : 'ไม่ระบุลูกค้า'}</div>
-                </div>
-                <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ${statusCls}">
-                  ${escapeHtml(p.status)}
-                </span>
-              </div>
-              <div class="flex flex-wrap gap-1.5 pt-1">${bldPills}</div>
-            </div>
-
-            <div class="flex flex-col gap-2 pt-2.5 border-t border-slate-100">
-              <div class="flex items-center justify-between text-xs">
-                <span class="text-slate-500">${(p.buildings || []).length} อาคาร · ${Number(p.floorCount) || 0} ชั้น · ${rTotal} ห้อง</span>
-                <span class="font-semibold text-slate-800">${pct}% Cleared</span>
-              </div>
-              <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">
-                <div class="h-full rounded-full bg-emerald-500 transition-all" style="width:${pct}%"></div>
-              </div>
-              <div class="flex items-center justify-between gap-2 pt-1 text-xs">
-                <button type="button" data-action="edit-project" data-project-id="${escapeHtml(p.id)}" class="text-slate-500 hover:text-slate-900 font-medium">
-                  ✎ แก้ไขโครงการ
-                </button>
-                <button type="button" data-action="open-building" data-project-id="${escapeHtml(p.id)}" data-building-id="${escapeHtml(firstBldId)}" class="text-blue-600 hover:underline font-semibold">
-                  เปิด Workspace →
-                </button>
-              </div>
-            </div>
-          </article>
-        `;
+        return [
+          '<article class="bg-white border border-slate-200 rounded-xl shadow-sm p-4 flex flex-col justify-between gap-3">',
+          '  <div class="flex flex-col gap-2">',
+          '    <div class="flex items-start justify-between gap-2">',
+          '      <div class="min-w-0">',
+          '        <div class="text-[11px] font-mono font-semibold text-slate-500">' + escapeHtml(p.code) + '</div>',
+          '        <h3 class="text-sm font-bold text-slate-900 truncate">' + escapeHtml(p.name) + '</h3>',
+          '        <div class="text-xs text-slate-500 truncate">' + (p.client ? 'ลูกค้า: ' + escapeHtml(p.client) : 'ไม่ระบุลูกค้า') + '</div>',
+          '      </div>',
+          '      <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ' + statusCls + '">',
+          '        ' + escapeHtml(p.status),
+          '      </span>',
+          '    </div>',
+          '    <div class="flex flex-wrap gap-1.5 pt-1">' + bldPills + '</div>',
+          '  </div>',
+          '  <div class="flex flex-col gap-2 pt-2.5 border-t border-slate-100">',
+          '    <div class="flex items-center justify-between text-xs">',
+          '      <span class="text-slate-500">' + (p.buildings || []).length + ' อาคาร · ' + (Number(p.floorCount) || 0) + ' ชั้น · ' + rTotal + ' ห้อง</span>',
+          '      <span class="font-semibold text-slate-800">' + pct + '% Cleared</span>',
+          '    </div>',
+          '    <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">',
+          '      <div class="h-full rounded-full bg-emerald-500 transition-all" style="width:' + pct + '%"></div>',
+          '    </div>',
+          '    <div class="flex items-center justify-between gap-2 pt-1 text-xs">',
+          '      <button type="button" data-action="edit-project" data-project-id="' + escapeHtml(p.id) + '" class="text-slate-500 hover:text-slate-900 font-medium">',
+          '        ✎ แก้ไขโครงการ',
+          '      </button>',
+          '      <button type="button" data-action="open-building" data-project-id="' + escapeHtml(p.id) + '" data-building-id="' + escapeHtml(firstBldId) + '" class="text-blue-600 hover:underline font-semibold">',
+          '        เปิด Workspace →',
+          '      </button>',
+          '    </div>',
+          '  </div>',
+          '</article>'
+        ].join('\n');
       }).join('');
     }
 
@@ -1833,7 +2013,7 @@
         if (activeFl && !activeFl.imageData && activeFl.driveFileId) {
           ensureFloorImageLoaded(activeFl);
         }
-        setSaveStatus(`โหลด ${res.project.code} / ${res.building.code} สำเร็จ`);
+        setSaveStatus('โหลด ' + res.project.code + ' / ' + res.building.code + ' สำเร็จ');
         return true;
       } catch (err) {
         showToast('โหลดอาคารไม่สำเร็จ: ' + (err.message || err), 3500);
@@ -1931,7 +2111,7 @@
           if (z) seen.add(z);
         });
       });
-      dl.innerHTML = Array.from(seen).map(z => `<option value="${escapeHtml(z)}"></option>`).join('');
+      dl.innerHTML = Array.from(seen).map(z => '<option value="' + escapeHtml(z) + '"></option>').join('');
     }
 
     function renderZoneSummaryAndFilters() {
@@ -1970,7 +2150,7 @@
           allChip.className = allActive
             ? 'shrink-0 px-3 py-1.5 rounded-lg border border-slate-900 bg-slate-900 text-white text-xs font-semibold transition flex items-center gap-1.5'
             : 'shrink-0 px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-800 text-xs font-semibold transition flex items-center gap-1.5';
-          allChip.innerHTML = `<span>ทุกโซน</span><span class="tabular-nums opacity-90">${totalPct}%</span><span class="opacity-75 font-normal">(${totalCleared}/${rooms.length})</span>`;
+          allChip.innerHTML = '<span>ทุกโซน</span><span class="tabular-nums opacity-90">' + totalPct + '%</span><span class="opacity-75 font-normal">(' + totalCleared + '/' + rooms.length + ')</span>';
         }
 
         const zoneItems = zones.map((z, idx) => {
@@ -2010,23 +2190,26 @@
             const ringCls = isSel
               ? 'ring-2 ring-slate-900 border-slate-900 bg-slate-50'
               : 'border-slate-200 bg-white hover:bg-slate-50';
-            return `
-              <button type="button" data-zone-filter="${escapeHtml(c.key)}" class="relative shrink-0 px-2.5 py-1.5 rounded-lg border text-xs transition flex items-center gap-2 overflow-hidden ${ringCls}" title="${escapeHtml(c.title)}: ${c.cleared}/${c.total} Cleared">
-                <span class="w-2 h-2 rounded-full shrink-0" style="background-color:${c.accent};"></span>
-                <span class="font-semibold text-slate-800 whitespace-nowrap">${escapeHtml(c.title)}</span>
-                <span class="font-bold tabular-nums" style="color:${c.accent};">${c.pct}%</span>
-                ${c.hold > 0 ? `<span class="px-1.5 rounded-full bg-rose-50 text-rose-600 font-semibold">!${c.hold}</span>` : ''}
-                <span class="absolute left-0 right-0 bottom-0 h-0.5 bg-slate-100">
-                  <span class="block h-full transition-all" style="width:${c.pct}%; background-color:${c.accent};"></span>
-                </span>
-              </button>
-            `;
+            const holdBadge = c.hold > 0
+              ? '<span class="px-1.5 rounded-full bg-rose-50 text-rose-600 font-semibold">!' + c.hold + '</span>'
+              : '';
+            return [
+              '<button type="button" data-zone-filter="' + escapeHtml(c.key) + '" class="relative shrink-0 px-2.5 py-1.5 rounded-lg border text-xs transition flex items-center gap-2 overflow-hidden ' + ringCls + '" title="' + escapeHtml(c.title) + ': ' + c.cleared + '/' + c.total + ' Cleared">',
+              '  <span class="w-2 h-2 rounded-full shrink-0" style="background-color:' + c.accent + ';"></span>',
+              '  <span class="font-semibold text-slate-800 whitespace-nowrap">' + escapeHtml(c.title) + '</span>',
+              '  <span class="font-bold tabular-nums" style="color:' + c.accent + ';">' + c.pct + '%</span>',
+              '  ' + holdBadge,
+              '  <span class="absolute left-0 right-0 bottom-0 h-0.5 bg-slate-100">',
+              '    <span class="block h-full transition-all" style="width:' + c.pct + '%; background-color:' + c.accent + ';"></span>',
+              '  </span>',
+              '</button>'
+            ].join('\n');
           }).join('');
         }
 
         const popBtn = document.getElementById('btnZonePopoverToggle');
         if (popBtn) {
-          popBtn.textContent = `ดูทั้งหมด (${zoneItems.length})`;
+          popBtn.textContent = 'ดูทั้งหมด (' + zoneItems.length + ')';
           popBtn.className = zonePopoverOpen
             ? 'px-2.5 py-1.5 rounded-lg border border-slate-900 bg-slate-900 text-white text-xs font-semibold whitespace-nowrap transition'
             : 'px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-medium whitespace-nowrap transition';
@@ -2050,21 +2233,24 @@
               popGrid.innerHTML = [allEntry, ...zoneItems].map(c => {
                 const isSel = activeZoneFilter === c.key;
                 const cls = isSel ? 'ring-2 ring-slate-900 border-slate-900 bg-slate-50' : 'border-slate-200 bg-white hover:bg-slate-50';
-                return `
-                  <button type="button" data-zone-filter="${escapeHtml(c.key)}" class="text-left px-2.5 py-2 rounded-lg border transition flex flex-col gap-1 text-xs ${cls}">
-                    <div class="flex items-center justify-between gap-2">
-                      <span class="font-semibold text-slate-800 truncate">${escapeHtml(c.title)}</span>
-                      <span class="font-bold tabular-nums" style="color:${c.accent};">${c.pct}%</span>
-                    </div>
-                    <div class="w-full h-1 rounded-full bg-slate-100 overflow-hidden">
-                      <div class="h-full rounded-full" style="width:${c.pct}%; background-color:${c.accent};"></div>
-                    </div>
-                    <div class="flex items-center justify-between text-[11px] text-slate-500">
-                      <span>${c.cleared}/${c.total} Cleared</span>
-                      ${c.hold > 0 ? `<span class="text-rose-600 font-semibold">Hold ${c.hold}</span>` : ''}
-                    </div>
-                  </button>
-                `;
+                const holdTxt = c.hold > 0
+                  ? '<span class="text-rose-600 font-semibold">Hold ' + c.hold + '</span>'
+                  : '';
+                return [
+                  '<button type="button" data-zone-filter="' + escapeHtml(c.key) + '" class="text-left px-2.5 py-2 rounded-lg border transition flex flex-col gap-1 text-xs ' + cls + '">',
+                  '  <div class="flex items-center justify-between gap-2">',
+                  '    <span class="font-semibold text-slate-800 truncate">' + escapeHtml(c.title) + '</span>',
+                  '    <span class="font-bold tabular-nums" style="color:' + c.accent + ';">' + c.pct + '%</span>',
+                  '  </div>',
+                  '  <div class="w-full h-1 rounded-full bg-slate-100 overflow-hidden">',
+                  '    <div class="h-full rounded-full" style="width:' + c.pct + '%; background-color:' + c.accent + ';"></div>',
+                  '  </div>',
+                  '  <div class="flex items-center justify-between text-[11px] text-slate-500">',
+                  '    <span>' + c.cleared + '/' + c.total + ' Cleared</span>',
+                  '    ' + holdTxt,
+                  '  </div>',
+                  '</button>'
+                ].join('\n');
               }).join('');
             }
           }
@@ -2076,7 +2262,7 @@
 
       if (tableZoneSelect) {
         const optsHtml = ['<option value="ALL">โซน: ทั้งหมด</option>']
-          .concat(zones.map(z => `<option value="${escapeHtml(z)}">${escapeHtml(z)}</option>`));
+          .concat(zones.map(z => '<option value="' + escapeHtml(z) + '">' + escapeHtml(z) + '</option>'));
         if (hasUnassigned) optsHtml.push('<option value="__UNASSIGNED__">ยังไม่ระบุ Zone</option>');
         tableZoneSelect.innerHTML = optsHtml.join('');
         tableZoneSelect.value = activeZoneFilter;
@@ -2086,10 +2272,10 @@
       const countEl = document.getElementById('roomCountText');
       if (countEl) {
         if (activeZoneFilter === 'ALL') {
-          countEl.textContent = `จำนวนห้อง: ${rooms.length} ห้อง`;
+          countEl.textContent = 'จำนวนห้อง: ' + rooms.length + ' ห้อง';
         } else {
           const zLbl = activeZoneFilter === '__UNASSIGNED__' ? 'ยังไม่ระบุ Zone' : activeZoneFilter;
-          countEl.textContent = `แสดง ${visibleCount} / ${rooms.length} ห้อง (${zLbl})`;
+          countEl.textContent = 'แสดง ' + visibleCount + ' / ' + rooms.length + ' ห้อง (' + zLbl + ')';
         }
       }
     }
@@ -2116,13 +2302,13 @@
       if (!projSelect || !bldSelect) return;
 
       projSelect.innerHTML = catalogProjects.map(p =>
-        `<option value="${escapeHtml(p.id)}" ${p.id === activeProjectId ? 'selected' : ''}>${escapeHtml(p.code)} — ${escapeHtml(p.name)}</option>`
+        '<option value="' + escapeHtml(p.id) + '" ' + (p.id === activeProjectId ? 'selected' : '') + '>' + escapeHtml(p.code) + ' — ' + escapeHtml(p.name) + '</option>'
       ).join('');
 
       const proj = getActiveProject();
       const blds = (proj && proj.buildings) || [];
       bldSelect.innerHTML = blds.map(b =>
-        `<option value="${escapeHtml(b.id)}" ${b.id === activeBuildingId ? 'selected' : ''}>${escapeHtml(b.code)} — ${escapeHtml(b.name)}</option>`
+        '<option value="' + escapeHtml(b.id) + '" ' + (b.id === activeBuildingId ? 'selected' : '') + '>' + escapeHtml(b.code) + ' — ' + escapeHtml(b.name) + '</option>'
       ).join('');
     }
 
@@ -2158,18 +2344,18 @@
               const cls = isFl
                 ? 'w-full text-left px-2.5 py-1.5 rounded-md text-xs font-semibold bg-slate-900 text-white flex items-center justify-between'
                 : 'w-full text-left px-2.5 py-1.5 rounded-md text-xs text-slate-700 hover:bg-slate-100 flex items-center justify-between';
-              return `<button type="button" data-action="tree-floor" data-floor-id="${escapeHtml(fl.id)}" class="${cls}"><span class="truncate">${escapeHtml(fl.name)}</span><span class="opacity-75">${fl.rooms.length}</span></button>`;
+              return '<button type="button" data-action="tree-floor" data-floor-id="' + escapeHtml(fl.id) + '" class="' + cls + '"><span class="truncate">' + escapeHtml(fl.name) + '</span><span class="opacity-75">' + fl.rooms.length + '</span></button>';
             }).join('')
-          : `<button type="button" data-action="tree-building" data-project-id="${escapeHtml(proj.id)}" data-building-id="${escapeHtml(b.id)}" class="w-full text-left px-2.5 py-1.5 rounded-md text-xs text-blue-600 hover:bg-blue-50">คลิกเพื่อโหลด ${Number(b.floorCount) || 0} ชั้น →</button>`;
+          : '<button type="button" data-action="tree-building" data-project-id="' + escapeHtml(proj.id) + '" data-building-id="' + escapeHtml(b.id) + '" class="w-full text-left px-2.5 py-1.5 rounded-md text-xs text-blue-600 hover:bg-blue-50">คลิกเพื่อโหลด ' + (Number(b.floorCount) || 0) + ' ชั้น →</button>';
 
-        return `
-          <div class="border border-slate-200 rounded-lg p-2 bg-slate-50/70">
-            <div class="text-xs font-semibold text-slate-800 mb-1 flex items-center justify-between">
-              <span class="truncate">${escapeHtml(b.code)} · ${escapeHtml(b.name)}</span>
-            </div>
-            <div class="flex flex-col gap-1">${floorsHtml}</div>
-          </div>
-        `;
+        return [
+          '<div class="border border-slate-200 rounded-lg p-2 bg-slate-50/70">',
+          '  <div class="text-xs font-semibold text-slate-800 mb-1 flex items-center justify-between">',
+          '    <span class="truncate">' + escapeHtml(b.code) + ' · ' + escapeHtml(b.name) + '</span>',
+          '  </div>',
+          '  <div class="flex flex-col gap-1">' + floorsHtml + '</div>',
+          '</div>'
+        ].join('\n');
       }).join('');
     }
 
@@ -2194,8 +2380,8 @@
       const proj = getActiveProject();
       const bld = getActiveBuilding();
       document.getElementById('floorNameInput').value = active.name;
-      document.getElementById('activeFloorBadge').textContent = `${proj ? proj.code : ''} / ${bld ? bld.code : ''} / ${active.name}`;
-      document.getElementById('roomCountText').textContent = `จำนวนห้อง: ${active.rooms.length} ห้อง`;
+      document.getElementById('activeFloorBadge').textContent = (proj ? proj.code : '') + ' / ' + (bld ? bld.code : '') + ' / ' + active.name;
+      document.getElementById('roomCountText').textContent = 'จำนวนห้อง: ' + active.rooms.length + ' ห้อง';
     }
 
     function renderPlanImage() {
@@ -2300,20 +2486,23 @@
         roEl.classList.remove('hidden');
         roEl.classList.add('flex');
         const st = STATUS_META[room.status] || STATUS_META['Pending'];
-        roEl.innerHTML = `
-          <div class="flex items-center justify-between gap-2 flex-wrap">
-            <span class="text-sm font-bold text-slate-900">${escapeHtml(room.code)} — ${escapeHtml(room.name)}</span>
-            <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border ${st.badge}">${escapeHtml(st.label)}</span>
-          </div>
-          ${room.zone ? `<div class="text-slate-600">โซน: <span class="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 font-semibold text-slate-800">${escapeHtml(room.zone)}</span></div>` : ''}
-          <div class="text-slate-600">แนวเสา: <strong class="text-slate-900">${escapeHtml(room.grid || '-')}</strong></div>
-          <div class="text-slate-600">เฟสงาน: <strong class="text-slate-900">${escapeHtml(room.phase || '-')}</strong></div>
-          <div class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 leading-relaxed">
-            <div class="text-[11px] font-semibold text-slate-500 mb-1">เช็กลิสต์ตรวจ Clash Detection</div>
-            ${escapeHtml(room.checklist || '-')}
-          </div>
-          <div class="text-[11px] font-mono text-slate-400">พิกัด (%): X=${Number(room.x).toFixed(1)}, Y=${Number(room.y).toFixed(1)}, W=${Number(room.w).toFixed(1)}, H=${Number(room.h).toFixed(1)}</div>
-        `;
+        const zoneRowHtml = room.zone
+          ? '<div class="text-slate-600">โซน: <span class="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 font-semibold text-slate-800">' + escapeHtml(room.zone) + '</span></div>'
+          : '';
+        roEl.innerHTML = [
+          '<div class="flex items-center justify-between gap-2 flex-wrap">',
+          '  <span class="text-sm font-bold text-slate-900">' + escapeHtml(room.code) + ' — ' + escapeHtml(room.name) + '</span>',
+          '  <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border ' + st.badge + '">' + escapeHtml(st.label) + '</span>',
+          '</div>',
+          zoneRowHtml,
+          '<div class="text-slate-600">แนวเสา: <strong class="text-slate-900">' + escapeHtml(room.grid || '-') + '</strong></div>',
+          '<div class="text-slate-600">เฟสงาน: <strong class="text-slate-900">' + escapeHtml(room.phase || '-') + '</strong></div>',
+          '<div class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 leading-relaxed">',
+          '  <div class="text-[11px] font-semibold text-slate-500 mb-1">เช็กลิสต์ตรวจ Clash Detection</div>',
+          '  ' + escapeHtml(room.checklist || '-'),
+          '</div>',
+          '<div class="text-[11px] font-mono text-slate-400">พิกัด (%): X=' + Number(room.x).toFixed(1) + ', Y=' + Number(room.y).toFixed(1) + ', W=' + Number(room.w).toFixed(1) + ', H=' + Number(room.h).toFixed(1) + '</div>'
+        ].join('\n');
         return;
       }
 
@@ -2356,36 +2545,34 @@
         const st = STATUS_META[room.status] || STATUS_META['Pending'];
         const tr = document.createElement('tr');
         tr.className = isSel ? 'bg-slate-100/90' : 'hover:bg-slate-50';
-        tr.innerHTML = `
-          <td class="py-2.5 px-3 whitespace-nowrap">
-            ${room.zone
-              ? `<span class="inline-block px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-medium">${escapeHtml(room.zone)}</span>`
-              : '<span class="text-slate-300">-</span>'}
-          </td>
-          <td class="py-2.5 px-3 font-semibold whitespace-nowrap">
-            <span class="inline-flex items-center gap-1.5">
-              <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${escapeHtml(room.color)}"></span>
-              ${escapeHtml(room.code)}
-            </span>
-          </td>
-          <td class="py-2.5 px-3 font-medium text-slate-900">${escapeHtml(room.name)}</td>
-          <td class="py-2.5 px-3 text-slate-600">${escapeHtml(room.grid)}</td>
-          <td class="py-2.5 px-3">
-            <span class="inline-block px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[11px]">
-              ${escapeHtml(room.phase)}
-            </span>
-          </td>
-          <td class="py-2.5 px-3 whitespace-nowrap">
-            <span class="inline-block px-2 py-0.5 rounded-full border text-[11px] font-semibold ${st.badge}">
-              ${escapeHtml(st.label)}
-            </span>
-          </td>
-          <td class="py-2.5 px-3 text-slate-600">${escapeHtml(room.checklist)}</td>
-          <td class="py-2.5 px-3 text-right whitespace-nowrap">
-            <button type="button" class="btn-select-room text-blue-600 hover:underline mr-2 font-medium">เลือก</button>
-            ${isViewerMode ? '' : '<button type="button" class="btn-delete-room text-rose-600 hover:underline font-medium">ลบ</button>'}
-          </td>
-        `;
+        const zoneCellHtml = room.zone
+          ? '<span class="inline-block px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 text-slate-700 text-[11px] font-medium">' + escapeHtml(room.zone) + '</span>'
+          : '<span class="text-slate-300">-</span>';
+        const delCellHtml = isViewerMode
+          ? ''
+          : '<button type="button" class="btn-delete-room text-rose-600 hover:underline font-medium">ลบ</button>';
+        tr.innerHTML = [
+          '<td class="py-2.5 px-3 whitespace-nowrap">' + zoneCellHtml + '</td>',
+          '<td class="py-2.5 px-3 font-semibold whitespace-nowrap">',
+          '  <span class="inline-flex items-center gap-1.5">',
+          '    <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:' + escapeHtml(room.color) + '"></span>',
+          '    ' + escapeHtml(room.code),
+          '  </span>',
+          '</td>',
+          '<td class="py-2.5 px-3 font-medium text-slate-900">' + escapeHtml(room.name) + '</td>',
+          '<td class="py-2.5 px-3 text-slate-600">' + escapeHtml(room.grid) + '</td>',
+          '<td class="py-2.5 px-3">',
+          '  <span class="inline-block px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-700 text-[11px]">' + escapeHtml(room.phase) + '</span>',
+          '</td>',
+          '<td class="py-2.5 px-3 whitespace-nowrap">',
+          '  <span class="inline-block px-2 py-0.5 rounded-full border text-[11px] font-semibold ' + st.badge + '">' + escapeHtml(st.label) + '</span>',
+          '</td>',
+          '<td class="py-2.5 px-3 text-slate-600">' + escapeHtml(room.checklist) + '</td>',
+          '<td class="py-2.5 px-3 text-right whitespace-nowrap">',
+          '  <button type="button" class="btn-select-room text-blue-600 hover:underline mr-2 font-medium">เลือก</button>',
+          '  ' + delCellHtml,
+          '</td>'
+        ].join('\n');
         tr.querySelector('.btn-select-room').addEventListener('click', () => selectRoom(room.id));
         const delBtn = tr.querySelector('.btn-delete-room');
         if (delBtn) delBtn.addEventListener('click', () => deleteRoomById(room.id));
@@ -2867,7 +3054,7 @@
       if (!bld) return;
       const choice = await showActionModal({
         title: 'ยืนยันการลบอาคาร',
-        subtitle: `${bld.code || ''} — ${bld.name || ''}`,
+        subtitle: (bld.code || '') + ' — ' + (bld.name || ''),
         message: 'ต้องการลบอาคารนี้พร้อมข้อมูลทุกชั้นและทุกรายการห้องในอาคารนี้หรือไม่? (ไฟล์แปลนบน Drive จะถูกย้ายลงถังขยะ)',
         actions: [
           { label: 'ยกเลิก', value: 'cancel', variant: 'neutral' },
@@ -2941,7 +3128,7 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `${(proj && proj.code) || 'bim'}_${(bld && bld.code) || 'rooms'}.json`;
+      a.download = ((proj && proj.code) || 'bim') + '_' + ((bld && bld.code) || 'rooms') + '.json';
       a.click();
       URL.revokeObjectURL(url);
       showToast('ส่งออกไฟล์ JSON แล้ว');
@@ -3028,7 +3215,7 @@
           ]);
         });
       });
-      triggerDownloadBlob(buildCsvBlob(headers, rows), `${(bld && bld.code) || 'building'}_clash_sequence.csv`);
+      triggerDownloadBlob(buildCsvBlob(headers, rows), ((bld && bld.code) || 'building') + '_clash_sequence.csv');
       showToast(`ส่งออก CSV ทั้งอาคาร (${rows.length} ห้อง) แล้ว`);
     }
 
@@ -3154,8 +3341,13 @@
       };
 
       const docClone = document.documentElement.cloneNode(true);
-      const keyInput = docClone.querySelector('#aiApiKeyInput');
-      if (keyInput) keyInput.setAttribute('value', '');
+      ['#aiApiKeyInput', '#aiCustomKeyInput', '#aiSubJsonInput'].forEach(sel => {
+        const el = docClone.querySelector(sel);
+        if (el) {
+          el.setAttribute('value', '');
+          if (el.tagName === 'TEXTAREA') el.textContent = '';
+        }
+      });
 
       ['#btnGasSave', '#btnGasOpenSheet', '#btnEditorAuth', '#unsavedBadge', '#floatingSaveBar', '#viewHub', '#zonePopoverWrap', '#projectModal', '#buildingModal', '#shareModal', '#aiModal', '#exportModal', '#passcodeModal', '#actionModal'].forEach(sel => {
         const el = docClone.querySelector(sel);
@@ -3203,29 +3395,194 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `bim_${(bld && bld.code) || 'room_highlighter'}.html`;
+      a.download = 'bim_' + ((bld && bld.code) || 'room_highlighter') + '.html';
       a.click();
       URL.revokeObjectURL(url);
       showToast('ดาวน์โหลดไฟล์ .html แล้ว');
     }
 
     /* =========================================================
-       AI VISION ANALYSIS (CLIENT + GOOGLE APPS SCRIPT PROXY)
+       AI VISION PROVIDER HUB (CLOUD / SUBSCRIBE / LOCAL / GATEWAY)
        ========================================================= */
+    const AI_PROFILES_STORAGE_KEY = 'bim_ai_profiles_v2';
+    const AI_SESSION_KEY_PREFIX = 'bim_ai_session_key_v2:';
+
+    const AI_CLOUD_PROVIDERS = [
+      { id: 'gemini', name: 'Google Gemini', desc: 'รองรับ Free Tier & Team Key' },
+      { id: 'openrouter', name: 'OpenRouter', desc: 'รวมหลายค่าย / ไม่ติด CORS' },
+      { id: 'openai', name: 'OpenAI', desc: 'จับโครงสร้างแปลนแม่นยำ' },
+      { id: 'anthropic', name: 'Anthropic Claude', desc: 'รองรับ Direct Browser Access' },
+      { id: 'deepseek', name: 'DeepSeek Vision', desc: 'ประหยัดต้นทุน (แนะนำผ่าน GAS)' }
+    ];
+
+    const AI_LOCAL_PRESETS = {
+      ollama: {
+        url: 'http://localhost:11434/v1/chat/completions',
+        models: ['qwen2.5vl:7b', 'gemma3:12b', 'llama3.2-vision:11b']
+      },
+      lmstudio: {
+        url: 'http://localhost:1234/v1/chat/completions',
+        models: ['qwen2.5-vl-7b-instruct', 'pixtral-12b-local']
+      },
+      vllm: {
+        url: 'http://localhost:8000/v1/chat/completions',
+        models: ['Qwen/Qwen2.5-VL-7B-Instruct']
+      },
+      agybridge: {
+        url: 'http://localhost:8787/v1/chat/completions',
+        models: ['antigravity-agy-vision']
+      },
+      tunnel: {
+        url: 'https://bim-ai.your-tunnel.trycloudflare.com/v1/chat/completions',
+        models: ['qwen2.5vl:7b', 'gemma3:12b']
+      }
+    };
+
+    const AI_CUSTOM_PRESETS = {
+      typhoon: { url: 'https://api.opentyphoon.ai/v1/chat/completions', model: 'typhoon-v2.1-12b-vision', route: 'gas' },
+      siliconflow: { url: 'https://api.siliconflow.cn/v1/chat/completions', model: 'Qwen/Qwen2.5-VL-72B-Instruct', route: 'gas' },
+      litellm: { url: 'https://llm-gateway.company.internal/v1/chat/completions', model: 'bim-vision-router', route: 'gas' },
+      blank: { url: '', model: '', route: 'gas' }
+    };
+
+    const DEFAULT_AI_PROFILES = [
+      { id: 'prof_gemini', label: '☁️ ทีม Gemini (หลังบ้าน)', tab: 'cloud', cloudProvider: 'gemini' },
+      { id: 'prof_sub', label: '🎟️ Subscribe / agy', tab: 'subscribe', subApp: 'chatgpt' },
+      { id: 'prof_ollama', label: '💻 Ollama ในเครื่อง', tab: 'local', localPreset: 'ollama' },
+      { id: 'prof_openrouter', label: '🌐 OpenRouter กลาง', tab: 'cloud', cloudProvider: 'openrouter' }
+    ];
+
+    let aiActiveTab = 'cloud';
+    let aiCloudProvider = 'gemini';
+    let aiSubApp = 'chatgpt';
+    let aiLocalPreset = 'ollama';
+    let aiCustomPreset = 'typhoon';
+    let aiCustomRoute = 'gas';
+    let aiActiveProfileId = 'prof_gemini';
+    let aiParsedSubRooms = null;
+
+    function loadAiProfilesList() {
+      try {
+        const raw = localStorage.getItem(AI_PROFILES_STORAGE_KEY);
+        const userProfiles = raw ? JSON.parse(raw) : [];
+        if (Array.isArray(userProfiles)) {
+          return DEFAULT_AI_PROFILES.concat(userProfiles.filter(p => p && p.id && p.label));
+        }
+      } catch (_) {}
+      return DEFAULT_AI_PROFILES.slice();
+    }
+
+    function getSessionAiKey(provider) {
+      try {
+        return sessionStorage.getItem(AI_SESSION_KEY_PREFIX + provider) || '';
+      } catch (_) {
+        return '';
+      }
+    }
+
+    function setSessionAiKey(provider, value) {
+      const rememberEl = document.getElementById('aiRememberKeySession');
+      try {
+        if (rememberEl && rememberEl.checked && value) {
+          sessionStorage.setItem(AI_SESSION_KEY_PREFIX + provider, value);
+        } else {
+          sessionStorage.removeItem(AI_SESSION_KEY_PREFIX + provider);
+        }
+      } catch (_) {}
+    }
+
+    function toggleInputPasswordMask(inputId, btn) {
+      const inp = document.getElementById(inputId);
+      if (!inp) return;
+      if (inp.type === 'password') {
+        inp.type = 'text';
+        if (btn) btn.textContent = 'ซ่อน';
+      } else {
+        inp.type = 'password';
+        if (btn) btn.textContent = 'แสดง';
+      }
+    }
+
     function updateAiKeyBadge(provider) {
       const badge = document.getElementById('aiKeyOptionalBadge');
       if (!badge) return;
       if (!IS_GAS_ENV) {
-        badge.textContent = '(ไม่ถูกบันทึกฝังลงโค้ด Google Sites)';
+        badge.textContent = 'ไม่บันทึกลงไฟล์ส่งออก';
+        badge.className = 'text-[11px] font-medium text-slate-400 truncate';
         return;
       }
-      if (provider === 'custom') {
-        badge.textContent = '(เว้นว่างได้หาก Endpoint ไม่ต้องใช้คีย์ หรือใช้ CUSTOM_API_KEY หลังบ้าน)';
-      } else if (serverConfiguredProviders[provider]) {
-        badge.textContent = '(ตั้งค่าคีย์หลังบ้านไว้แล้ว — เว้นว่างได้ หรือกรอกเพื่อใช้คีย์ชั่วคราว)';
+      if (serverConfiguredProviders[provider]) {
+        badge.textContent = 'ใช้คีย์หลังบ้านได้ ✓';
+        badge.className = 'text-[11px] font-semibold text-emerald-600 truncate';
       } else {
-        badge.textContent = '(ยังไม่ได้ตั้งค่าคีย์หลังบ้านสำหรับค่ายนี้ — กรุณากรอก API Key ชั่วคราว)';
+        badge.textContent = 'ใส่ API Key ชั่วคราว';
+        badge.className = 'text-[11px] font-semibold text-amber-600 truncate';
       }
+    }
+
+    function renderAiQuickProfiles() {
+      const wrap = document.getElementById('aiQuickProfileStrip');
+      if (!wrap) return;
+      const list = loadAiProfilesList();
+      wrap.innerHTML = list.map(p => {
+        const active = p.id === aiActiveProfileId;
+        const cls = active
+          ? 'shrink-0 px-2.5 py-1 rounded-full border border-slate-900 bg-slate-900 text-white text-xs font-medium transition'
+          : 'shrink-0 px-2.5 py-1 rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-medium transition';
+        return '<button type="button" onclick="applyAiQuickProfile(\'' + escapeHtml(p.id) + '\')" class="' + cls + '">' + escapeHtml(p.label) + '</button>';
+      }).join('');
+    }
+
+    function applyAiQuickProfile(profileId) {
+      const list = loadAiProfilesList();
+      const prof = list.find(p => p.id === profileId);
+      if (!prof) return;
+      aiActiveProfileId = prof.id;
+      if (prof.cloudProvider) aiCloudProvider = prof.cloudProvider;
+      if (prof.subApp) aiSubApp = prof.subApp;
+      if (prof.localPreset) applyLocalAiPreset(prof.localPreset, true);
+      if (prof.customPreset) applyCustomAiPreset(prof.customPreset, true);
+      if (prof.customUrl) document.getElementById('aiEndpointInput').value = prof.customUrl;
+      if (prof.customModel) document.getElementById('aiCustomModelInput').value = prof.customModel;
+      if (prof.localUrl) document.getElementById('aiLocalUrlInput').value = prof.localUrl;
+      if (prof.localModel) document.getElementById('aiLocalCustomModelInput').value = prof.localModel;
+      if (prof.customRoute) onCustomRouteChange(prof.customRoute);
+      setAiModeTab(prof.tab || 'cloud');
+      renderAiQuickProfiles();
+      showToast('สลับโปรไฟล์ AI: ' + prof.label);
+    }
+
+    function saveCurrentAiProfile() {
+      const labelMap = {
+        cloud: '☁️ ' + aiCloudProvider.toUpperCase(),
+        subscribe: '🎟️ ' + aiSubApp.toUpperCase(),
+        local: '💻 ' + aiLocalPreset,
+        custom: '🔧 ' + (aiCustomPreset === 'blank' ? 'Custom Gateway' : aiCustomPreset)
+      };
+      const newProf = {
+        id: 'prof_' + Date.now().toString(36),
+        label: labelMap[aiActiveTab] || 'AI Profile',
+        tab: aiActiveTab,
+        cloudProvider: aiCloudProvider,
+        subApp: aiSubApp,
+        localPreset: aiLocalPreset,
+        localUrl: document.getElementById('aiLocalUrlInput').value.trim(),
+        localModel: getActiveLocalModelId(),
+        customPreset: aiCustomPreset,
+        customUrl: document.getElementById('aiEndpointInput').value.trim(),
+        customModel: document.getElementById('aiCustomModelInput').value.trim(),
+        customRoute: aiCustomRoute
+      };
+      try {
+        const raw = localStorage.getItem(AI_PROFILES_STORAGE_KEY);
+        const existing = raw ? JSON.parse(raw) : [];
+        const list = Array.isArray(existing) ? existing.slice(-5) : [];
+        list.push(newProf);
+        localStorage.setItem(AI_PROFILES_STORAGE_KEY, JSON.stringify(list));
+      } catch (_) {}
+      aiActiveProfileId = newProf.id;
+      renderAiQuickProfiles();
+      showToast('บันทึกโปรไฟล์ "' + newProf.label + '" แล้ว (ไม่บันทึก API Key)');
     }
 
     function openAiModal() {
@@ -3233,7 +3590,12 @@
       document.getElementById('aiModal').classList.remove('hidden');
       document.getElementById('aiModal').classList.add('flex');
       document.getElementById('aiStatusBox').classList.add('hidden');
-      onAiProviderChange();
+      renderAiQuickProfiles();
+      renderAiCloudGrid();
+      applyLocalAiPreset(aiLocalPreset, true);
+      applyCustomAiPreset(aiCustomPreset, true);
+      setAiSubApp(aiSubApp);
+      setAiModeTab(aiActiveTab);
     }
 
     function closeAiModal() {
@@ -3241,33 +3603,354 @@
       document.getElementById('aiModal').classList.remove('flex');
     }
 
-    function onAiProviderChange() {
-      const provider = document.getElementById('aiProviderSelect').value;
-      const select = document.getElementById('aiModelSelect');
-      const customWrap = document.getElementById('aiCustomModelWrap');
-      select.innerHTML = '';
-
-      (AI_MODELS[provider] || []).forEach(m => {
-        const opt = document.createElement('option');
-        opt.value = m.id;
-        opt.textContent = m.label;
-        select.appendChild(opt);
+    function setAiModeTab(tab) {
+      aiActiveTab = tab || 'cloud';
+      document.querySelectorAll('.ai-mode-tab').forEach(btn => {
+        const active = btn.dataset.aiTab === aiActiveTab;
+        btn.className = active
+          ? 'ai-mode-tab shrink-0 px-3 py-2 rounded-t-lg border border-b-0 border-slate-200 bg-white text-slate-900 text-xs font-semibold transition'
+          : 'ai-mode-tab shrink-0 px-3 py-2 rounded-t-lg border border-b-0 border-transparent text-slate-500 hover:text-slate-900 text-xs font-semibold transition';
       });
 
-      if (provider === 'custom') {
-        customWrap.classList.remove('hidden');
-      } else {
-        customWrap.classList.add('hidden');
+      const panelMap = {
+        cloud: 'aiPanelCloud',
+        subscribe: 'aiPanelSubscribe',
+        local: 'aiPanelLocal',
+        custom: 'aiPanelCustom'
+      };
+      Object.keys(panelMap).forEach(k => {
+        const el = document.getElementById(panelMap[k]);
+        if (!el) return;
+        const show = k === aiActiveTab;
+        el.classList.toggle('hidden', !show);
+        el.classList.toggle('flex', show);
+      });
+
+      const runBtn = document.getElementById('btnRunAi');
+      if (runBtn) {
+        runBtn.textContent = aiActiveTab === 'subscribe'
+          ? '📥 นำเข้ากรอบห้องจาก JSON'
+          : '✨ เริ่มวิเคราะห์แปลน';
+      }
+
+      if (aiActiveTab === 'cloud') renderAiCloudGrid();
+      updateAiReadyPill();
+    }
+
+    function renderAiCloudGrid() {
+      const grid = document.getElementById('aiCloudProviderGrid');
+      if (grid) {
+        grid.innerHTML = AI_CLOUD_PROVIDERS.map(p => {
+          const isSel = p.id === aiCloudProvider;
+          const hasSrv = Boolean(IS_GAS_ENV && serverConfiguredProviders[p.id]);
+          const hasSess = Boolean(getSessionAiKey(p.id));
+          let badgeText = 'ใส่คีย์ชั่วคราว';
+          let badgeCls = 'bg-amber-50 text-amber-700 border-amber-200';
+          if (hasSrv) {
+            badgeText = 'คีย์หลังบ้าน ✓';
+            badgeCls = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+          } else if (hasSess) {
+            badgeText = 'คีย์แท็บนี้ ✓';
+            badgeCls = 'bg-blue-50 text-blue-700 border-blue-200';
+          }
+          const cardCls = isSel
+            ? 'border-violet-600 bg-violet-50/50 ring-1 ring-violet-600'
+            : 'border-slate-200 bg-white hover:bg-slate-50';
+          return [
+            '<button type="button" onclick="selectAiCloudProvider(\'' + escapeHtml(p.id) + '\')" class="text-left p-2.5 rounded-xl border transition flex flex-col gap-1 ' + cardCls + '">',
+            '  <div class="flex items-center justify-between gap-1.5">',
+            '    <span class="font-semibold text-slate-900 truncate">' + escapeHtml(p.name) + '</span>',
+            '    <span class="px-1.5 py-0.5 rounded border text-[10px] font-semibold shrink-0 ' + badgeCls + '">' + badgeText + '</span>',
+            '  </div>',
+            '  <span class="text-[11px] text-slate-500 truncate">' + escapeHtml(p.desc) + '</span>',
+            '</button>'
+          ].join('\n');
+        }).join('');
+      }
+
+      const select = document.getElementById('aiModelSelect');
+      if (select) {
+        const models = AI_MODELS[aiCloudProvider] || [];
+        select.innerHTML = '';
+        models.forEach(m => {
+          const opt = document.createElement('option');
+          opt.value = m.id;
+          opt.textContent = m.label;
+          select.appendChild(opt);
+        });
+      }
+
+      const keyInp = document.getElementById('aiApiKeyInput');
+      if (keyInp) {
+        keyInp.value = getSessionAiKey(aiCloudProvider);
       }
       updateAiModelHint();
-      updateAiKeyBadge(provider);
+      updateAiKeyBadge(aiCloudProvider);
+      updateAiReadyPill();
+    }
+
+    function selectAiCloudProvider(providerId) {
+      aiCloudProvider = providerId || 'gemini';
+      renderAiCloudGrid();
+    }
+
+    function onAiApiKeyInput(val) {
+      setSessionAiKey(aiCloudProvider, String(val || '').trim());
+      renderAiCloudGrid();
+    }
+
+    function onRememberSessionKeyToggle() {
+      const val = document.getElementById('aiApiKeyInput').value.trim();
+      setSessionAiKey(aiCloudProvider, val);
     }
 
     function updateAiModelHint() {
-      const provider = document.getElementById('aiProviderSelect').value;
       const modelId = document.getElementById('aiModelSelect').value;
-      const found = (AI_MODELS[provider] || []).find(m => m.id === modelId);
-      document.getElementById('aiModelHint').textContent = found ? found.hint : '';
+      const found = (AI_MODELS[aiCloudProvider] || []).find(m => m.id === modelId);
+      const hintEl = document.getElementById('aiModelHint');
+      if (hintEl) hintEl.textContent = found ? found.hint : '';
+    }
+
+    function setAiSubApp(app) {
+      aiSubApp = app || 'chatgpt';
+      const hints = {
+        chatgpt: 'อัปโหลดรูปแปลนลง ChatGPT Plus / Team แล้ววาง Prompt มาตรฐาน BIM',
+        claude: 'อัปโหลดรูปแปลนลง Claude Pro / Work (อ่านตารางและแนวเสาละเอียดมาก)',
+        gemini: 'อัปโหลดรูปแปลนลง Gemini Advanced หรือ Google AI Studio',
+        agy: 'วางไฟล์รูปแปลนไว้ในโฟลเดอร์ แล้วรันคำสั่ง agy -p เพื่อรับผล JSON กลับมาวางด้านล่าง'
+      };
+      const hintEl = document.getElementById('aiSubAppHint');
+      if (hintEl) hintEl.textContent = hints[aiSubApp] || '';
+
+      const agyBtn = document.getElementById('btnCopyAgyCmd');
+      if (agyBtn) agyBtn.classList.toggle('hidden', aiSubApp !== 'agy');
+
+      document.querySelectorAll('.ai-sub-app').forEach(btn => {
+        const active = btn.dataset.subApp === aiSubApp;
+        btn.className = active
+          ? 'ai-sub-app px-2.5 py-1 rounded-full border border-slate-900 bg-slate-900 text-white text-xs font-medium'
+          : 'ai-sub-app px-2.5 py-1 rounded-full border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium';
+      });
+      updateAiReadyPill();
+    }
+
+    function buildFullSubscribePrompt() {
+      const sys = buildAiSystemPrompt();
+      const extraEl = document.getElementById('aiInstructionInput');
+      const extra = extraEl ? extraEl.value.trim() : '';
+      return extra ? (sys + '\n\nคำสั่งเพิ่มเติม: ' + extra) : sys;
+    }
+
+    async function copyTextWithFallback(text, successMsg) {
+      try {
+        await navigator.clipboard.writeText(text);
+        showToast(successMsg);
+      } catch (_) {
+        const tmp = document.createElement('textarea');
+        tmp.value = text;
+        document.body.appendChild(tmp);
+        tmp.select();
+        try { document.execCommand('copy'); } catch (__) {}
+        document.body.removeChild(tmp);
+        showToast(successMsg);
+      }
+    }
+
+    function copySubscribePromptText() {
+      copyTextWithFallback(buildFullSubscribePrompt(), 'คัดลอก Prompt มาตรฐาน BIM แล้ว — นำไปวางพร้อมรูปแปลนในแชทได้เลย');
+    }
+
+    function copyAgyCliCommand() {
+      const compactPrompt = buildFullSubscribePrompt().replace(/\s+/g, ' ').replace(/"/g, '\\"');
+      const cmd = 'agy -p "อ่านภาพแปลน [ใส่ path รูปแปลน] แล้ว' + compactPrompt + '" --output-format json';
+      copyTextWithFallback(cmd, 'คัดลอกคำสั่ง agy -p แล้ว นำไปวางใน Terminal ได้เลย');
+    }
+
+    function toggleSubscribePromptPreview() {
+      const pre = document.getElementById('aiSubPromptPreview');
+      if (!pre) return;
+      pre.textContent = buildFullSubscribePrompt();
+      pre.classList.toggle('hidden');
+    }
+
+    function validateSubscribeJsonInput() {
+      const raw = document.getElementById('aiSubJsonInput').value.trim();
+      const statusEl = document.getElementById('aiSubJsonStatus');
+      if (!raw) {
+        aiParsedSubRooms = null;
+        statusEl.textContent = 'ยังไม่ได้วางข้อมูล JSON';
+        statusEl.className = 'text-xs font-medium text-slate-500';
+        updateAiReadyPill();
+        return;
+      }
+      try {
+        const rooms = parseRoomsFromAiText(raw);
+        const zones = new Set(rooms.map(r => r.zone).filter(Boolean));
+        aiParsedSubRooms = rooms;
+        statusEl.textContent = `✓ JSON ถูกต้อง: พบ ${rooms.length} ห้อง (${zones.size} Zone) พร้อมนำเข้าลงแปลน`;
+        statusEl.className = 'text-xs font-semibold text-emerald-600';
+      } catch (_) {
+        aiParsedSubRooms = null;
+        statusEl.textContent = '✕ รูปแบบ JSON ยังไม่ถูกต้อง — กรุณาวางผล JSON จาก AI ให้ครบวงเล็บ';
+        statusEl.className = 'text-xs font-semibold text-rose-600';
+      }
+      updateAiReadyPill();
+    }
+
+    function applyLocalAiPreset(presetKey, silent) {
+      aiLocalPreset = presetKey || 'ollama';
+      const preset = AI_LOCAL_PRESETS[aiLocalPreset] || AI_LOCAL_PRESETS.ollama;
+      document.querySelectorAll('.ai-local-preset').forEach(btn => {
+        const active = btn.dataset.localPreset === aiLocalPreset;
+        btn.className = active
+          ? 'ai-local-preset px-2.5 py-1 rounded-full border border-slate-900 bg-slate-900 text-white text-xs font-semibold'
+          : 'ai-local-preset px-2.5 py-1 rounded-full border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold';
+      });
+      const urlInp = document.getElementById('aiLocalUrlInput');
+      if (urlInp && !silent) urlInp.value = preset.url;
+      if (urlInp && !urlInp.value.trim()) urlInp.value = preset.url;
+
+      const select = document.getElementById('aiLocalModelSelect');
+      if (select) {
+        select.innerHTML = preset.models.map(m => '<option value="' + escapeHtml(m) + '">' + escapeHtml(m) + '</option>').join('');
+      }
+      if (!silent) {
+        document.getElementById('aiLocalCustomModelInput').value = '';
+      }
+      updateAiReadyPill();
+    }
+
+    function getActiveLocalModelId() {
+      const manual = document.getElementById('aiLocalCustomModelInput').value.trim();
+      if (manual) return manual;
+      const sel = document.getElementById('aiLocalModelSelect');
+      return sel ? sel.value.trim() : '';
+    }
+
+    function onLocalModelSelectChange(val) {
+      if (val) {
+        document.getElementById('aiLocalCustomModelInput').value = '';
+      }
+      updateAiReadyPill();
+    }
+
+    function deriveModelsEndpoint(chatUrl) {
+      const clean = String(chatUrl || '').trim().replace(/\/+$/, '');
+      if (clean.endsWith('/chat/completions')) {
+        return clean.slice(0, -'/chat/completions'.length) + '/models';
+      }
+      if (clean.endsWith('/v1')) return clean + '/models';
+      return clean + '/v1/models';
+    }
+
+    async function discoverLocalAiModels() {
+      const chatUrl = document.getElementById('aiLocalUrlInput').value.trim();
+      if (!chatUrl) {
+        setAiStatus('กรุณากรอก Endpoint URL ของ Local AI ก่อน', true);
+        return;
+      }
+      const modelsUrl = deriveModelsEndpoint(chatUrl);
+      setAiStatus('กำลังดึงรายชื่อโมเดลจาก ' + modelsUrl + ' ...');
+      const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+      const timer = ctrl ? setTimeout(() => ctrl.abort(), 4500) : null;
+      try {
+        const res = await fetch(modelsUrl, ctrl ? { signal: ctrl.signal } : {});
+        const data = await res.json();
+        const rawList = Array.isArray(data && data.data) ? data.data : (Array.isArray(data && data.models) ? data.models : []);
+        const ids = rawList.map(m => m.id || m.name || m.model).filter(Boolean);
+        if (ids.length === 0) {
+          throw new Error('เชื่อมต่อได้ แต่ไม่พบรายการโมเดลใน /v1/models');
+        }
+        const select = document.getElementById('aiLocalModelSelect');
+        select.innerHTML = ids.map(id => '<option value="' + escapeHtml(id) + '">' + escapeHtml(id) + '</option>').join('');
+        document.getElementById('aiLocalCustomModelInput').value = '';
+        updateAiReadyPill();
+        setAiStatus('พบ ' + ids.length + ' โมเดลจาก Local Server และโหลดลงรายการแล้ว', false);
+      } catch (err) {
+        setAiStatus('ดึงรายชื่อโมเดลไม่สำเร็จ (เช็กว่าเปิดโปรแกรมและเปิด CORS แล้ว): ' + (err.message || err), true);
+      } finally {
+        if (timer) clearTimeout(timer);
+      }
+    }
+
+    function toggleLocalCorsGuide() {
+      const el = document.getElementById('aiLocalCorsGuide');
+      if (!el) return;
+      el.classList.toggle('hidden');
+      el.classList.toggle('flex');
+    }
+
+    function applyCustomAiPreset(presetKey, silent) {
+      aiCustomPreset = presetKey || 'typhoon';
+      const preset = AI_CUSTOM_PRESETS[aiCustomPreset] || AI_CUSTOM_PRESETS.blank;
+      document.querySelectorAll('.ai-custom-preset').forEach(btn => {
+        const active = btn.dataset.customPreset === aiCustomPreset;
+        btn.className = active
+          ? 'ai-custom-preset px-2.5 py-1 rounded-full border border-slate-900 bg-slate-900 text-white text-xs font-semibold'
+          : 'ai-custom-preset px-2.5 py-1 rounded-full border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold';
+      });
+      if (!silent) {
+        document.getElementById('aiEndpointInput').value = preset.url;
+        document.getElementById('aiCustomModelInput').value = preset.model;
+        onCustomRouteChange(preset.route || 'gas');
+      } else {
+        const urlEl = document.getElementById('aiEndpointInput');
+        if (urlEl && !urlEl.value.trim() && preset.url) {
+          urlEl.value = preset.url;
+          document.getElementById('aiCustomModelInput').value = preset.model;
+        }
+      }
+      updateAiReadyPill();
+    }
+
+    function onCustomRouteChange(route) {
+      aiCustomRoute = route === 'direct' ? 'direct' : 'gas';
+      document.querySelectorAll('input[name="aiCustomRoute"]').forEach(el => {
+        el.checked = el.value === aiCustomRoute;
+      });
+      updateAiReadyPill();
+    }
+
+    function toggleAiAdvancedOptions() {
+      const wrap = document.getElementById('aiAdvancedOptionsWrap');
+      if (!wrap) return;
+      wrap.classList.toggle('hidden');
+      wrap.classList.toggle('flex');
+    }
+
+    function updateAiAdvancedHint() {
+      const rep = document.getElementById('aiReplaceCheckbox').checked;
+      const el = document.getElementById('aiAdvancedSummaryHint');
+      if (el) el.textContent = rep ? 'แทนที่กรอบเดิมในชั้นนี้' : 'เพิ่มต่อท้ายกรอบเดิม';
+    }
+
+    function updateAiReadyPill() {
+      const pill = document.getElementById('aiActiveReadyPill');
+      if (!pill) return;
+      let ready = false;
+      let label = '';
+      if (aiActiveTab === 'cloud') {
+        const hasKey = Boolean((IS_GAS_ENV && serverConfiguredProviders[aiCloudProvider]) || document.getElementById('aiApiKeyInput').value.trim());
+        ready = hasKey;
+        label = hasKey ? ('พร้อมใช้ (' + aiCloudProvider + ')') : ('รอ API Key (' + aiCloudProvider + ')');
+      } else if (aiActiveTab === 'subscribe') {
+        ready = Boolean(aiParsedSubRooms);
+        label = ready ? `JSON พร้อมนำเข้า (${aiParsedSubRooms.length} ห้อง)` : ('โหมด ' + aiSubApp.toUpperCase());
+      } else if (aiActiveTab === 'local') {
+        const u = document.getElementById('aiLocalUrlInput').value.trim();
+        const m = getActiveLocalModelId();
+        ready = Boolean(u && m);
+        label = ready ? ('Local: ' + m) : 'ระบุ Local URL';
+      } else {
+        const u = document.getElementById('aiEndpointInput').value.trim();
+        const m = document.getElementById('aiCustomModelInput').value.trim();
+        ready = Boolean(u && m);
+        label = ready ? ('Gateway (' + aiCustomRoute.toUpperCase() + ')') : 'รอ Endpoint / Model';
+      }
+      pill.textContent = label;
+      pill.className = ready
+        ? 'px-2.5 py-1 rounded-full border border-emerald-200 bg-emerald-50 text-emerald-700 text-[11px] font-semibold whitespace-nowrap'
+        : 'px-2.5 py-1 rounded-full border border-amber-200 bg-amber-50 text-amber-800 text-[11px] font-semibold whitespace-nowrap';
     }
 
     function setAiStatus(msg, isError = false) {
@@ -3282,25 +3965,27 @@
     }
 
     function buildAiSystemPrompt() {
-      return `คุณเป็นผู้เชี่ยวชาญด้าน BIM (Revit / Navisworks) ที่วิเคราะห์แบบแปลนสถาปัตยกรรมเพื่อแบ่งโซนห้องและวางลำดับการตรวจ Clash Detection
-ให้ตอบกลับเป็น JSON Object เท่านั้น (ห้ามใส่ข้อความอธิบายอื่นหรือ Markdown) ตามโครงสร้าง:
-{
-  "rooms": [
-    {
-      "zone": "โซน เช่น Zone A หรือ MEP Core (เว้นว่างได้)",
-      "code": "R1",
-      "name": "ชื่อห้องภาษาไทย",
-      "grid": "แนวเสา เช่น Grid 1-4 / A-B",
-      "phase": "เฟสงาน เช่น เฟส 2 - งานสถาปัตย์ & MEP",
-      "checklist": "จุดตรวจ Clash Detection ที่สำคัญของห้องนี้",
-      "x": 15,
-      "y": 10,
-      "w": 25,
-      "h": 20
-    }
-  ]
-}
-หมายเหตุ: ค่า x, y, w, h คือตำแหน่งและขนาดเป็นเปอร์เซ็นต์ (0-100) บนภาพแปลน โดยเรียงลำดับจากด้านบนลงด้านล่าง`;
+      return [
+        'คุณเป็นผู้เชี่ยวชาญด้าน BIM (Revit / Navisworks) ที่วิเคราะห์แบบแปลนสถาปัตยกรรมเพื่อแบ่งโซนห้องและวางลำดับการตรวจ Clash Detection',
+        'ให้ตอบกลับเป็น JSON Object เท่านั้น (ห้ามใส่ข้อความอธิบายอื่นหรือ Markdown) ตามโครงสร้าง:',
+        '{',
+        '  "rooms": [',
+        '    {',
+        '      "zone": "โซน เช่น Zone A หรือ MEP Core (เว้นว่างได้)",',
+        '      "code": "R1",',
+        '      "name": "ชื่อห้องภาษาไทย",',
+        '      "grid": "แนวเสา เช่น Grid 1-4 / A-B",',
+        '      "phase": "เฟสงาน เช่น เฟส 2 - งานสถาปัตย์ & MEP",',
+        '      "checklist": "จุดตรวจ Clash Detection ที่สำคัญของห้องนี้",',
+        '      "x": 15,',
+        '      "y": 10,',
+        '      "w": 25,',
+        '      "h": 20',
+        '    }',
+        '  ]',
+        '}',
+        'หมายเหตุ: ค่า x, y, w, h คือตำแหน่งและขนาดเป็นเปอร์เซ็นต์ (0-100) บนภาพแปลน โดยเรียงลำดับจากด้านบนลงด้านล่าง'
+      ].join('\n');
     }
 
     function parseRoomsFromAiText(rawText) {
@@ -3359,46 +4044,194 @@
       }));
     }
 
+    async function testClientAiProvider({ provider, model, endpointUrl, apiKey }) {
+      const startMs = Date.now();
+      if (provider === 'gemini') {
+        const url = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey);
+        const res = await fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ contents: [{ parts: [{ text: 'Reply OK' }] }], generationConfig: { maxOutputTokens: 16 } })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error ? data.error.message : res.statusText);
+        return { ok: true, latencyMs: Date.now() - startMs };
+      }
+      if (provider === 'anthropic') {
+        const res = await fetch('https://api.anthropic.com/v1/messages', {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'x-api-key': apiKey,
+            'anthropic-version': '2023-06-01',
+            'anthropic-dangerous-direct-browser-access': 'true'
+          },
+          body: JSON.stringify({ model, max_tokens: 16, messages: [{ role: 'user', content: 'Reply OK' }] })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error ? data.error.message : res.statusText);
+        return { ok: true, latencyMs: Date.now() - startMs };
+      }
+
+      let url = 'https://api.openai.com/v1/chat/completions';
+      if (provider === 'deepseek') url = 'https://api.deepseek.com/v1/chat/completions';
+      if (provider === 'openrouter') url = 'https://openrouter.ai/api/v1/chat/completions';
+      if (provider === 'custom') url = endpointUrl;
+      const headers = { 'Content-Type': 'application/json' };
+      if (apiKey) headers['Authorization'] = `Bearer ${apiKey}`;
+
+      const res = await fetch(url, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ model, max_tokens: 16, messages: [{ role: 'user', content: 'Reply OK' }] })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error ? data.error.message : res.statusText);
+      return { ok: true, latencyMs: Date.now() - startMs };
+    }
+
+    async function testActiveAiConnection() {
+      setAiStatus('กำลังทดสอบการเชื่อมต่อ...');
+      try {
+        if (aiActiveTab === 'local') {
+          const url = document.getElementById('aiLocalUrlInput').value.trim();
+          const model = getActiveLocalModelId();
+          if (!url || !model) {
+            setAiStatus('กรุณาระบุ Endpoint URL และชื่อ Model ของ Local AI', true);
+            return;
+          }
+          const res = await testClientAiProvider({ provider: 'custom', model, endpointUrl: url, apiKey: '' });
+          setAiStatus(`✓ เชื่อมต่อ Local AI (${model}) สำเร็จ (${res.latencyMs} ms)`, false);
+          return;
+        }
+
+        if (aiActiveTab === 'custom') {
+          const url = document.getElementById('aiEndpointInput').value.trim();
+          const model = document.getElementById('aiCustomModelInput').value.trim();
+          const key = document.getElementById('aiCustomKeyInput').value.trim();
+          if (!url || !model) {
+            setAiStatus('กรุณาระบุ Endpoint URL และ Model ID ก่อนทดสอบ', true);
+            return;
+          }
+          if (IS_GAS_ENV && aiCustomRoute === 'gas') {
+            await ensureEditorPasscodeIfNeeded();
+            const res = await apiClient.testAiConnection({ provider: 'custom', model, customEndpoint: url, overrideApiKey: key });
+            setAiStatus(`✓ เชื่อมต่อ Gateway ผ่าน GAS (${model}) สำเร็จ (${res.latencyMs} ms)`, false);
+          } else {
+            const res = await testClientAiProvider({ provider: 'custom', model, endpointUrl: url, apiKey: key });
+            setAiStatus(`✓ เชื่อมต่อ Gateway แบบ Direct (${model}) สำเร็จ (${res.latencyMs} ms)`, false);
+          }
+          return;
+        }
+
+        const provider = aiCloudProvider;
+        const model = document.getElementById('aiModelSelect').value;
+        const apiKey = document.getElementById('aiApiKeyInput').value.trim();
+        if (!IS_GAS_ENV && !apiKey) {
+          setAiStatus('กรุณากรอก API Key ก่อนทดสอบ', true);
+          return;
+        }
+        if (IS_GAS_ENV && !apiKey && !serverConfiguredProviders[provider]) {
+          setAiStatus('ยังไม่ได้ตั้งค่าคีย์หลังบ้านสำหรับค่ายนี้ กรุณากรอกคีย์ชั่วคราวก่อนทดสอบ', true);
+          return;
+        }
+        if (IS_GAS_ENV) {
+          await ensureEditorPasscodeIfNeeded();
+          const res = await apiClient.testAiConnection({ provider, model, overrideApiKey: apiKey });
+          setAiStatus(`✓ เชื่อมต่อ ${provider} (${model}) สำเร็จ (${res.latencyMs} ms)`, false);
+        } else {
+          const res = await testClientAiProvider({ provider, model, apiKey });
+          setAiStatus(`✓ เชื่อมต่อ ${provider} (${model}) สำเร็จ (${res.latencyMs} ms)`, false);
+        }
+      } catch (err) {
+        setAiStatus('ทดสอบไม่สำเร็จ: ' + (err.message || err), true);
+      }
+    }
+
     async function runAiVisionAnalysis() {
       const floor = getActiveFloor();
+      const replaceMode = document.getElementById('aiReplaceCheckbox').checked;
+
+      // Subscribe / Antigravity CLI JSON import mode
+      if (aiActiveTab === 'subscribe') {
+        const rawJson = document.getElementById('aiSubJsonInput').value.trim();
+        if (!rawJson) {
+          setAiStatus('กรุณานำข้อมูล JSON ที่ได้จากแชท หรือ agy มาวางในช่องก่อนนำเข้า', true);
+          return;
+        }
+        try {
+          const newRooms = parseRoomsFromAiText(rawJson);
+          floor.rooms = replaceMode ? newRooms : floor.rooms.concat(newRooms);
+          selectedRoomId = floor.rooms[0] ? String(floor.rooms[0].id) : null;
+          renderAll();
+          scheduleAutoSave();
+          closeAiModal();
+          showToast('นำเข้ากรอบห้องจาก Subscribe/CLI สำเร็จ ' + newRooms.length + ' ห้อง');
+        } catch (err) {
+          setAiStatus('นำเข้า JSON ไม่สำเร็จ: ' + (err.message || err), true);
+        }
+        return;
+      }
+
       if (!floor.imageData && !(IS_GAS_ENV && floor.driveFileId)) {
         setAiStatus('กรุณาอัปโหลดรูปแปลนของชั้นนี้ก่อนเริ่มวิเคราะห์ด้วย AI', true);
         return;
       }
 
-      const provider = document.getElementById('aiProviderSelect').value;
-      const selectedModel = provider === 'custom'
-        ? document.getElementById('aiCustomModelInput').value.trim()
-        : document.getElementById('aiModelSelect').value;
-      const endpointUrl = document.getElementById('aiEndpointInput').value.trim();
+      let provider = aiCloudProvider;
+      let selectedModel = document.getElementById('aiModelSelect').value;
+      let endpointUrl = '';
+      let customKey = document.getElementById('aiApiKeyInput').value.trim();
+      let useGasProxy = Boolean(IS_GAS_ENV);
+
+      if (aiActiveTab === 'local') {
+        provider = 'custom';
+        endpointUrl = document.getElementById('aiLocalUrlInput').value.trim();
+        selectedModel = getActiveLocalModelId();
+        customKey = '';
+        useGasProxy = false;
+        if (!endpointUrl || !selectedModel) {
+          setAiStatus('กรุณาระบุ Local Endpoint URL และ Model ID', true);
+          return;
+        }
+      } else if (aiActiveTab === 'custom') {
+        provider = 'custom';
+        endpointUrl = document.getElementById('aiEndpointInput').value.trim();
+        selectedModel = document.getElementById('aiCustomModelInput').value.trim();
+        customKey = document.getElementById('aiCustomKeyInput').value.trim();
+        useGasProxy = Boolean(IS_GAS_ENV && aiCustomRoute === 'gas');
+        if (!endpointUrl || !selectedModel) {
+          setAiStatus('กรุณาระบุทั้ง Endpoint URL และชื่อ Model ID สำหรับ Gateway', true);
+          return;
+        }
+      } else {
+        if (!IS_GAS_ENV && !customKey) {
+          setAiStatus('กรุณากรอก API Key ก่อนเริ่มวิเคราะห์', true);
+          return;
+        }
+        if (IS_GAS_ENV && !customKey && !serverConfiguredProviders[provider]) {
+          setAiStatus('ยังไม่ได้ตั้งค่า API Key หลังบ้านสำหรับค่ายนี้ กรุณาตั้งค่าใน Script Properties หรือกรอกคีย์ชั่วคราว', true);
+          return;
+        }
+      }
+
       const userInstruction = document.getElementById('aiInstructionInput').value.trim();
-      const replaceMode = document.getElementById('aiReplaceCheckbox').checked;
-      const customKey = document.getElementById('aiApiKeyInput').value.trim();
-
-      if (provider === 'custom' && (!endpointUrl || !selectedModel)) {
-        setAiStatus('กรุณาระบุทั้ง Endpoint URL และชื่อ Model ID สำหรับ Custom Provider', true);
-        return;
-      }
-
-      if (!IS_GAS_ENV && !customKey) {
-        setAiStatus('กรุณากรอก API Key ก่อนเริ่มวิเคราะห์', true);
-        return;
-      }
-
-      if (IS_GAS_ENV && !customKey && provider !== 'custom' && !serverConfiguredProviders[provider]) {
-        setAiStatus('ยังไม่ได้ตั้งค่า API Key หลังบ้านสำหรับค่ายนี้ กรุณาตั้งค่าใน Script Properties หรือกรอกคีย์ชั่วคราว', true);
-        return;
-      }
-
       const btn = document.getElementById('btnRunAi');
       btn.disabled = true;
       btn.textContent = 'กำลังวิเคราะห์แปลน...';
-      setAiStatus('กำลังส่งรูปแปลนให้ AI วิเคราะห์ขอบเขตห้องและแนวเสา...');
+      setAiStatus('กำลังส่งรูปแปลนให้ AI วิเคราะห์ขอบเขตห้อง, Zone และแนวเสา...');
 
       try {
-        if (IS_GAS_ENV) {
+        if (useGasProxy) {
           await ensureEditorPasscodeIfNeeded();
         }
+        if (!floor.imageData && IS_GAS_ENV && floor.driveFileId && !useGasProxy) {
+          const imgRes = await apiClient.getFloorImage(floor.driveFileId);
+          if (imgRes && imgRes.dataUrl) {
+            floor.imageData = imgRes.dataUrl;
+          }
+        }
+
         let base64Data = '';
         let mimeType = 'image/jpeg';
         if (floor.imageData && floor.imageData.startsWith('data:image')) {
@@ -3407,10 +4240,14 @@
           mimeType = (compressedImage.split(';')[0] || '').split(':')[1] || 'image/jpeg';
         }
 
+        if (!useGasProxy && !base64Data) {
+          throw new Error('ไม่พบข้อมูลรูปแปลนสำหรับส่งให้ AI จากเบราว์เซอร์');
+        }
+
         const systemPrompt = buildAiSystemPrompt();
         let aiText = '';
 
-        if (IS_GAS_ENV) {
+        if (useGasProxy) {
           const res = await apiClient.analyzeFloorWithAi({
             provider,
             model: selectedModel,
@@ -3445,7 +4282,7 @@
         setAiStatus('เกิดข้อผิดพลาด: ' + (err.message || err), true);
       } finally {
         btn.disabled = false;
-        btn.textContent = 'เริ่มวิเคราะห์แปลน';
+        btn.textContent = aiActiveTab === 'subscribe' ? '📥 นำเข้ากรอบห้องจาก JSON' : '✨ เริ่มวิเคราะห์แปลน';
       }
     }
 
@@ -3513,7 +4350,7 @@
           role: 'user',
           content: [
             { type: 'text', text: prompt },
-            { type: 'image_url', image_url: { url: `data:${mimeType};base64,${base64Data}` } }
+            { type: 'image_url', image_url: { url: 'data:' + mimeType + ';base64,' + base64Data } }
           ]
         }]
       };
@@ -3528,7 +4365,10 @@
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ? data.error.message : res.statusText);
-      return data.choices?.[0]?.message?.content || '';
+      const rawContent = data.choices?.[0]?.message?.content;
+      return Array.isArray(rawContent)
+        ? rawContent.map(part => part.text || '').join('\n')
+        : String(rawContent || '');
     }
 
     /* =========================================================
@@ -3577,7 +4417,7 @@
 
       const promptConflictResolution = (serverUpdatedBy, serverUpdatedAt) => showActionModal({
         title: 'พบการแก้ไขใหม่กว่าบนเซิร์ฟเวอร์ (Conflict)',
-        subtitle: `บันทึกล่าสุดโดย ${serverUpdatedBy || 'สมาชิกอื่น'} เมื่อ ${serverUpdatedAt || '-'}`,
+        subtitle: 'บันทึกล่าสุดโดย ' + (serverUpdatedBy || 'สมาชิกอื่น') + ' เมื่อ ' + (serverUpdatedAt || '-'),
         message: 'มีสมาชิกอื่นบันทึกข้อมูลของอาคารนี้ขึ้น Google Sheets ไปก่อนหน้าคุณ ต้องการดำเนินการอย่างไร?',
         actions: [
           { label: 'ยกเลิกการบันทึก', value: 'cancel', variant: 'neutral' },
@@ -3596,11 +4436,11 @@
             ((base.roomCount - cur.roomCount >= 2) || cur.roomCount <= Math.floor(base.roomCount * 0.6));
 
           if (floorDropped || roomsCleared || roomDroppedHeavily) {
-            const detailHtml = `
-              <div class="font-semibold mb-1">เปรียบเทียบข้อมูลเดิมบน Cloud → ข้อมูลที่จะบันทึกทับ:</div>
-              <div>• จำนวนชั้น: <strong>${base.floorCount}</strong> ชั้น → <strong class="text-rose-700">${cur.floorCount}</strong> ชั้น</div>
-              <div>• จำนวนห้องรวม: <strong>${base.roomCount}</strong> ห้อง → <strong class="text-rose-700">${cur.roomCount}</strong> ห้อง</div>
-            `;
+            const detailHtml = [
+              '<div class="font-semibold mb-1">เปรียบเทียบข้อมูลเดิมบน Cloud → ข้อมูลที่จะบันทึกทับ:</div>',
+              '<div>• จำนวนชั้น: <strong>' + base.floorCount + '</strong> ชั้น → <strong class="text-rose-700">' + cur.floorCount + '</strong> ชั้น</div>',
+              '<div>• จำนวนห้องรวม: <strong>' + base.roomCount + '</strong> ห้อง → <strong class="text-rose-700">' + cur.roomCount + '</strong> ห้อง</div>'
+            ].join('\n');
             const shrinkChoice = await showActionModal({
               title: 'คำเตือน: จำนวนชั้นหรือห้องลดลงจากเดิม',
               subtitle: 'ปุ่ม "บันทึกอาคารนี้" จะเขียนทับข้อมูลทั้งอาคารบน Google Sheets',

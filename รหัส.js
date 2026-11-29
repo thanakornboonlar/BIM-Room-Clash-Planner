@@ -10,7 +10,7 @@
  * ============================================================================
  */
 
-const APP_VERSION = 'v2.1.3';
+const APP_VERSION = 'v2.2.1';
 const SHEET_NAME_PROJECTS = 'Projects';
 const SHEET_NAME_BUILDINGS = 'Buildings';
 const SHEET_NAME_FLOORS = 'Floors';
@@ -1675,6 +1675,7 @@ function analyzeFloorWithAiServer(req) {
               items: {
                 type: 'OBJECT',
                 properties: {
+                  zone: { type: 'STRING' },
                   code: { type: 'STRING' },
                   name: { type: 'STRING' },
                   color: { type: 'STRING' },
@@ -1826,6 +1827,94 @@ function analyzeFloorWithAiServer(req) {
   return {
     ok: true,
     rawText: rawText,
+    usedServerKey: !(req.overrideApiKey && String(req.overrideApiKey).trim())
+  };
+}
+
+/**
+ * ทดสอบการเชื่อมต่อกับ AI Provider ผ่านเซิร์ฟเวอร์ (Ping เบา ๆ ไม่ส่งรูป)
+ */
+function testAiConnectionServer(req) {
+  if (!req || !req.provider || !req.model) {
+    throw new Error('ข้อมูลสำหรับทดสอบ AI ไม่ครบถ้วน');
+  }
+  assertEditorAccess_(req.editorPasscode);
+
+  const provider = String(req.provider);
+  const model = String(req.model);
+  const props = PropertiesService.getScriptProperties();
+  const propName = PROVIDER_KEY_MAP[provider];
+  const storedKey = propName ? (props.getProperty(propName) || '').trim() : '';
+  const apiKey = (req.overrideApiKey && String(req.overrideApiKey).trim()) || storedKey;
+
+  if (!apiKey && provider !== 'custom') {
+    throw new Error(`ยังไม่ได้ตั้งค่า ${propName} ใน Script Properties และไม่ได้กรอกคีย์ชั่วคราว`);
+  }
+
+  const startMs = Date.now();
+  let url = '';
+  let headers = {};
+  let body = {};
+
+  if (provider === 'gemini') {
+    url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+    body = {
+      contents: [{ role: 'user', parts: [{ text: 'Reply OK' }] }],
+      generationConfig: { maxOutputTokens: 16, temperature: 0 }
+    };
+  } else if (provider === 'anthropic') {
+    url = 'https://api.anthropic.com/v1/messages';
+    headers = {
+      'x-api-key': apiKey,
+      'anthropic-version': '2023-06-01'
+    };
+    body = {
+      model: model,
+      max_tokens: 16,
+      messages: [{ role: 'user', content: 'Reply OK' }]
+    };
+  } else {
+    const endpointMap = {
+      deepseek: 'https://api.deepseek.com/v1/chat/completions',
+      openai: 'https://api.openai.com/v1/chat/completions',
+      openrouter: 'https://openrouter.ai/api/v1/chat/completions'
+    };
+    url = provider === 'custom'
+      ? validateCustomEndpointUrl_(req.customEndpoint)
+      : endpointMap[provider];
+    if (!url) {
+      throw new Error('กรุณาระบุ API Endpoint URL ให้ถูกต้อง');
+    }
+    if (apiKey) headers['Authorization'] = `Bearer ${apiKey}`;
+    if (provider === 'openrouter') {
+      headers['HTTP-Referer'] = 'https://script.google.com';
+      headers['X-Title'] = 'BIM Room Highlighter GAS';
+    }
+    body = {
+      model: model,
+      max_tokens: 16,
+      messages: [{ role: 'user', content: 'Reply OK' }]
+    };
+  }
+
+  const res = UrlFetchApp.fetch(url, {
+    method: 'post',
+    contentType: 'application/json',
+    headers: headers,
+    payload: JSON.stringify(body),
+    muteHttpExceptions: true
+  });
+  const code = res.getResponseCode();
+  const txt = res.getContentText();
+  if (code < 200 || code >= 300) {
+    throw new Error(`${provider.toUpperCase()} Test Failed (${code}): ${txt.slice(0, 200)}`);
+  }
+
+  return {
+    ok: true,
+    provider: provider,
+    model: model,
+    latencyMs: Date.now() - startMs,
     usedServerKey: !(req.overrideApiKey && String(req.overrideApiKey).trim())
   };
 }
