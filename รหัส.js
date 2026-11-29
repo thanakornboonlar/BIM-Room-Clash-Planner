@@ -10,7 +10,7 @@
  * ============================================================================
  */
 
-const APP_VERSION = 'v2.1.1';
+const APP_VERSION = 'v2.1.2';
 const SHEET_NAME_PROJECTS = 'Projects';
 const SHEET_NAME_BUILDINGS = 'Buildings';
 const SHEET_NAME_FLOORS = 'Floors';
@@ -909,6 +909,41 @@ function loadBuildingWorkspace(projectId, buildingId, targetFloorId) {
 }
 
 /**
+ * ตรวจสอบล่วงหน้าก่อนอัปโหลดรูปแปลนว่ามีผู้แก้ไขอื่นบันทึกอาคารนี้ไว้ใหม่กว่าหรือไม่
+ */
+function checkBuildingConflict(projectId, buildingId, expectedUpdatedAt) {
+  const pid = String(projectId || '').trim();
+  const bid = String(buildingId || '').trim();
+  const exp = String(expectedUpdatedAt || '').trim();
+  if (!pid || !bid || !exp) {
+    return { ok: true, conflict: false };
+  }
+
+  const ss = getTargetSpreadsheet_();
+  const { buildingsSheet } = ensureDatabaseSheets_(ss);
+  const bLast = buildingsSheet.getLastRow();
+  if (bLast < 2) {
+    return { ok: true, conflict: false };
+  }
+
+  const bRows = buildingsSheet.getRange(2, 1, bLast - 1, HEADERS_BUILDINGS.length).getValues();
+  for (let i = 0; i < bRows.length; i++) {
+    if (String(bRows[i][0] || '').trim() === bid && String(bRows[i][1] || '').trim() === pid) {
+      const serverUpdatedAt = String(bRows[i][6] || '').trim();
+      const serverUpdatedBy = String(bRows[i][7] || '').trim();
+      const isConflict = Boolean(serverUpdatedAt && exp !== serverUpdatedAt);
+      return {
+        ok: true,
+        conflict: isConflict,
+        serverUpdatedAt: serverUpdatedAt,
+        serverUpdatedBy: serverUpdatedBy
+      };
+    }
+  }
+  return { ok: true, conflict: false };
+}
+
+/**
  * Scoped Save — บันทึกเฉพาะข้อมูลของอาคาร (projectId + buildingId) โดยไม่ทับข้อมูลอาคารหรือโครงการอื่น
  */
 function saveBuildingWorkspace(req) {
@@ -1061,13 +1096,19 @@ function saveBuildingWorkspace(req) {
 
     SpreadsheetApp.flush();
 
-    // ย้ายไฟล์รูปแปลนของชั้นที่ถูกลบออกลงถังขยะ (ลดไฟล์ค้างใน Drive)
-    oldFileIds.forEach(fid => {
-      if (!newFileIdSet[fid]) {
-        try {
-          DriveApp.getFileById(fid).setTrashed(true);
-        } catch (e) {}
+    // ย้ายไฟล์รูปแปลนเก่าที่ถูกแทนที่หรือชั้นถูกลบออกลงถังขยะเฉพาะเมื่อบันทึก Sheets สำเร็จแล้ว
+    const replacedFromReq = Array.isArray(req.replacedFileIds) ? req.replacedFileIds : [];
+    const candidateTrashMap = {};
+    oldFileIds.concat(replacedFromReq).forEach(fid => {
+      const cleanId = String(fid || '').trim();
+      if (cleanId && !newFileIdSet[cleanId]) {
+        candidateTrashMap[cleanId] = true;
       }
+    });
+    Object.keys(candidateTrashMap).forEach(fid => {
+      try {
+        DriveApp.getFileById(fid).setTrashed(true);
+      } catch (e) {}
     });
 
     return {
@@ -1515,20 +1556,32 @@ function uploadFloorPlanToDrive(floorId, floorName, base64DataUrl, previousFileI
 
   const file = targetFolder.createFile(blob);
 
-  if (previousFileId) {
-    try {
-      DriveApp.getFileById(previousFileId).setTrashed(true);
-    } catch (e) {
-      // ข้ามหากไม่พบไฟล์เก่าหรือไม่มีสิทธิ์ลบ
-    }
-  }
-
   return {
     ok: true,
     driveFileId: file.getId(),
     fileName: file.getName(),
     fileUrl: file.getUrl()
   };
+}
+
+/**
+ * ย้ายไฟล์รูปแปลนที่อัปโหลดค้างไว้ลงถังขยะ (เช่น กรณีผู้ใช้ยกเลิกการบันทึกหลังเกิด Conflict)
+ */
+function trashPendingDriveFiles(fileIds, editorPasscode) {
+  assertEditorAccess_(editorPasscode);
+  const list = Array.isArray(fileIds) ? fileIds : [];
+  let trashedCount = 0;
+  list.forEach(fid => {
+    const cleanId = String(fid || '').trim();
+    if (!cleanId) return;
+    try {
+      DriveApp.getFileById(cleanId).setTrashed(true);
+      trashedCount += 1;
+    } catch (e) {
+      // ข้ามหากไฟล์ถูกลบแล้วหรือเข้าถึงไม่ได้
+    }
+  });
+  return { ok: true, trashedCount: trashedCount };
 }
 
 /**
