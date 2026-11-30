@@ -57,7 +57,7 @@
       align-items: center;
       gap: 5px;
       padding: 2px 7px;
-      font-size: 11px;
+      font-size: var(--room-label-fs, 11px);
       font-weight: 600;
       color: #ffffff;
       border-radius: 4px;
@@ -83,8 +83,8 @@
     }
     .room-box.is-tiny-room .room-label {
       margin: 1px;
-      padding: 1px 4px;
-      font-size: 9.5px;
+      padding: 2px 6px;
+      font-size: var(--tiny-label-fs, 11px);
       gap: 3px;
       border-radius: 3px;
       max-width: calc(100% - 2px);
@@ -94,7 +94,7 @@
       left: 0;
       bottom: calc(100% + 2px);
       margin: 0;
-      max-width: 160px;
+      max-width: 240px;
       z-index: 35;
     }
     .room-box.is-tiny-room.tiny-label-outside.tiny-label-right .room-label {
@@ -345,6 +345,10 @@
       if (st) {
         st.style.width = Math.max(200, Math.round(baseW * canvasZoom)) + 'px';
         st.style.height = Math.max(150, Math.round(baseH * canvasZoom)) + 'px';
+        const labelPx = Math.round(Math.max(11, Math.min(16, 10 + canvasZoom * 1.2)) * 10) / 10;
+        const tinyPx = Math.round(Math.max(11, Math.min(15, 10 + canvasZoom * 1.0)) * 10) / 10;
+        st.style.setProperty('--room-label-fs', labelPx + 'px');
+        st.style.setProperty('--tiny-label-fs', tinyPx + 'px');
       }
       if (tr) {
         tr.style.transform = 'translate3d(' + Math.round(canvasPanX) + 'px, ' + Math.round(canvasPanY) + 'px, 0)';
@@ -369,13 +373,19 @@
       const fy = typeof cy === 'number' ? (cy - rect.top) : rect.height / 2;
       const wx = (fx - canvasPanX) / canvasZoom;
       const wy = (fy - canvasPanY) / canvasZoom;
-      canvasZoom = Math.max(0.35, Math.min(5.0, Math.round(targetScale * 100) / 100));
+      canvasZoom = Math.max(0.35, Math.min(12.0, Math.round(targetScale * 100) / 100));
       canvasPanX = fx - wx * canvasZoom;
       canvasPanY = fy - wy * canvasZoom;
       applyTransform();
     }
 
-    function stepZoom(d) { setZoom(canvasZoom + d); }
+    function stepZoom(d) {
+      if (d > 0) {
+        setZoom(canvasZoom >= 1.8 ? canvasZoom * 1.25 : canvasZoom + d);
+      } else {
+        setZoom(canvasZoom > 1.8 ? canvasZoom / 1.25 : canvasZoom + d);
+      }
+    }
 
     function togglePanTool(forceVal) {
       panTool = typeof forceVal === 'boolean' ? forceVal : !panTool;
@@ -537,7 +547,7 @@
         const lbl = document.createElement('div');
         lbl.className = 'room-label';
         lbl.style.backgroundColor = room.color || '#2563eb';
-        if (labelDensity === 'compact') lbl.style.fontSize = '10px';
+        if (labelDensity === 'compact') lbl.style.fontSize = 'calc(var(--room-label-fs, 11px) - 1px)';
         const dot = document.createElement('span');
         dot.className = 'w-2 h-2 rounded-full shrink-0 border border-white/80';
         dot.style.backgroundColor = st.dot;

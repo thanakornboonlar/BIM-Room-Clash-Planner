@@ -71,7 +71,7 @@
       align-items: center;
       gap: 5px;
       padding: 2px 7px;
-      font-size: 11px;
+      font-size: var(--room-label-fs, 11px);
       font-weight: 600;
       color: #ffffff;
       border-radius: 4px;
@@ -115,8 +115,8 @@
     }
     .room-box.is-tiny-room .room-label {
       margin: 1px;
-      padding: 1px 4px;
-      font-size: 9.5px;
+      padding: 2px 6px;
+      font-size: var(--tiny-label-fs, 11px);
       gap: 3px;
       border-radius: 3px;
       max-width: calc(100% - 2px);
@@ -126,7 +126,7 @@
       left: 0;
       bottom: calc(100% + 2px);
       margin: 0;
-      max-width: 160px;
+      max-width: 240px;
       z-index: 35;
     }
     .room-box.is-tiny-room.tiny-label-outside.tiny-label-right .room-label {
@@ -472,7 +472,7 @@
 
               <div class="flex items-center gap-1">
                 <button type="button" onclick="stepCanvasZoom(-0.2)" class="w-6 h-6 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 font-bold flex items-center justify-center" title="ซูมออก">−</button>
-                <span id="canvasZoomLabel" class="w-11 text-center font-mono font-semibold text-slate-800 tabular-nums">100%</span>
+                <span id="canvasZoomLabel" class="w-12 text-center font-mono font-semibold text-slate-800 tabular-nums">100%</span>
                 <button type="button" onclick="stepCanvasZoom(0.2)" class="w-6 h-6 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 font-bold flex items-center justify-center" title="ซูมเข้า">+</button>
                 <button type="button" onclick="fitCanvasToViewport()" class="px-2 py-1 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-medium text-slate-700" title="ย่อ/ขยายให้พอดีหน้าต่าง">
                   Fit
@@ -2829,6 +2829,10 @@
         const h = Math.max(150, Math.round((activeStageBaseH || 640) * canvasZoom));
         stage.style.width = w + 'px';
         stage.style.height = h + 'px';
+        const labelPx = Math.round(Math.max(11, Math.min(16, 10 + canvasZoom * 1.2)) * 10) / 10;
+        const tinyPx = Math.round(Math.max(11, Math.min(15, 10 + canvasZoom * 1.0)) * 10) / 10;
+        stage.style.setProperty('--room-label-fs', labelPx + 'px');
+        stage.style.setProperty('--tiny-label-fs', tinyPx + 'px');
       }
       if (tr) {
         tr.style.transform = 'translate3d(' + Math.round(canvasPanX) + 'px, ' + Math.round(canvasPanY) + 'px, 0)';
@@ -2862,14 +2866,18 @@
       const fy = typeof focalClientY === 'number' ? (focalClientY - rect.top) : rect.height / 2;
       const worldX = (fx - canvasPanX) / canvasZoom;
       const worldY = (fy - canvasPanY) / canvasZoom;
-      canvasZoom = Math.max(0.35, Math.min(5.0, Math.round(targetScale * 100) / 100));
+      canvasZoom = Math.max(0.35, Math.min(12.0, Math.round(targetScale * 100) / 100));
       canvasPanX = fx - worldX * canvasZoom;
       canvasPanY = fy - worldY * canvasZoom;
       applyCanvasTransform();
     }
 
     function stepCanvasZoom(delta) {
-      setCanvasZoom(canvasZoom + delta);
+      if (delta > 0) {
+        setCanvasZoom(canvasZoom >= 1.8 ? canvasZoom * 1.25 : canvasZoom + delta);
+      } else {
+        setCanvasZoom(canvasZoom > 1.8 ? canvasZoom / 1.25 : canvasZoom + delta);
+      }
     }
 
     function togglePanTool(forceVal) {
@@ -2985,7 +2993,7 @@
         label.className = 'room-label';
         label.style.backgroundColor = room.color || '#2563eb';
         if (canvasLabelDensity === 'compact') {
-          label.style.fontSize = '10px';
+          label.style.fontSize = 'calc(var(--room-label-fs, 11px) - 1px)';
         }
         const dot = document.createElement('span');
         dot.className = 'w-2 h-2 rounded-full shrink-0 border border-white/80';
@@ -3898,14 +3906,15 @@
 
     async function preparePlanImageForDriveUpload(dataUrl) {
       if (!dataUrl || !dataUrl.startsWith('data:image')) return dataUrl || '';
-      const MAX_DRIVE_UPLOAD_BYTES = Math.round(4.5 * 1024 * 1024);
+      const MAX_DRIVE_UPLOAD_BYTES = Math.round(6.5 * 1024 * 1024);
       if (estimateDataUrlBytes(dataUrl) <= MAX_DRIVE_UPLOAD_BYTES) {
         return dataUrl;
       }
       const attempts = [
-        [3600, 0.92],
-        [2800, 0.88],
-        [2200, 0.85]
+        [4800, 0.92],
+        [4000, 0.90],
+        [3200, 0.88],
+        [2600, 0.85]
       ];
       let latest = dataUrl;
       for (const pair of attempts) {
@@ -4619,7 +4628,13 @@
         '    }',
         '  ]',
         '}',
-        'หมายเหตุ: ค่า x, y, w, h คือตำแหน่งและขนาดเป็นเปอร์เซ็นต์ (0-100) บนภาพแปลน โดยเรียงลำดับจากด้านบนลงด้านล่าง'
+        'หมายเหตุ: ค่า x, y, w, h คือตำแหน่งและขนาดเป็นเปอร์เซ็นต์ (0-100) บนภาพแปลน โดยเรียงลำดับจากด้านบนลงด้านล่าง',
+        '',
+        'กฎสำคัญในการอ่านแบบแปลนสถาปัตยกรรม (CAD Leader Line / Room Tag):',
+        '1. หากป้ายชื่อห้องและกรอบตารางระดับพื้น/ฝ้า (เช่น F2 +0.40) วางอยู่นอกตัวอาคารหรือนอกห้อง โดยมีเส้นลากเชื่อม (Leader Line) ไปสิ้นสุดที่จุดวงกลมสีดำทึบ (Black Dot) ภายในแปลน ห้ามตีกรอบ (x, y, w, h) ที่ตำแหน่งตัวหนังสือหรือกรอบตารางชื่อห้องเด็ดขาด ให้ไล่ตามเส้นชี้ไปจนถึงจุดสีดำทึบแล้วตีกรอบให้ครอบเฉพาะพื้นที่ภายในแนวผนัง (Enclosed Walls) ของห้องที่มีจุดสีดำนั้นปักอยู่จริงเท่านั้น',
+        '2. ระบุแนวเสา (grid) จากตำแหน่งตัวห้องจริงที่มีจุดสีดำปักอยู่ ไม่ใช่จากตำแหน่งป้ายชื่อด้านนอก',
+        '3. สำหรับห้องขนาดเล็ก (เช่น ห้องไฟฟ้า ห้องปั๊ม ห้องผสมสี ห้องน้ำ) ให้ระบุขนาด w, h ตามขนาดจริงของแนวผนัง (รองรับเล็กสุดถึง 0.5% และทศนิยม 1 ตำแหน่ง) โดยไม่ขยายกรอบทับห้องข้างเคียง',
+        '4. อ่านค่าระดับพื้น (F) และระดับฝ้า (C) จากตารางที่เชื่อมกับห้องนั้นมาใส่ประกอบใน checklist ตรวจ Clash ด้วย'
       ].join('\n');
     }
 
