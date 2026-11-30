@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta id="gasInitParamsMeta" name="gas-init-params" content="" />
+  <title>BIM Room Clash Viewer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .cad-viewport {
+      position: relative;
+      overflow: hidden;
+      background-color: #e2e8f0;
+      background-image: radial-gradient(circle, rgba(100, 116, 139, 0.32) 1px, transparent 1px);
+      background-size: 16px 16px;
+      user-select: none;
+      touch-action: none;
+    }
+    .cad-viewport.is-panning { cursor: grab; }
+    .cad-viewport.is-panning.dragging-pan { cursor: grabbing; }
+    .cad-stage-transform {
+      transform-origin: 0 0;
+      will-change: transform;
+      display: inline-block;
+      position: relative;
+    }
+    .plan-stage {
+      position: relative;
+      background-color: #ffffff;
+      box-shadow: 0 8px 28px rgba(15, 23, 42, 0.14);
+      user-select: none;
+      overflow: hidden;
+    }
+    .room-box {
+      position: absolute;
+      box-sizing: border-box;
+      border-width: 2px;
+      border-style: solid;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: box-shadow 0.15s ease;
+    }
+    .room-box.selected {
+      box-shadow: 0 0 0 3px rgba(15, 23, 42, 0.28), 0 8px 20px rgba(15, 23, 42, 0.18);
+      z-index: 30;
+    }
+    .room-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 2px 7px;
+      font-size: 11px;
+      font-weight: 600;
+      color: #ffffff;
+      border-radius: 4px;
+      margin: 4px;
+      max-width: calc(100% - 12px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+    }
+    .room-box.label-hover-only .room-label {
+      opacity: 0;
+      transition: opacity 0.12s ease;
+    }
+    .room-box.label-hover-only:hover .room-label,
+    .room-box.label-hover-only.selected .room-label {
+      opacity: 1;
+    }
+    .inspector-drawer {
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
+    }
+    .inspector-drawer.drawer-closed {
+      transform: translateX(106%);
+      opacity: 0;
+      pointer-events: none;
+    }
+    .inspector-drawer.drawer-open {
+      transform: translateX(0);
+      opacity: 1;
+      pointer-events: auto;
+    }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Slim 1-Row Standalone Read-Only Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-40">
+    <div class="max-w-[1920px] mx-auto px-3 py-2 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-2 min-w-0">
+        <span class="px-2 py-1 rounded-md bg-sky-600 text-white text-[11px] font-bold tracking-wide shrink-0">VIEWER</span>
+        <span id="viewerContextLabel" class="text-xs sm:text-sm font-bold text-slate-900 truncate max-w-[260px]">กำลังโหลดข้อมูล...</span>
+        <select id="viewerFloorSelect" onchange="switchViewerFloor(this.value)" class="px-2.5 py-1 text-xs bg-slate-50 border border-slate-300 rounded-md font-semibold text-slate-800 max-w-[200px]" aria-label="เลือกชั้น"></select>
+        <div id="viewerZoneStrip" class="flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full"></div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+        <span class="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold whitespace-nowrap">
+          👁 โหมดดูอย่างเดียว
+        </span>
+        <a id="btnViewerHome" href="#" target="_top" class="hidden px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium transition whitespace-nowrap">
+          🏠 Home
+        </a>
+        <button id="btnViewerDrawerToggle" type="button" onclick="toggleDrawer()" class="px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 text-xs font-semibold transition whitespace-nowrap">
+          เช็กลิสต์ห้อง
+        </button>
+        <button type="button" onclick="toggleFullscreen()" class="px-2.5 py-1 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition whitespace-nowrap" title="ขยายเต็มจอ (F)">
+          ⛶ เต็มจอ (F)
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1920px] w-full mx-auto px-3 py-2.5 flex-1 flex flex-col gap-3 min-w-0">
+    <!-- Full-Width Read-Only CAD Canvas + Slide-over Checklist Drawer -->
+    <div class="relative flex-1 min-w-0">
+      <section id="canvasCol" class="w-full bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col relative">
+        <div id="fullscreenBar" class="hidden absolute top-3 left-3 right-3 z-30 items-center justify-between gap-2 pointer-events-none">
+          <div class="pointer-events-auto bg-white/95 backdrop-blur border border-slate-200 shadow-lg rounded-xl px-3 py-1.5 flex items-center gap-2 text-xs">
+            <span class="px-1.5 py-0.5 rounded bg-sky-600 text-white text-[10px] font-bold">VIEWER</span>
+            <span id="fsContextLabel" class="font-semibold text-slate-800"></span>
+            <button type="button" onclick="toggleDrawer()" class="px-2 py-0.5 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-semibold">เช็กลิสต์ห้อง</button>
+          </div>
+          <button type="button" onclick="toggleFullscreen(false)" class="pointer-events-auto px-3 py-1.5 rounded-xl bg-slate-900/95 hover:bg-slate-800 text-white text-xs font-semibold shadow-lg backdrop-blur">
+            ✕ ออกจากเต็มจอ (Esc)
+          </button>
+        </div>
+
+        <div id="cadViewport" class="cad-viewport relative w-full h-[74vh] min-h-[480px] lg:h-[80vh]">
+          <div id="cadStageTransform" class="cad-stage-transform">
+            <div id="planStage" class="plan-stage rounded-md border border-slate-300 flex items-center justify-center" style="width:1120px;height:640px;">
+              <img id="planImg" alt="Floor Plan" class="w-full h-full block pointer-events-none select-none hidden" />
+              <div id="planPlaceholder" class="text-center px-6 py-16 text-slate-500 text-xs">
+                กำลังโหลดแปลนและข้อมูลห้อง...
+              </div>
+              <div id="overlayLayer" class="absolute inset-0"></div>
+            </div>
+          </div>
+
+          <div class="hidden sm:flex absolute top-3 left-3 z-20 px-2.5 py-1 rounded-lg bg-white/90 backdrop-blur border border-slate-200 shadow-sm text-[11px] text-slate-600 items-center gap-2 pointer-events-none">
+            <span>คลิกกรอบห้องเพื่อดูเช็กลิสต์</span>
+            <span class="text-slate-300">|</span>
+            <span>ล้อเมาส์: ซูม · Space+ลาก: เลื่อนแปลน</span>
+          </div>
+
+          <div class="absolute bottom-3 right-3 z-30 bg-white/95 backdrop-blur border border-slate-200 shadow-lg rounded-xl px-2.5 py-1.5 flex flex-wrap items-center gap-2 text-xs max-w-[calc(100%-24px)]">
+            <button id="btnPanTool" type="button" onclick="togglePanTool()" class="px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-medium flex items-center gap-1 transition">
+              ✋ <span class="hidden sm:inline">ลากแปลน</span>
+            </button>
+            <div class="h-4 w-px bg-slate-200"></div>
+            <div class="flex items-center gap-1">
+              <button type="button" onclick="stepZoom(-0.2)" class="w-6 h-6 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 font-bold flex items-center justify-center">−</button>
+              <span id="zoomLabel" class="w-11 text-center font-mono font-semibold text-slate-800 tabular-nums">100%</span>
+              <button type="button" onclick="stepZoom(0.2)" class="w-6 h-6 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 font-bold flex items-center justify-center">+</button>
+              <button type="button" onclick="fitCanvas()" class="px-2 py-1 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-medium">Fit</button>
+              <button type="button" onclick="setZoom(1)" class="px-2 py-1 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-medium">1:1</button>
+            </div>
+            <div class="h-4 w-px bg-slate-200 hidden sm:block"></div>
+            <label class="flex items-center gap-1.5 text-[11px] text-slate-600">
+              <span>ความทึบ</span>
+              <input type="range" min="8" max="45" value="18" oninput="setFillOpacity(this.value)" class="w-16 accent-slate-900 cursor-pointer" />
+              <span id="opacityLabel" class="font-mono w-7 text-right">18%</span>
+            </label>
+            <div class="h-4 w-px bg-slate-200 hidden md:block"></div>
+            <select onchange="setLabelDensity(this.value)" class="px-2 py-1 rounded border border-slate-200 bg-slate-50 text-[11px] font-medium text-slate-700">
+              <option value="full">ป้าย: เต็ม</option>
+              <option value="compact">ป้าย: ย่อ (R1)</option>
+              <option value="hover">ป้าย: ชี้เพื่อดู</option>
+            </select>
+            <button type="button" onclick="toggleFullscreen()" class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold">⛶</button>
+          </div>
+        </div>
+
+        <div class="px-3 py-1.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+          <span id="viewerStatusText">พร้อมดูข้อมูลแปลน</span>
+          <span id="viewerRoomCount">จำนวนห้อง: 0 ห้อง</span>
+        </div>
+      </section>
+
+      <!-- Slide-over Read-Only Checklist Drawer -->
+      <aside id="viewerDrawer" class="inspector-drawer drawer-closed fixed lg:absolute top-0 right-0 bottom-0 w-full max-w-[360px] z-30 bg-white/98 backdrop-blur border-l lg:border border-slate-200 lg:rounded-xl shadow-2xl p-4 flex flex-col gap-3 overflow-y-auto">
+        <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+          <h2 class="text-sm font-semibold text-slate-900">รายละเอียด &amp; เช็กลิสต์ Clash</h2>
+          <button type="button" onclick="setDrawerOpen(false)" class="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">✕ ปิด</button>
+        </div>
+        <div id="viewerDrawerBody" class="flex flex-col gap-2.5 text-xs text-slate-600">
+          คลิกเลือกกรอบห้องบนแปลนเพื่อดูแนวเสาและเช็กลิสต์
+        </div>
+      </aside>
+    </div>
+
+    <!-- Collapsible Summary Table Below Canvas -->
+    <section class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
+      <div class="px-4 py-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+          <h3 class="text-xs sm:text-sm font-semibold text-slate-900">รายการห้องในชั้นนี้</h3>
+          <select id="tblStatusFilter" onchange="renderRoomTable()" class="px-2 py-1 rounded border border-slate-300 bg-white text-xs text-slate-700">
+            <option value="ALL">สถานะ: ทั้งหมด</option>
+            <option value="Pending">Pending</option>
+            <option value="In Progress">In Progress</option>
+            <option value="Cleared">Cleared</option>
+            <option value="Hold">Hold</option>
+          </select>
+        </div>
+        <button type="button" onclick="toggleTableCollapse()" id="btnToggleTable" class="text-xs font-medium text-blue-600 hover:underline">
+          แสดงตารางห้อง ▾
+        </button>
+      </div>
+      <div id="viewerTableWrap" class="hidden overflow-x-auto">
+        <table class="w-full text-left border-collapse text-xs">
+          <thead>
+            <tr class="bg-slate-50 border-b border-slate-200 text-slate-500">
+              <th class="py-2 px-3">Zone</th>
+              <th class="py-2 px-3">รหัส</th>
+              <th class="py-2 px-3">ชื่อห้อง</th>
+              <th class="py-2 px-3">แนวเสา</th>
+              <th class="py-2 px-3">สถานะ</th>
+              <th class="py-2 px-3">เช็กลิสต์</th>
+            </tr>
+          </thead>
+          <tbody id="viewerTableBody" class="divide-y divide-slate-100"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const STATUS_META = {
+      'Pending': { label: 'Pending', badge: 'bg-amber-50 text-amber-700 border-amber-200', dot: '#f59e0b' },
+      'In Progress': { label: 'In Progress', badge: 'bg-blue-50 text-blue-700 border-blue-200', dot: '#3b82f6' },
+      'Cleared': { label: 'Cleared', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200', dot: '#10b981' },
+      'Hold': { label: 'Hold', badge: 'bg-rose-50 text-rose-700 border-rose-200', dot: '#ef4444' }
+    };
+
+    let initParams = {};
+    let projectInfo = null;
+    let buildingInfo = null;
+    let floors = [];
+    let activeFloorId = '';
+    let activeZone = 'ALL';
+    let selectedRoomId = '';
+    let drawerOpen = false;
+    let isFullscreen = false;
+    let tableOpen = false;
+
+    let canvasZoom = 1;
+    let canvasPanX = 16;
+    let canvasPanY = 16;
+    let panTool = false;
+    let spaceHeld = false;
+    let panDrag = null;
+    let opacityPct = 18;
+    let labelDensity = 'full';
+    let baseW = 1120;
+    let baseH = 640;
+
+    function readInitParams() {
+      try {
+        const el = document.querySelector('#gasInitParamsMeta');
+        const raw = el ? (el.getAttribute('content') || '').trim() : '';
+        return raw ? JSON.parse(raw) : {};
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function escapeHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function hexToRgba(hex, alpha) {
+      const clean = String(hex || '#2563eb').replace('#', '');
+      if (!/^[0-9a-fA-F]{6}$/.test(clean)) return 'rgba(37, 99, 235, ' + alpha + ')';
+      const n = parseInt(clean, 16);
+      return 'rgba(' + ((n >> 16) & 255) + ', ' + ((n >> 8) & 255) + ', ' + (n & 255) + ', ' + alpha + ')';
+    }
+
+    function getZoneAbbrev(z) {
+      const clean = String(z || '').trim();
+      if (!clean) return '';
+      if (/^mep/i.test(clean)) return 'MEP';
+      return clean.split(/\s+/).map(p => p[0]).join('').toUpperCase().slice(0, 3);
+    }
+
+    function runGas(fnName, ...args) {
+      return new Promise((resolve, reject) => {
+        if (typeof google === 'undefined' || !google.script || !google.script.run) {
+          return reject(new Error('GAS runtime unavailable'));
+        }
+        google.script.run
+          .withSuccessHandler(resolve)
+          .withFailureHandler(err => reject(new Error(err && err.message ? err.message : String(err))))
+          [fnName](...args);
+      });
+    }
+
+    function getActiveFloor() {
+      return floors.find(f => String(f.id) === String(activeFloorId)) || floors[0] || null;
+    }
+
+    function applyTransform() {
+      const st = document.getElementById('planStage');
+      const tr = document.getElementById('cadStageTransform');
+      if (st) {
+        st.style.width = Math.max(200, Math.round(baseW * canvasZoom)) + 'px';
+        st.style.height = Math.max(150, Math.round(baseH * canvasZoom)) + 'px';
+      }
+      if (tr) {
+        tr.style.transform = 'translate3d(' + Math.round(canvasPanX) + 'px, ' + Math.round(canvasPanY) + 'px, 0)';
+      }
+      document.getElementById('zoomLabel').textContent = Math.round(canvasZoom * 100) + '%';
+    }
+
+    function fitCanvas() {
+      const vp = document.getElementById('cadViewport');
+      if (!vp || !vp.clientWidth || !vp.clientHeight) return;
+      const scale = Math.min((vp.clientWidth - 24) / baseW, (vp.clientHeight - 24) / baseH);
+      canvasZoom = Math.max(0.35, Math.min(2.0, Math.round(scale * 100) / 100));
+      canvasPanX = Math.round((vp.clientWidth - baseW * canvasZoom) / 2);
+      canvasPanY = Math.max(8, Math.round((vp.clientHeight - baseH * canvasZoom) / 2));
+      applyTransform();
+    }
+
+    function setZoom(targetScale, cx, cy) {
+      const vp = document.getElementById('cadViewport');
+      const rect = vp.getBoundingClientRect();
+      const fx = typeof cx === 'number' ? (cx - rect.left) : rect.width / 2;
+      const fy = typeof cy === 'number' ? (cy - rect.top) : rect.height / 2;
+      const wx = (fx - canvasPanX) / canvasZoom;
+      const wy = (fy - canvasPanY) / canvasZoom;
+      canvasZoom = Math.max(0.35, Math.min(5.0, Math.round(targetScale * 100) / 100));
+      canvasPanX = fx - wx * canvasZoom;
+      canvasPanY = fy - wy * canvasZoom;
+      applyTransform();
+    }
+
+    function stepZoom(d) { setZoom(canvasZoom + d); }
+
+    function togglePanTool(forceVal) {
+      panTool = typeof forceVal === 'boolean' ? forceVal : !panTool;
+      const active = panTool || spaceHeld;
+      document.getElementById('cadViewport').classList.toggle('is-panning', active);
+      document.getElementById('btnPanTool').className = active
+        ? 'px-2 py-1 rounded-lg border border-slate-900 bg-slate-900 text-white font-semibold flex items-center gap-1 transition'
+        : 'px-2 py-1 rounded-lg border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 font-medium flex items-center gap-1 transition';
+    }
+
+    function setFillOpacity(v) {
+      opacityPct = Number(v) || 18;
+      document.getElementById('opacityLabel').textContent = opacityPct + '%';
+      renderOverlay();
+    }
+
+    function setLabelDensity(v) {
+      labelDensity = v || 'full';
+      renderOverlay();
+    }
+
+    function setDrawerOpen(open) {
+      drawerOpen = Boolean(open);
+      const col = document.getElementById('viewerDrawer');
+      col.classList.toggle('drawer-open', drawerOpen);
+      col.classList.toggle('drawer-closed', !drawerOpen);
+      if (isFullscreen) {
+        col.classList.remove('lg:absolute', 'top-0', 'right-0', 'bottom-0', 'z-30');
+        col.classList.add('z-[55]', 'top-14', 'right-3', 'bottom-16');
+      } else {
+        col.classList.remove('z-[55]', 'top-14', 'right-3', 'bottom-16');
+        col.classList.add('lg:absolute', 'top-0', 'right-0', 'bottom-0', 'z-30');
+      }
+    }
+
+    function toggleDrawer() { setDrawerOpen(!drawerOpen); }
+
+    function toggleFullscreen(forceVal) {
+      isFullscreen = typeof forceVal === 'boolean' ? forceVal : !isFullscreen;
+      const col = document.getElementById('canvasCol');
+      const fsBar = document.getElementById('fullscreenBar');
+      const vp = document.getElementById('cadViewport');
+      if (isFullscreen) {
+        col.className = 'fixed inset-0 z-50 bg-slate-950 overflow-hidden flex flex-col';
+        fsBar.classList.remove('hidden');
+        fsBar.classList.add('flex');
+        vp.className = 'cad-viewport relative w-full flex-1 min-h-0';
+        document.body.style.overflow = 'hidden';
+      } else {
+        col.className = 'w-full bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col relative';
+        fsBar.classList.add('hidden');
+        fsBar.classList.remove('flex');
+        vp.className = 'cad-viewport relative w-full h-[74vh] min-h-[480px] lg:h-[80vh]';
+        document.body.style.overflow = '';
+      }
+      setDrawerOpen(drawerOpen);
+      requestAnimationFrame(fitCanvas);
+    }
+
+    function toggleTableCollapse() {
+      tableOpen = !tableOpen;
+      document.getElementById('viewerTableWrap').classList.toggle('hidden', !tableOpen);
+      document.getElementById('btnToggleTable').textContent = tableOpen ? 'ซ่อนตารางห้อง ▴' : 'แสดงตารางห้อง ▾';
+    }
+
+    function renderZoneChips() {
+      const floor = getActiveFloor();
+      const rooms = floor && Array.isArray(floor.rooms) ? floor.rooms : [];
+      const seen = [];
+      rooms.forEach(r => {
+        const z = String(r.zone || '').trim();
+        if (z && seen.indexOf(z) === -1) seen.push(z);
+      });
+      const strip = document.getElementById('viewerZoneStrip');
+      if (seen.length === 0) {
+        strip.innerHTML = '';
+        return;
+      }
+      const items = ['ALL'].concat(seen);
+      strip.innerHTML = items.map(z => {
+        const act = activeZone === z;
+        const cls = act
+          ? 'shrink-0 px-2 py-0.5 rounded-full bg-slate-900 text-white text-[11px] font-semibold'
+          : 'shrink-0 px-2 py-0.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-medium';
+        const lbl = z === 'ALL' ? ('ทุกโซน (' + rooms.length + ')') : z;
+        return '<button type="button" data-z="' + escapeHtml(z) + '" class="' + cls + '">' + escapeHtml(lbl) + '</button>';
+      }).join('');
+    }
+
+    function renderPlanImage() {
+      const floor = getActiveFloor();
+      const img = document.getElementById('planImg');
+      const ph = document.getElementById('planPlaceholder');
+      if (floor && floor.imageData) {
+        img.src = floor.imageData;
+        img.classList.remove('hidden');
+        ph.classList.add('hidden');
+        if (img.complete && img.naturalWidth > 0) {
+          onImgLoad();
+        }
+      } else {
+        img.removeAttribute('src');
+        img.classList.add('hidden');
+        ph.textContent = (floor && floor.driveFileId) ? 'กำลังโหลดรูปแปลนจาก Google Drive...' : 'ชั้นนี้ยังไม่มีรูปแปลน';
+        ph.classList.remove('hidden');
+        baseW = 1120;
+        baseH = 640;
+        fitCanvas();
+      }
+    }
+
+    function onImgLoad() {
+      const img = document.getElementById('planImg');
+      img.classList.remove('hidden');
+      document.getElementById('planPlaceholder').classList.add('hidden');
+      const nw = img.naturalWidth || 0;
+      const nh = img.naturalHeight || 0;
+      baseW = 1200;
+      baseH = (nw && nh) ? Math.max(360, Math.round(1200 * (nh / nw))) : 750;
+      fitCanvas();
+    }
+
+    function roomVisible(r) {
+      if (activeZone === 'ALL') return true;
+      return String(r.zone || '').trim() === activeZone;
+    }
+
+    function renderOverlay() {
+      const floor = getActiveFloor();
+      const layer = document.getElementById('overlayLayer');
+      layer.innerHTML = '';
+      if (!floor) return;
+
+      const visible = (floor.rooms || []).filter(roomVisible);
+      document.getElementById('viewerRoomCount').textContent = 'จำนวนห้อง: ' + visible.length + ' / ' + (floor.rooms || []).length + ' ห้อง';
+
+      const alpha = opacityPct / 100;
+      const selAlpha = Math.min(0.6, (opacityPct + 12) / 100);
+
+      visible.forEach(room => {
+        const isSel = String(room.id) === String(selectedRoomId);
+        const box = document.createElement('div');
+        box.className = 'room-box' + (isSel ? ' selected' : '') + (labelDensity === 'hover' ? ' label-hover-only' : '');
+        box.style.left = room.x + '%';
+        box.style.top = room.y + '%';
+        box.style.width = room.w + '%';
+        box.style.height = room.h + '%';
+        box.style.borderColor = room.color || '#2563eb';
+        box.style.backgroundColor = hexToRgba(room.color || '#2563eb', isSel ? selAlpha : alpha);
+        box.title = (room.zone ? room.zone + ' · ' : '') + room.code + ': ' + room.name;
+
+        const st = STATUS_META[room.status] || STATUS_META['Pending'];
+        const lbl = document.createElement('div');
+        lbl.className = 'room-label';
+        lbl.style.backgroundColor = room.color || '#2563eb';
+        if (labelDensity === 'compact') lbl.style.fontSize = '10px';
+        const dot = document.createElement('span');
+        dot.className = 'w-2 h-2 rounded-full shrink-0 border border-white/80';
+        dot.style.backgroundColor = st.dot;
+        const txt = document.createElement('span');
+        const zAb = getZoneAbbrev(room.zone);
+        txt.textContent = labelDensity === 'compact'
+          ? ((zAb ? zAb + '·' : '') + room.code)
+          : ((zAb ? zAb + ' · ' : '') + room.code + ': ' + room.name);
+        lbl.appendChild(dot);
+        lbl.appendChild(txt);
+        box.appendChild(lbl);
+
+        box.addEventListener('click', () => {
+          if (panTool || spaceHeld) return;
+          selectRoom(room.id, true);
+        });
+        layer.appendChild(box);
+      });
+    }
+
+    function renderDrawer() {
+      const floor = getActiveFloor();
+      const room = floor ? (floor.rooms || []).find(r => String(r.id) === String(selectedRoomId)) : null;
+      const body = document.getElementById('viewerDrawerBody');
+      if (!room) {
+        body.innerHTML = '<div class="py-8 text-center text-slate-400">คลิกกรอบห้องบนแปลนเพื่อดูรายละเอียด</div>';
+        return;
+      }
+      const st = STATUS_META[room.status] || STATUS_META['Pending'];
+      const zoneHtml = room.zone
+        ? '<div>โซน: <span class="px-2 py-0.5 rounded-full bg-slate-100 border border-slate-200 font-semibold text-slate-800">' + escapeHtml(room.zone) + '</span></div>'
+        : '';
+      body.innerHTML = [
+        '<div class="flex items-center justify-between gap-2 flex-wrap">',
+        '  <span class="text-sm font-bold text-slate-900">' + escapeHtml(room.code) + ' — ' + escapeHtml(room.name) + '</span>',
+        '  <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border ' + st.badge + '">' + escapeHtml(st.label) + '</span>',
+        '</div>',
+        zoneHtml,
+        '<div>แนวเสา: <strong class="text-slate-900">' + escapeHtml(room.grid || '-') + '</strong></div>',
+        '<div>เฟสงาน: <strong class="text-slate-900">' + escapeHtml(room.phase || '-') + '</strong></div>',
+        '<div class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 leading-relaxed">',
+        '  <div class="text-[11px] font-semibold text-slate-500 mb-1">เช็กลิสต์ตรวจ Clash Detection</div>',
+        '  ' + escapeHtml(room.checklist || '-'),
+        '</div>'
+      ].join('\n');
+    }
+
+    function renderRoomTable() {
+      const floor = getActiveFloor();
+      const tbody = document.getElementById('viewerTableBody');
+      const stFilter = document.getElementById('tblStatusFilter').value;
+      const rows = (floor && floor.rooms ? floor.rooms : []).filter(r =>
+        roomVisible(r) && (stFilter === 'ALL' || (r.status || 'Pending') === stFilter)
+      );
+      if (rows.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-slate-400">ไม่พบห้องตามเงื่อนไข</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.map(r => {
+        const st = STATUS_META[r.status] || STATUS_META['Pending'];
+        return [
+          '<tr data-rid="' + escapeHtml(r.id) + '" class="hover:bg-slate-50 cursor-pointer">',
+          '  <td class="py-2 px-3 whitespace-nowrap">' + escapeHtml(r.zone || '-') + '</td>',
+          '  <td class="py-2 px-3 font-semibold whitespace-nowrap">' + escapeHtml(r.code) + '</td>',
+          '  <td class="py-2 px-3 font-medium text-slate-900">' + escapeHtml(r.name) + '</td>',
+          '  <td class="py-2 px-3 text-slate-600">' + escapeHtml(r.grid || '-') + '</td>',
+          '  <td class="py-2 px-3"><span class="px-2 py-0.5 rounded-full border text-[11px] font-semibold ' + st.badge + '">' + escapeHtml(st.label) + '</span></td>',
+          '  <td class="py-2 px-3 text-slate-600">' + escapeHtml(r.checklist || '-') + '</td>',
+          '</tr>'
+        ].join('\n');
+      }).join('');
+    }
+
+    function selectRoom(id, openDrawerFlag) {
+      selectedRoomId = String(id || '');
+      renderOverlay();
+      renderDrawer();
+      if (openDrawerFlag) setDrawerOpen(true);
+    }
+
+    async function ensureFloorImg(floor) {
+      if (!floor || floor.imageData || !floor.driveFileId) return;
+      document.getElementById('viewerStatusText').textContent = 'กำลังโหลดรูปแปลน ' + floor.name + '...';
+      try {
+        const res = await runGas('getDriveImageBase64', floor.driveFileId);
+        if (res && res.dataUrl) {
+          floor.imageData = res.dataUrl;
+          if (String(getActiveFloor().id) === String(floor.id)) {
+            renderPlanImage();
+          }
+          document.getElementById('viewerStatusText').textContent = 'โหลดรูปแปลน ' + floor.name + ' สำเร็จ';
+        }
+      } catch (err) {
+        document.getElementById('viewerStatusText').textContent = 'โหลดรูปไม่สำเร็จ: ' + err.message;
+      }
+    }
+
+    function switchViewerFloor(floorId) {
+      activeFloorId = String(floorId);
+      activeZone = 'ALL';
+      const fl = getActiveFloor();
+      selectedRoomId = fl && fl.rooms && fl.rooms[0] ? String(fl.rooms[0].id) : '';
+      renderZoneChips();
+      renderPlanImage();
+      renderOverlay();
+      renderDrawer();
+      renderRoomTable();
+      if (fl && !fl.imageData && fl.driveFileId) ensureFloorImg(fl);
+    }
+
+    async function bootstrapViewer() {
+      initParams = readInitParams();
+      if (initParams.webAppUrl) {
+        const homeBtn = document.getElementById('btnViewerHome');
+        homeBtn.href = initParams.webAppUrl;
+        homeBtn.classList.remove('hidden');
+      }
+
+      document.getElementById('planImg').addEventListener('load', onImgLoad);
+      document.getElementById('viewerZoneStrip').addEventListener('click', e => {
+        const btn = e.target.closest('[data-z]');
+        if (!btn) return;
+        activeZone = btn.dataset.z || 'ALL';
+        renderZoneChips();
+        renderOverlay();
+        renderRoomTable();
+      });
+      document.getElementById('viewerTableBody').addEventListener('click', e => {
+        const tr = e.target.closest('tr[data-rid]');
+        if (tr) selectRoom(tr.dataset.rid, true);
+      });
+
+      const vp = document.getElementById('cadViewport');
+      vp.addEventListener('wheel', e => {
+        e.preventDefault();
+        setZoom(canvasZoom * (e.deltaY < 0 ? 1.12 : 0.89), e.clientX, e.clientY);
+      }, { passive: false });
+      vp.addEventListener('pointerdown', e => {
+        if (e.button === 1 || (e.button === 0 && (panTool || spaceHeld || e.target === vp || e.target.id === 'overlayLayer' || e.target.id === 'planStage'))) {
+          vp.classList.add('dragging-pan');
+          panDrag = { sx: e.clientX, sy: e.clientY, ox: canvasPanX, oy: canvasPanY };
+        }
+      });
+      window.addEventListener('pointermove', e => {
+        if (!panDrag) return;
+        canvasPanX = panDrag.ox + (e.clientX - panDrag.sx);
+        canvasPanY = panDrag.oy + (e.clientY - panDrag.sy);
+        applyTransform();
+      });
+      window.addEventListener('pointerup', () => {
+        panDrag = null;
+        vp.classList.remove('dragging-pan');
+      });
+      document.addEventListener('keydown', e => {
+        const tag = (e.target && e.target.tagName) || '';
+        const inInp = tag === 'INPUT' || tag === 'SELECT';
+        if (e.code === 'Escape') {
+          if (drawerOpen) { setDrawerOpen(false); return; }
+          if (isFullscreen) { toggleFullscreen(false); return; }
+        }
+        if (inInp) return;
+        if (e.code === 'Space') {
+          e.preventDefault();
+          if (!spaceHeld) { spaceHeld = true; togglePanTool(panTool); }
+        } else if (e.key === 'f' || e.key === 'F') {
+          e.preventDefault();
+          toggleFullscreen();
+        }
+      });
+      document.addEventListener('keyup', e => {
+        if (e.code === 'Space' && spaceHeld) { spaceHeld = false; togglePanTool(panTool); }
+      });
+      window.addEventListener('resize', fitCanvas);
+
+      document.getElementById('viewerStatusText').textContent = 'กำลังเชื่อมต่อข้อมูลแปลน...';
+      try {
+        const cat = await runGas('loadCatalog');
+        const projs = (cat && cat.projects) || [];
+        const p = projs.find(x => x.id === initParams.project) || projs[0];
+        const b = p && p.buildings ? (p.buildings.find(x => x.id === initParams.building) || p.buildings[0]) : null;
+        if (!p || !b) throw new Error('ไม่พบข้อมูลโครงการหรืออาคาร');
+
+        const ws = await runGas('loadBuildingWorkspace', p.id, b.id, initParams.floor || '');
+        projectInfo = ws.project;
+        buildingInfo = ws.building;
+        floors = Array.isArray(ws.floors) ? ws.floors : [];
+
+        const title = (projectInfo.code || '') + ' / ' + (buildingInfo.code || '');
+        document.getElementById('viewerContextLabel').textContent = title;
+        document.getElementById('fsContextLabel').textContent = title;
+
+        const flSel = document.getElementById('viewerFloorSelect');
+        flSel.innerHTML = floors.map(f => '<option value="' + escapeHtml(f.id) + '">' + escapeHtml(f.name) + ' (' + ((f.rooms && f.rooms.length) || 0) + ')</option>').join('');
+        const targetFl = floors.find(f => String(f.id) === String(initParams.floor)) || floors[0];
+        if (targetFl) {
+          flSel.value = targetFl.id;
+          switchViewerFloor(targetFl.id);
+        }
+        document.getElementById('viewerStatusText').textContent = 'โหลด ' + title + ' สำเร็จ';
+      } catch (err) {
+        document.getElementById('viewerStatusText').textContent = 'โหลดข้อมูลไม่สำเร็จ: ' + err.message;
+        document.getElementById('planPlaceholder').textContent = 'ไม่สามารถโหลดข้อมูลได้: ' + err.message;
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', bootstrapViewer);
+  </script>
+</body>
+</html>

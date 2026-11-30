@@ -10,7 +10,7 @@
  * ============================================================================
  */
 
-const APP_VERSION = 'v2.4.0';
+const APP_VERSION = 'v3.0.0';
 const SHEET_NAME_PROJECTS = 'Projects';
 const SHEET_NAME_BUILDINGS = 'Buildings';
 const SHEET_NAME_FLOORS = 'Floors';
@@ -49,19 +49,49 @@ const PROVIDER_KEY_MAP = {
   custom: 'CUSTOM_API_KEY'
 };
 
+function getSafeWebAppUrl_() {
+  try {
+    return ScriptApp.getService().getUrl() || '';
+  } catch (e) {
+    return '';
+  }
+}
+
 /**
- * จุดเริ่มต้นของ Web App — ฉีดพารามิเตอร์ Deep-Link (?project=&building=&floor=&mode=view) ลงใน index.html
+ * จุดเริ่มต้นของ Web App — แยกเสิร์ฟหน้าแบบ Hybrid (?page=viewer | ?page=report | default index)
+ * และฉีดพารามิเตอร์ Deep-Link (?project=&building=&floor=&mode=) ลงใน <meta id="gasInitParamsMeta">
  */
 function doGet(e) {
   const params = (e && e.parameter) || {};
+  const rawPage = String(params.page || '').trim().toLowerCase();
+  const rawMode = String(params.mode || '').trim().toLowerCase();
+  const projParam = String(params.project || '').trim();
+  const bldParam = String(params.building || '').trim();
+
+  let targetFile = 'index';
+  let pageTitle = 'BIM Room Highlighter & Clash Sequence Planner';
+  let resolvedPage = rawPage || ((projParam || bldParam) ? 'workspace' : 'hub');
+
+  if (rawPage === 'viewer' || rawMode === 'view') {
+    targetFile = 'page_viewer';
+    pageTitle = 'BIM Room Clash Viewer';
+    resolvedPage = 'viewer';
+  } else if (rawPage === 'report') {
+    targetFile = 'page_report';
+    pageTitle = 'BIM Clash Detection Report';
+    resolvedPage = 'report';
+  }
+
   const initParams = {
-    project: String(params.project || '').trim(),
-    building: String(params.building || '').trim(),
+    page: resolvedPage,
+    project: projParam,
+    building: bldParam,
     floor: String(params.floor || '').trim(),
-    mode: String(params.mode || '').trim()
+    mode: rawMode,
+    webAppUrl: getSafeWebAppUrl_()
   };
 
-  let html = HtmlService.createHtmlOutputFromFile('index').getContent();
+  let html = HtmlService.createHtmlOutputFromFile(targetFile).getContent();
   const safeAttr = JSON.stringify(initParams)
     .replace(/&/g, '&amp;')
     .replace(/"/g, '&quot;')
@@ -73,7 +103,7 @@ function doGet(e) {
   );
 
   return HtmlService.createHtmlOutput(html)
-    .setTitle('BIM Room Highlighter & Clash Sequence Planner')
+    .setTitle(pageTitle)
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL)
     .addMetaTag('viewport', 'width=device-width, initial-scale=1.0');
 }
@@ -225,12 +255,29 @@ function assertEditorAccess_(passcode) {
   throw new Error('AUTH_REQUIRED: กรุณาระบุรหัสผ่านผู้แก้ไข (Editor Passcode) หรือใช้บัญชีที่ได้รับอนุญาต');
 }
 
+function isEditorAuthConfigured_() {
+  const props = PropertiesService.getScriptProperties();
+  const expectedPasscode = (props.getProperty('EDITOR_PASSCODE') || '').trim();
+  const allowedRaw = (props.getProperty('ALLOWED_EDITOR_EMAILS') || '').trim();
+  return Boolean(expectedPasscode || allowedRaw);
+}
+
 /**
  * ตรวจสอบความถูกต้องของ Editor Passcode จากฝั่ง Frontend
  */
 function verifyEditorPasscode(passcode) {
   assertEditorAccess_(passcode);
-  return { ok: true, authorized: true };
+  const ss = getTargetSpreadsheet_();
+  return { ok: true, authorized: true, spreadsheetUrl: ss.getUrl() };
+}
+
+/**
+ * คืนค่า URL ของ Google Sheet หลังยืนยันสิทธิ์ผู้แก้ไขแล้ว
+ */
+function getProtectedSpreadsheetUrl(passcode) {
+  assertEditorAccess_(passcode);
+  const ss = getTargetSpreadsheet_();
+  return { ok: true, spreadsheetUrl: ss.getUrl() };
 }
 
 /**
@@ -615,12 +662,8 @@ function getServerStatus() {
 
   const ss = getTargetSpreadsheet_();
   const folder = getTargetDriveFolder_();
-  let webAppUrl = '';
-  try {
-    webAppUrl = ScriptApp.getService().getUrl() || '';
-  } catch (e) {
-    webAppUrl = '';
-  }
+  const webAppUrl = getSafeWebAppUrl_();
+  const authProtected = isEditorAuthConfigured_();
 
   return {
     ok: true,
@@ -628,8 +671,8 @@ function getServerStatus() {
     appVersion: APP_VERSION,
     requiresEditorPasscode: Boolean((props.getProperty('EDITOR_PASSCODE') || '').trim()),
     configuredProviders: configuredProviders,
-    spreadsheetUrl: ss.getUrl(),
-    folderUrl: folder.getUrl(),
+    spreadsheetUrl: authProtected ? '' : ss.getUrl(),
+    folderUrl: authProtected ? '' : folder.getUrl(),
     webAppUrl: webAppUrl,
     userEmail: getSafeUserEmail_()
   };
@@ -668,11 +711,16 @@ function loadCatalog() {
     const bid = String(row[2] || '').trim();
     if (!bid) return;
     if (!roomStatsByBld[bid]) {
-      roomStatsByBld[bid] = { total: 0, cleared: 0 };
+      roomStatsByBld[bid] = { total: 0, cleared: 0, inProgress: 0, hold: 0 };
     }
+    const st = String(row[16] || '').trim();
     roomStatsByBld[bid].total += 1;
-    if (String(row[16] || '').trim() === 'Cleared') {
+    if (st === 'Cleared') {
       roomStatsByBld[bid].cleared += 1;
+    } else if (st === 'In Progress') {
+      roomStatsByBld[bid].inProgress += 1;
+    } else if (st === 'Hold') {
+      roomStatsByBld[bid].hold += 1;
     }
   });
 
@@ -681,7 +729,7 @@ function loadCatalog() {
     const bid = String(row[0] || '').trim();
     const pid = String(row[1] || '').trim();
     if (!bid || !pid) return;
-    const stats = roomStatsByBld[bid] || { total: 0, cleared: 0 };
+    const stats = roomStatsByBld[bid] || { total: 0, cleared: 0, inProgress: 0, hold: 0 };
     const bldObj = {
       id: bid,
       projectId: pid,
@@ -694,7 +742,9 @@ function loadCatalog() {
       revision: Number(row[8]) || 1,
       floorCount: floorCountByBld[bid] || 0,
       roomCount: stats.total,
-      clearedCount: stats.cleared
+      clearedCount: stats.cleared,
+      inProgressCount: stats.inProgress,
+      holdCount: stats.hold
     };
     if (!bldByProj[pid]) bldByProj[pid] = [];
     bldByProj[pid].push(bldObj);
@@ -712,10 +762,14 @@ function loadCatalog() {
     let floorCount = 0;
     let roomCount = 0;
     let clearedCount = 0;
+    let inProgressCount = 0;
+    let holdCount = 0;
     buildings.forEach(b => {
       floorCount += b.floorCount;
       roomCount += b.roomCount;
       clearedCount += b.clearedCount;
+      inProgressCount += b.inProgressCount;
+      holdCount += b.holdCount;
     });
     projects.push({
       id: pid,
@@ -731,16 +785,19 @@ function loadCatalog() {
       buildings: buildings,
       floorCount: floorCount,
       roomCount: roomCount,
-      clearedCount: clearedCount
+      clearedCount: clearedCount,
+      inProgressCount: inProgressCount,
+      holdCount: holdCount
     });
   });
 
+  const authProtected = isEditorAuthConfigured_();
   return {
     ok: true,
     appVersion: APP_VERSION,
     projects: projects,
-    spreadsheetUrl: ss.getUrl(),
-    folderUrl: folder.getUrl()
+    spreadsheetUrl: authProtected ? '' : ss.getUrl(),
+    folderUrl: authProtected ? '' : folder.getUrl()
   };
 }
 
@@ -751,8 +808,9 @@ function loadBuildingWorkspace(projectId, buildingId, targetFloorId) {
   const ss = getTargetSpreadsheet_();
   const { projectsSheet, buildingsSheet, floorsSheet, roomsSheet } = ensureDatabaseSheets_(ss);
   const folder = getTargetDriveFolder_();
-  const spreadsheetUrl = ss.getUrl();
-  const folderUrl = folder.getUrl();
+  const authProtected = isEditorAuthConfigured_();
+  const spreadsheetUrl = authProtected ? '' : ss.getUrl();
+  const folderUrl = authProtected ? '' : folder.getUrl();
 
   const pRows = projectsSheet.getLastRow() >= 2
     ? projectsSheet.getRange(2, 1, projectsSheet.getLastRow() - 1, HEADERS_PROJECTS.length).getValues()

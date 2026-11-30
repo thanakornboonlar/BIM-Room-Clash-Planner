@@ -137,19 +137,19 @@
           BIM
         </div>
         <span id="appVersionBadge" class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
-          v2.4.0
+          v3.0.0
         </span>
 
         <!-- Shown in Hub View -->
-        <div id="hubHeaderContext" class="hidden items-center gap-2 ml-1">
+        <div id="hubHeaderContext" class="flex items-center gap-2 ml-1">
           <span class="text-xs font-semibold text-slate-800">Project Hub — โครงการทั้งหมด</span>
-          <button id="btnNavWorkspace" type="button" onclick="switchMainView('workspace')" class="px-2.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition">
+          <button id="btnNavWorkspace" type="button" onclick="switchMainView('workspace')" class="hidden px-2.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition">
             กลับหน้าแปลน →
           </button>
         </div>
 
         <!-- Shown in Workspace View -->
-        <div id="wsHeaderContext" class="flex flex-wrap items-center gap-1.5 min-w-0">
+        <div id="wsHeaderContext" class="hidden flex-wrap items-center gap-1.5 min-w-0">
           <button id="btnBackToHub" type="button" onclick="switchMainView('hub')" class="px-2 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium transition whitespace-nowrap" title="กลับหน้า Project Hub เพื่อดูทุกโครงการ">
             ← ทุกโครงการ
           </button>
@@ -180,7 +180,7 @@
         <span id="unsavedBadge" class="hidden items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 border border-amber-200 text-amber-700 whitespace-nowrap">
           ● ยังไม่บันทึก
         </span>
-        <button id="btnOpenAi" type="button" onclick="openAiModal()" class="px-2.5 py-1 rounded-md bg-violet-600 hover:bg-violet-700 text-white text-xs font-medium transition whitespace-nowrap">
+        <button id="btnOpenAi" type="button" onclick="openAiModal()" class="hidden px-2.5 py-1 rounded-md bg-violet-600 hover:bg-violet-700 text-white text-xs font-medium transition whitespace-nowrap">
           ✨ AI วิเคราะห์
         </button>
         <button id="btnGasSave" type="button" onclick="saveCurrentBuildingToCloud()" class="hidden px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition whitespace-nowrap" title="บันทึกอาคารนี้ขึ้น Google Sheets &amp; Drive (Ctrl+S)">
@@ -188,7 +188,7 @@
         </button>
 
         <!-- Grouped Share / Export Menu -->
-        <div id="btnExportMenuWrap" class="header-dd-wrap relative inline-flex">
+        <div id="btnExportMenuWrap" class="header-dd-wrap relative hidden">
           <button id="btnExportMenu" type="button" onclick="toggleHeaderMenu('menuExportDropdown', event)" class="px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium transition whitespace-nowrap">
             📤 แชร์ / ส่งออก ▾
           </button>
@@ -196,6 +196,9 @@
             <div class="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">แชร์ &amp; ฝังเว็บไซต์</div>
             <button id="btnShareLink" type="button" onclick="closeAllHeaderMenus(); openShareModal()" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 font-medium">
               🔗 ลิงก์ Viewer (ดูอย่างเดียว)
+            </button>
+            <button id="btnOpenReportMenu" type="button" onclick="closeAllHeaderMenus(); openStandaloneReportPage(activeProjectId)" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 font-medium">
+              📊 รายงานสรุป (พิมพ์ PDF)
             </button>
             <button id="btnExportSites" type="button" onclick="closeAllHeaderMenus(); openGoogleSitesExportModal()" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-emerald-50 text-emerald-700 font-semibold">
               🌐 ส่งออก / ฝัง Google Sites
@@ -247,27 +250,34 @@
   <!-- =========================================================
        VIEW 1: PROJECT HUB (MULTI-PROJECT OVERVIEW)
        ========================================================= -->
-  <section id="viewHub" class="hidden max-w-[1600px] w-full mx-auto px-4 py-5 flex-1 flex-col gap-4">
+  <section id="viewHub" class="flex max-w-[1600px] w-full mx-auto px-4 py-5 flex-1 flex-col gap-4">
     <div class="bg-white border border-slate-200 rounded-xl shadow-sm p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
       <div class="flex flex-wrap items-center gap-2 flex-1">
         <input id="hubSearchInput" type="text" placeholder="ค้นหารหัสโครงการ, ชื่อโครงการ หรือลูกค้า..." oninput="renderHub()" class="w-full sm:w-72 px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-400" />
         <div id="hubStatusFilters" class="flex items-center gap-1.5 flex-wrap"></div>
+        <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50/70 text-rose-700 text-xs font-medium cursor-pointer whitespace-nowrap">
+          <input id="hubOnlyHoldCheck" type="checkbox" onchange="renderHub()" class="rounded border-rose-300" />
+          เฉพาะที่มี Hold
+        </label>
       </div>
-      <div class="flex items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2">
+        <button id="btnHubOpenSheet" type="button" onclick="openBoundGoogleSheet()" class="hidden px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium transition whitespace-nowrap">
+          📄 เปิด Sheet
+        </button>
         <button id="btnCreateProject" type="button" onclick="openProjectModal(null)" class="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition whitespace-nowrap">
           + สร้างโครงการใหม่
         </button>
       </div>
     </div>
 
-    <div id="hubKpiGrid" class="grid grid-cols-2 md:grid-cols-4 gap-3"></div>
+    <div id="hubKpiGrid" class="grid grid-cols-2 md:grid-cols-5 gap-3"></div>
     <div id="hubProjectGrid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
   </section>
 
   <!-- =========================================================
        VIEW 2: MULTI-BUILDING WORKSPACE
        ========================================================= -->
-  <div id="viewWorkspace" class="flex-1 flex flex-col">
+  <div id="viewWorkspace" class="hidden flex-1 flex-col">
 
     <!-- Row 2: Slim Unified Floor + Zone + Canvas Action Strip -->
     <div id="workspaceActionStrip" class="bg-slate-50 border-b border-slate-200">
@@ -1121,7 +1131,7 @@
     const GAS_INITIAL_PARAMS = readJsonFromAttribute('#gasInitParamsMeta', 'content');
     const EMBEDDED_WORKSPACE_DATA = readJsonFromTextContent('#embeddedWorkspaceData');
 
-    const APP_VERSION = 'v2.4.0';
+    const APP_VERSION = 'v3.0.0';
     const IS_GAS_ENV = typeof google !== 'undefined' && google.script && google.script.run;
     const IDB_NAME = 'BimRoomHighlighterDB_v2';
     const IDB_STORE = 'workspace';
@@ -1264,9 +1274,13 @@
       const defaultFloors = createDefaultFloors();
       let roomCount = 0;
       let clearedCount = 0;
+      let inProgressCount = 0;
+      let holdCount = 0;
       defaultFloors.forEach(fl => {
         roomCount += fl.rooms.length;
         clearedCount += fl.rooms.filter(r => r.status === 'Cleared').length;
+        inProgressCount += fl.rooms.filter(r => r.status === 'In Progress').length;
+        holdCount += fl.rooms.filter(r => r.status === 'Hold').length;
       });
       const nowIso = new Date().toISOString();
       return [
@@ -1281,6 +1295,8 @@
           floorCount: defaultFloors.length,
           roomCount,
           clearedCount,
+          inProgressCount,
+          holdCount,
           buildings: [
             {
               id: 'bld_default',
@@ -1293,7 +1309,9 @@
               revision: 1,
               floorCount: defaultFloors.length,
               roomCount,
-              clearedCount
+              clearedCount,
+              inProgressCount,
+              holdCount
             }
           ]
         }
@@ -1303,7 +1321,8 @@
     /* =========================================================
        APPLICATION STATE
        ========================================================= */
-    let mainView = 'workspace'; // 'hub' | 'workspace'
+    let mainView = 'hub'; // 'hub' | 'workspace'
+    let hasLoadedWorkspace = false;
     let hubStatusFilter = 'ALL';
     let catalogProjects = createDefaultCatalog();
     let activeProjectId = 'prj_default';
@@ -1481,6 +1500,21 @@
           settingsBtn.textContent = '🔒 ▾';
         }
       }
+      const hubSheetBtn = document.getElementById('btnHubOpenSheet');
+      const wsSheetBtn = document.getElementById('btnGasOpenSheet');
+      const sheetLocked = Boolean(IS_GAS_ENV && serverRequiresEditorPasscode && !editorPasscode);
+      if (hubSheetBtn) {
+        hubSheetBtn.textContent = sheetLocked ? '🔒 เปิด Sheet' : '📄 เปิด Sheet';
+        hubSheetBtn.title = sheetLocked
+          ? 'ต้องระบุรหัสผ่านผู้แก้ไข (EDITOR_PASSCODE) ก่อนเปิด Google Sheet'
+          : 'เปิดฐานข้อมูล Google Sheet';
+      }
+      if (wsSheetBtn) {
+        wsSheetBtn.textContent = sheetLocked ? '🔒 เปิด Google Sheet' : '📄 เปิด Google Sheet';
+        wsSheetBtn.title = sheetLocked
+          ? 'ต้องระบุรหัสผ่านผู้แก้ไข (EDITOR_PASSCODE) ก่อนเปิด Google Sheet'
+          : 'เปิดฐานข้อมูล Google Sheet';
+      }
       if (!btn) return;
       if (!IS_GAS_ENV || !serverRequiresEditorPasscode || isViewerMode) {
         btn.classList.add('hidden');
@@ -1549,8 +1583,9 @@
       if (errBox) errBox.classList.add('hidden');
 
       try {
-        await apiClient.verifyEditorPasscode(code);
+        const res = await apiClient.verifyEditorPasscode(code);
         editorPasscode = code;
+        if (res && res.spreadsheetUrl) boundSheetUrl = res.spreadsheetUrl;
         try { sessionStorage.setItem(PASSCODE_SESSION_KEY, code); } catch (_) {}
         renderEditorAuthBadge();
         const modal = document.getElementById('passcodeModal');
@@ -1582,6 +1617,7 @@
       if (!IS_GAS_ENV || !serverRequiresEditorPasscode || isViewerMode) return;
       if (editorPasscode) {
         editorPasscode = '';
+        boundSheetUrl = '';
         try { sessionStorage.removeItem(PASSCODE_SESSION_KEY); } catch (_) {}
         renderEditorAuthBadge();
         showToast('ล็อกสิทธิ์แก้ไขแล้ว');
@@ -1675,6 +1711,7 @@
     const GasAdapter = {
       getServerStatus: () => runGas('getServerStatus'),
       verifyEditorPasscode: (passcode) => runGas('verifyEditorPasscode', passcode),
+      getProtectedSpreadsheetUrl: () => runGas('getProtectedSpreadsheetUrl', editorPasscode),
       checkBuildingConflict: (projectId, buildingId, expectedUpdatedAt) =>
         runGas('checkBuildingConflict', projectId, buildingId, expectedUpdatedAt || ''),
       trashPendingDriveFiles: (fileIds) => runGas('trashPendingDriveFiles', fileIds || [], editorPasscode),
@@ -1701,6 +1738,9 @@
       },
       async verifyEditorPasscode() {
         return { ok: true, authorized: true };
+      },
+      async getProtectedSpreadsheetUrl() {
+        return { ok: true, spreadsheetUrl: '' };
       },
       async checkBuildingConflict() {
         return { ok: true, conflict: false };
@@ -1851,15 +1891,19 @@
     const apiClient = IS_GAS_ENV ? GasAdapter : LocalAdapter;
 
     function recalcProjectCounts(proj) {
-      let fCount = 0, rCount = 0, cCount = 0;
+      let fCount = 0, rCount = 0, cCount = 0, pCount = 0, hCount = 0;
       (proj.buildings || []).forEach(b => {
         fCount += Number(b.floorCount) || 0;
         rCount += Number(b.roomCount) || 0;
         cCount += Number(b.clearedCount) || 0;
+        pCount += Number(b.inProgressCount) || 0;
+        hCount += Number(b.holdCount) || 0;
       });
       proj.floorCount = fCount;
       proj.roomCount = rCount;
       proj.clearedCount = cCount;
+      proj.inProgressCount = pCount;
+      proj.holdCount = hCount;
     }
 
     /* =========================================================
@@ -1975,11 +2019,53 @@
       const search = new URLSearchParams(window.location.search || '');
       const gas = GAS_INITIAL_PARAMS && typeof GAS_INITIAL_PARAMS === 'object' ? GAS_INITIAL_PARAMS : {};
       return {
+        page: String(gas.page || search.get('page') || '').trim().toLowerCase(),
         project: String(gas.project || search.get('project') || '').trim(),
         building: String(gas.building || search.get('building') || '').trim(),
         floor: String(gas.floor || search.get('floor') || '').trim(),
-        mode: String(gas.mode || search.get('mode') || '').trim()
+        mode: String(gas.mode || search.get('mode') || '').trim(),
+        webAppUrl: String(gas.webAppUrl || '').trim()
       };
+    }
+
+    function buildGasPageUrl(pageName, extraParams) {
+      const base = webAppBaseUrl || (window.location.origin + window.location.pathname);
+      const params = new URLSearchParams();
+      if (pageName) params.set('page', pageName);
+      if (extraParams && typeof extraParams === 'object') {
+        Object.keys(extraParams).forEach(k => {
+          const val = extraParams[k];
+          if (val != null && String(val).trim() !== '') {
+            params.set(k, String(val).trim());
+          }
+        });
+      }
+      const qs = params.toString();
+      return qs ? (base + '?' + qs) : base;
+    }
+
+    function openStandaloneViewerPage(projectId, buildingId, floorId) {
+      const url = buildGasPageUrl('viewer', {
+        project: projectId || activeProjectId,
+        building: buildingId || activeBuildingId,
+        floor: floorId || ''
+      });
+      if (!IS_GAS_ENV && !webAppBaseUrl) {
+        showToast('ลิงก์ Viewer แยกหน้าพร้อมใช้งานเมื่อ Deploy บน Google Apps Script: ?page=viewer');
+        return;
+      }
+      window.open(url, '_blank', 'noopener');
+    }
+
+    function openStandaloneReportPage(projectId) {
+      const url = buildGasPageUrl('report', {
+        project: projectId || activeProjectId
+      });
+      if (!IS_GAS_ENV && !webAppBaseUrl) {
+        showToast('หน้ารายงานแยก (?page=report) พร้อมใช้งานเมื่อ Deploy บน Google Apps Script');
+        return;
+      }
+      window.open(url, '_blank', 'noopener');
     }
 
     /* =========================================================
@@ -2031,6 +2117,19 @@
     /* =========================================================
        VIEW SWITCHING & PROJECT HUB
        ========================================================= */
+    function updateHubWorkspaceReturnButton() {
+      const btn = document.getElementById('btnNavWorkspace');
+      if (!btn) return;
+      const proj = getActiveProject();
+      const bld = getActiveBuilding();
+      const canReturn = Boolean(hasLoadedWorkspace && proj && bld);
+      btn.classList.toggle('hidden', !canReturn);
+      if (canReturn) {
+        const ctx = [proj.code, bld.code].filter(Boolean).join(' / ');
+        btn.textContent = ctx ? ('กลับหน้าแปลน (' + ctx + ') →') : 'กลับหน้าแปลน →';
+      }
+    }
+
     function switchMainView(view) {
       if (isViewerMode && view === 'hub') {
         showToast('อยู่ในโหมด Viewer สำหรับดูแปลนอาคารนี้เท่านั้น');
@@ -2055,13 +2154,17 @@
         wsCtx.classList.toggle('hidden', view !== 'workspace');
         wsCtx.classList.toggle('flex', view === 'workspace');
       }
+      updateHubWorkspaceReturnButton();
 
       const aiBtn = document.getElementById('btnOpenAi');
       const exportWrap = document.getElementById('btnExportMenuWrap');
       const gasSaveBtn = document.getElementById('btnGasSave');
       const unsavedEl = document.getElementById('unsavedBadge');
       if (aiBtn) aiBtn.classList.toggle('hidden', view !== 'workspace' || isViewerMode);
-      if (exportWrap) exportWrap.classList.toggle('hidden', view !== 'workspace');
+      if (exportWrap) {
+        exportWrap.classList.toggle('hidden', view !== 'workspace');
+        exportWrap.classList.toggle('inline-flex', view === 'workspace');
+      }
       if (gasSaveBtn) gasSaveBtn.classList.toggle('hidden', view !== 'workspace' || !IS_GAS_ENV || isViewerMode);
       if (unsavedEl && view !== 'workspace') {
         unsavedEl.classList.add('hidden');
@@ -2084,6 +2187,7 @@
     }
 
     function renderHub() {
+      updateHubWorkspaceReturnButton();
       const filters = ['ALL', 'Active', 'Completed', 'Archived'];
       document.getElementById('hubStatusFilters').innerHTML = filters.map(f => {
         const isAct = hubStatusFilter === f;
@@ -2094,29 +2198,34 @@
         return '<button type="button" data-action="hub-filter" data-status="' + escapeHtml(f) + '" class="' + cls + '">' + lbl + '</button>';
       }).join('');
 
-      let totalBuildings = 0, totalFloors = 0, totalRooms = 0, totalCleared = 0;
+      let totalBuildings = 0, totalFloors = 0, totalRooms = 0, totalCleared = 0, totalHold = 0;
       catalogProjects.forEach(p => {
         totalBuildings += (p.buildings || []).length;
         totalFloors += Number(p.floorCount) || 0;
         totalRooms += Number(p.roomCount) || 0;
         totalCleared += Number(p.clearedCount) || 0;
+        totalHold += Number(p.holdCount) || 0;
       });
+      const overallPct = totalRooms > 0 ? Math.round((totalCleared / totalRooms) * 100) : 0;
 
       document.getElementById('hubKpiGrid').innerHTML = [
-        { label: 'โครงการทั้งหมด', value: catalogProjects.length + ' โครงการ' },
-        { label: 'อาคารรวม', value: totalBuildings + ' อาคาร' },
-        { label: 'ชั้นแปลนรวม', value: totalFloors + ' ชั้น' },
-        { label: 'ตรวจ Clash ผ่านแล้ว', value: totalCleared + ' / ' + totalRooms + ' ห้อง' }
-      ].map(k => (
-        '<div class="bg-white border border-slate-200 rounded-xl p-3.5 shadow-sm">' +
-          '<div class="text-xs text-slate-500">' + k.label + '</div>' +
-          '<div class="text-lg font-bold text-slate-900 mt-0.5">' + k.value + '</div>' +
+        { label: 'โครงการทั้งหมด', value: catalogProjects.length + ' โครงการ', cardCls: 'bg-white border-slate-200', valCls: 'text-slate-900' },
+        { label: 'อาคารรวม', value: totalBuildings + ' อาคาร', cardCls: 'bg-white border-slate-200', valCls: 'text-slate-900' },
+        { label: 'ชั้นแปลนรวม', value: totalFloors + ' ชั้น', cardCls: 'bg-white border-slate-200', valCls: 'text-slate-900' },
+        { label: 'ตรวจ Clash ผ่านแล้ว', value: overallPct + '% (' + totalCleared + '/' + totalRooms + ')', cardCls: 'bg-white border-slate-200', valCls: 'text-emerald-700' },
+        { label: '⚠️ รายการติดปัญหา (Hold)', value: totalHold + ' จุด', cardCls: totalHold > 0 ? 'bg-rose-50 border-rose-200' : 'bg-white border-slate-200', valCls: totalHold > 0 ? 'text-rose-700' : 'text-slate-500' }
+      ].map(k => [
+        '<div class="border rounded-xl p-3.5 shadow-sm ' + k.cardCls + '">',
+        '  <div class="text-xs text-slate-500">' + k.label + '</div>',
+        '  <div class="text-lg font-bold mt-0.5 ' + k.valCls + '">' + k.value + '</div>',
         '</div>'
-      )).join('');
+      ].join('\n')).join('');
 
       const q = (document.getElementById('hubSearchInput').value || '').trim().toLowerCase();
+      const onlyHold = Boolean(document.getElementById('hubOnlyHoldCheck') && document.getElementById('hubOnlyHoldCheck').checked);
       const filtered = catalogProjects.filter(p => {
         if (hubStatusFilter !== 'ALL' && p.status !== hubStatusFilter) return false;
+        if (onlyHold && (Number(p.holdCount) || 0) === 0) return false;
         if (!q) return true;
         return (p.code + ' ' + p.name + ' ' + p.client).toLowerCase().includes(q);
       });
@@ -2130,13 +2239,20 @@
       grid.innerHTML = filtered.map(p => {
         const rTotal = Number(p.roomCount) || 0;
         const rClear = Number(p.clearedCount) || 0;
+        const rProg = Number(p.inProgressCount) || 0;
+        const rHold = Number(p.holdCount) || 0;
         const pct = rTotal > 0 ? Math.round((rClear / rTotal) * 100) : 0;
+        const pctProg = rTotal > 0 ? Math.round((rProg / rTotal) * 100) : 0;
+        const pctHold = rTotal > 0 ? Math.min(100 - pct - pctProg, Math.round((rHold / rTotal) * 100)) : 0;
         const statusCls = p.status === 'Completed'
           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
           : (p.status === 'Archived' ? 'bg-slate-100 text-slate-600 border-slate-200' : 'bg-blue-50 text-blue-700 border-blue-200');
+        const holdPill = rHold > 0
+          ? '<span class="px-2 py-0.5 rounded-full text-[10.5px] font-semibold border bg-rose-50 text-rose-700 border-rose-200 whitespace-nowrap">⚠️ Hold ' + rHold + '</span>'
+          : '<span class="px-2 py-0.5 rounded-full text-[10.5px] font-medium border bg-emerald-50 text-emerald-700 border-emerald-200 whitespace-nowrap">ไม่มี Hold</span>';
 
         const bldPills = (p.buildings || []).map(b => (
-          '<button type="button" data-action="open-building" data-project-id="' + escapeHtml(p.id) + '" data-building-id="' + escapeHtml(b.id) + '" class="px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-200 transition">' +
+          '<button type="button" data-action="open-building" data-project-id="' + escapeHtml(p.id) + '" data-building-id="' + escapeHtml(b.id) + '" class="px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 hover:bg-slate-900 hover:text-white text-slate-700 border border-slate-200 transition">' +
             escapeHtml(b.code) + ' (' + (Number(b.floorCount) || 0) + ' ชั้น)' +
           '</button>'
         )).join('');
@@ -2151,24 +2267,31 @@
           '        <h3 class="text-sm font-bold text-slate-900 truncate">' + escapeHtml(p.name) + '</h3>',
           '        <div class="text-xs text-slate-500 truncate">' + (p.client ? 'ลูกค้า: ' + escapeHtml(p.client) : 'ไม่ระบุลูกค้า') + '</div>',
           '      </div>',
-          '      <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ' + statusCls + '">',
-          '        ' + escapeHtml(p.status),
-          '      </span>',
+          '      <div class="flex flex-col items-end gap-1 shrink-0">',
+          '        <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ' + statusCls + '">',
+          '          ' + escapeHtml(p.status),
+          '        </span>',
+          '        ' + holdPill,
+          '      </div>',
           '    </div>',
           '    <div class="flex flex-wrap gap-1.5 pt-1">' + bldPills + '</div>',
           '  </div>',
           '  <div class="flex flex-col gap-2 pt-2.5 border-t border-slate-100">',
           '    <div class="flex items-center justify-between text-xs">',
           '      <span class="text-slate-500">' + (p.buildings || []).length + ' อาคาร · ' + (Number(p.floorCount) || 0) + ' ชั้น · ' + rTotal + ' ห้อง</span>',
-          '      <span class="font-semibold text-slate-800">' + pct + '% Cleared</span>',
+          '      <span class="font-semibold text-emerald-700">' + pct + '% Cleared</span>',
           '    </div>',
-          '    <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden">',
-          '      <div class="h-full rounded-full bg-emerald-500 transition-all" style="width:' + pct + '%"></div>',
+          '    <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden flex">',
+          '      <div class="h-full bg-emerald-500 transition-all" style="width:' + pct + '%"></div>',
+          '      <div class="h-full bg-blue-500 transition-all" style="width:' + Math.max(0, pctProg) + '%"></div>',
+          '      <div class="h-full bg-rose-500 transition-all" style="width:' + Math.max(0, pctHold) + '%"></div>',
           '    </div>',
-          '    <div class="flex items-center justify-between gap-2 pt-1 text-xs">',
-          '      <button type="button" data-action="edit-project" data-project-id="' + escapeHtml(p.id) + '" class="text-slate-500 hover:text-slate-900 font-medium">',
-          '        ✎ แก้ไขโครงการ',
-          '      </button>',
+          '    <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">',
+          '      <div class="flex items-center gap-2">',
+          '        <button type="button" data-action="edit-project" data-project-id="' + escapeHtml(p.id) + '" class="text-slate-500 hover:text-slate-900 font-medium">✎ แก้ไข</button>',
+          '        <button type="button" data-action="open-viewer" data-project-id="' + escapeHtml(p.id) + '" data-building-id="' + escapeHtml(firstBldId) + '" class="text-sky-700 hover:underline font-medium">👁 Viewer</button>',
+          '        <button type="button" data-action="open-report" data-project-id="' + escapeHtml(p.id) + '" class="text-emerald-700 hover:underline font-medium">📊 รายงาน</button>',
+          '      </div>',
           '      <button type="button" data-action="open-building" data-project-id="' + escapeHtml(p.id) + '" data-building-id="' + escapeHtml(firstBldId) + '" class="text-blue-600 hover:underline font-semibold">',
           '        เปิด Workspace →',
           '      </button>',
@@ -2232,6 +2355,7 @@
         if (!isViewerMode) {
           await persistWorkspaceNow();
         }
+        hasLoadedWorkspace = true;
         switchMainView('workspace');
         if (activeFl && !activeFl.imageData && activeFl.driveFileId) {
           ensureFloorImageLoaded(activeFl);
@@ -3505,6 +3629,9 @@
         const proj = getActiveProject();
         if (proj && proj.buildings && proj.buildings[0]) {
           await openProjectBuilding(proj.id, proj.buildings[0].id);
+        } else {
+          hasLoadedWorkspace = false;
+          switchMainView('hub');
         }
         showToast('ลบอาคารเรียบร้อยแล้ว');
       } catch (err) {
@@ -3523,14 +3650,11 @@
     }
 
     function refreshShareLinkUrl() {
-      const base = webAppBaseUrl || (window.location.origin + window.location.pathname);
       const readonly = document.getElementById('shareReadonlyCheck').checked;
-      const params = new URLSearchParams();
-      params.set('project', activeProjectId);
-      params.set('building', activeBuildingId);
-      params.set('floor', activeFloorId);
-      if (readonly) params.set('mode', 'view');
-      document.getElementById('shareUrlBox').value = `${base}?${params.toString()}`;
+      document.getElementById('shareUrlBox').value = buildGasPageUrl(
+        readonly ? 'viewer' : 'workspace',
+        { project: activeProjectId, building: activeBuildingId, floor: activeFloorId }
+      );
     }
 
     async function copyShareUrl() {
@@ -5033,11 +5157,61 @@
       }
     }
 
-    function openBoundGoogleSheet() {
-      if (boundSheetUrl) {
-        window.open(boundSheetUrl, '_blank');
-      } else {
-        showToast('ยังไม่พบลิงก์ Google Sheets กรุณากดบันทึกก่อน');
+    async function openBoundGoogleSheet() {
+      if (!IS_GAS_ENV) {
+        showToast('โหมดนี้ไม่ได้เชื่อมต่อ Google Sheets');
+        return;
+      }
+
+      if (serverRequiresEditorPasscode && !editorPasscode) {
+        try {
+          await ensureEditorPasscodeIfNeeded();
+        } catch (_) {
+          return;
+        }
+      }
+
+      if (!boundSheetUrl) {
+        try {
+          const res = await apiClient.getProtectedSpreadsheetUrl();
+          if (res && res.spreadsheetUrl) boundSheetUrl = res.spreadsheetUrl;
+        } catch (err) {
+          const msg = err && err.message ? err.message : String(err || '');
+          if (msg.indexOf('AUTH_REQUIRED') !== -1 && serverRequiresEditorPasscode) {
+            editorPasscode = '';
+            boundSheetUrl = '';
+            try { sessionStorage.removeItem(PASSCODE_SESSION_KEY); } catch (_) {}
+            renderEditorAuthBadge();
+            try {
+              await ensureEditorPasscodeIfNeeded();
+              if (!boundSheetUrl) {
+                const retryRes = await apiClient.getProtectedSpreadsheetUrl();
+                if (retryRes && retryRes.spreadsheetUrl) boundSheetUrl = retryRes.spreadsheetUrl;
+              }
+            } catch (_) {
+              return;
+            }
+          } else {
+            showToast(msg || 'ไม่สามารถเปิด Google Sheet ได้', 4000);
+            return;
+          }
+        }
+      }
+
+      if (!boundSheetUrl) {
+        showToast('ยังไม่พบลิงก์ Google Sheets กรุณาลองใหม่');
+        return;
+      }
+
+      const win = window.open(boundSheetUrl, '_blank', 'noopener,noreferrer');
+      if (!win) {
+        await showActionModal({
+          title: 'ยืนยันสิทธิ์เปิด Google Sheet แล้ว',
+          subtitle: 'เบราว์เซอร์บล็อกการเปิดแท็บอัตโนมัติ',
+          message: 'คลิกปุ่มด้านล่างเพื่อเปิดฐานข้อมูล Google Sheet ในแท็บใหม่',
+          detailHtml: '<a href="' + escapeHtml(boundSheetUrl) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center w-full px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">📄 เปิด Google Sheet ในแท็บใหม่ ↗</a>',
+          actions: [{ label: 'ปิด', value: 'close', variant: 'neutral' }]
+        });
       }
     }
 
@@ -5063,6 +5237,10 @@
           openProjectBuilding(btn.dataset.projectId, btn.dataset.buildingId);
         } else if (action === 'edit-project') {
           openProjectModal(btn.dataset.projectId);
+        } else if (action === 'open-viewer') {
+          openStandaloneViewerPage(btn.dataset.projectId, btn.dataset.buildingId);
+        } else if (action === 'open-report') {
+          openStandaloneReportPage(btn.dataset.projectId);
         }
       });
 
@@ -5234,6 +5412,7 @@
       imgEl.addEventListener('error', handlePlanImageError);
 
       const urlParams = getInitUrlParams();
+      if (urlParams.webAppUrl) webAppBaseUrl = urlParams.webAppUrl;
       if (urlParams.mode === 'view') {
         isViewerMode = true;
         document.getElementById('viewerModeCheckbox').checked = true;
@@ -5255,6 +5434,7 @@
         }
         activeFloorId = floors[0] ? floors[0].id : '';
         selectedRoomId = floors[0] && floors[0].rooms[0] ? String(floors[0].rooms[0].id) : null;
+        hasLoadedWorkspace = true;
         switchMainView('workspace');
         return;
       }
@@ -5262,6 +5442,8 @@
       if (IS_GAS_ENV) {
         document.getElementById('btnGasSave').classList.remove('hidden');
         document.getElementById('btnGasOpenSheet').classList.remove('hidden');
+        const hubSheetBtn = document.getElementById('btnHubOpenSheet');
+        if (hubSheetBtn) hubSheetBtn.classList.remove('hidden');
         setSaveStatus('กำลังเชื่อมต่อ Google Sheets & Drive...');
 
         try {
@@ -5295,8 +5477,15 @@
       const targetProj = catalogProjects.find(p => p.id === urlParams.project) || catalogProjects[0];
       const targetBld = (targetProj && targetProj.buildings && targetProj.buildings.find(b => b.id === urlParams.building))
         || (targetProj && targetProj.buildings && targetProj.buildings[0]);
+      if (targetProj) activeProjectId = targetProj.id;
+      if (targetBld) activeBuildingId = targetBld.id;
 
-      if (targetProj && targetBld) {
+      const wantWorkspaceDirectly = Boolean(
+        urlParams.page !== 'hub' &&
+        (urlParams.page === 'workspace' || urlParams.project || urlParams.building || isViewerMode)
+      );
+
+      if (wantWorkspaceDirectly && targetProj && targetBld) {
         await openProjectBuilding(targetProj.id, targetBld.id, urlParams.floor);
       } else {
         switchMainView('hub');
