@@ -1694,11 +1694,23 @@ function analyzeFloorWithAiServer(req) {
   let mimeType = req.mimeType || 'image/jpeg';
   let base64Data = req.imageBase64 || '';
 
-  if (!base64Data && req.driveFileId) {
-    const file = DriveApp.getFileById(req.driveFileId);
-    const blob = file.getBlob();
-    mimeType = blob.getContentType() || 'image/jpeg';
-    base64Data = Utilities.base64Encode(blob.getBytes());
+  if (req.driveFileId && (!base64Data || req.preferDriveOriginal)) {
+    try {
+      const file = DriveApp.getFileById(req.driveFileId);
+      if (!file.isTrashed()) {
+        const blob = file.getBlob();
+        const bytes = blob.getBytes();
+        const maxDriveBytes = provider === 'anthropic'
+          ? Math.round(3.5 * 1024 * 1024)
+          : Math.round(6.5 * 1024 * 1024);
+        if (!base64Data || bytes.length <= maxDriveBytes) {
+          mimeType = blob.getContentType() || 'image/jpeg';
+          base64Data = Utilities.base64Encode(bytes);
+        }
+      }
+    } catch (driveErr) {
+      if (!base64Data) throw driveErr;
+    }
   }
 
   if (!base64Data) {

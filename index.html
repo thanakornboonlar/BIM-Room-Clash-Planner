@@ -3926,6 +3926,26 @@
       return latest;
     }
 
+    async function preparePlanImageForAi(dataUrl, provider) {
+      if (!dataUrl || !dataUrl.startsWith('data:image')) return dataUrl || '';
+      const isAnthropic = String(provider || '') === 'anthropic';
+      const maxBytes = Math.round((isAnthropic ? 3.2 : 4.2) * 1024 * 1024);
+      if (estimateDataUrlBytes(dataUrl) <= maxBytes) {
+        return dataUrl;
+      }
+      const attempts = isAnthropic
+        ? [[2800, 0.90], [2400, 0.88], [2000, 0.85], [1600, 0.82]]
+        : [[3000, 0.92], [2600, 0.90], [2200, 0.88], [1800, 0.85]];
+      let latest = dataUrl;
+      for (const pair of attempts) {
+        latest = await compressDataUrl(dataUrl, pair[0], pair[1]);
+        if (estimateDataUrlBytes(latest) <= maxBytes) {
+          return latest;
+        }
+      }
+      return latest;
+    }
+
     function openGoogleSitesExportModal() {
       document.getElementById('exportModal').classList.remove('hidden');
       document.getElementById('exportModal').classList.add('flex');
@@ -4882,12 +4902,18 @@
           }
         }
 
+        const canUseDriveDirectly = Boolean(useGasProxy && floor.driveFileId);
         let base64Data = '';
         let mimeType = 'image/jpeg';
-        if (floor.imageData && floor.imageData.startsWith('data:image')) {
-          const compressedImage = await compressDataUrl(floor.imageData, 1400, 0.8);
-          base64Data = compressedImage.split(',')[1] || '';
-          mimeType = (compressedImage.split(';')[0] || '').split(':')[1] || 'image/jpeg';
+        const skipBrowserImage = Boolean(
+          canUseDriveDirectly &&
+          provider !== 'anthropic' &&
+          (!floor.imageData || estimateDataUrlBytes(floor.imageData) <= Math.round(6.5 * 1024 * 1024))
+        );
+        if (!skipBrowserImage && floor.imageData && floor.imageData.startsWith('data:image')) {
+          const preparedImage = await preparePlanImageForAi(floor.imageData, provider);
+          base64Data = preparedImage.split(',')[1] || '';
+          mimeType = (preparedImage.split(';')[0] || '').split(':')[1] || 'image/jpeg';
         }
 
         if (!useGasProxy && !base64Data) {
@@ -4907,11 +4933,12 @@
             userInstruction,
             mimeType,
             imageBase64: base64Data,
-            driveFileId: floor.driveFileId || ''
+            driveFileId: floor.driveFileId || '',
+            preferDriveOriginal: canUseDriveDirectly
           });
           aiText = (res && typeof res === 'object') ? (res.rawText || '') : String(res || '');
         } else {
-          const combinedPrompt = `${systemPrompt}\n\nคำสั่งเพิ่มเติมจากผู้ใช้: ${userInstruction}`;
+          const combinedPrompt = systemPrompt + '\n\nคำสั่งเพิ่มเติมจากผู้ใช้: ' + userInstruction;
           aiText = await callClientAiProvider({
             provider, model: selectedModel, endpointUrl, apiKey: customKey, prompt: combinedPrompt, mimeType, base64Data
           });
