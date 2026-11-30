@@ -109,6 +109,37 @@
     .room-box.selected .resize-handle {
       opacity: 1;
     }
+    .room-box.is-tiny-room {
+      border-width: 1.5px;
+      border-radius: 3px;
+    }
+    .room-box.is-tiny-room .room-label {
+      margin: 1px;
+      padding: 1px 4px;
+      font-size: 9.5px;
+      gap: 3px;
+      border-radius: 3px;
+      max-width: calc(100% - 2px);
+    }
+    .room-box.is-tiny-room.tiny-label-outside .room-label {
+      position: absolute;
+      left: 0;
+      bottom: calc(100% + 2px);
+      margin: 0;
+      max-width: 160px;
+      z-index: 35;
+    }
+    .room-box.is-tiny-room.tiny-label-outside.tiny-label-right .room-label {
+      left: auto;
+      right: 0;
+    }
+    .room-box.is-tiny-room .resize-handle {
+      width: 9px;
+      height: 9px;
+      right: -4px;
+      bottom: -4px;
+      border-width: 1.5px;
+    }
     .inspector-drawer {
       transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
     }
@@ -568,19 +599,19 @@
               <div class="grid grid-cols-4 gap-2">
                 <div>
                   <span class="block text-[10px] text-slate-400 mb-0.5">X (%)</span>
-                  <input id="inpX" type="number" step="0.5" min="0" max="98" class="w-full px-2 py-1 text-xs border border-slate-300 rounded-md" oninput="updateSelectedRoomCoord('x', this.value)" />
+                  <input id="inpX" type="number" step="0.1" min="0" max="99.5" class="w-full px-2 py-1 text-xs border border-slate-300 rounded-md" oninput="updateSelectedRoomCoord('x', this.value)" />
                 </div>
                 <div>
                   <span class="block text-[10px] text-slate-400 mb-0.5">Y (%)</span>
-                  <input id="inpY" type="number" step="0.5" min="0" max="98" class="w-full px-2 py-1 text-xs border border-slate-300 rounded-md" oninput="updateSelectedRoomCoord('y', this.value)" />
+                  <input id="inpY" type="number" step="0.1" min="0" max="99.5" class="w-full px-2 py-1 text-xs border border-slate-300 rounded-md" oninput="updateSelectedRoomCoord('y', this.value)" />
                 </div>
                 <div>
                   <span class="block text-[10px] text-slate-400 mb-0.5">กว้าง (%)</span>
-                  <input id="inpW" type="number" step="0.5" min="2" max="100" class="w-full px-2 py-1 text-xs border border-slate-300 rounded-md" oninput="updateSelectedRoomCoord('w', this.value)" />
+                  <input id="inpW" type="number" step="0.1" min="0.5" max="100" class="w-full px-2 py-1 text-xs border border-slate-300 rounded-md" oninput="updateSelectedRoomCoord('w', this.value)" />
                 </div>
                 <div>
                   <span class="block text-[10px] text-slate-400 mb-0.5">สูง (%)</span>
-                  <input id="inpH" type="number" step="0.5" min="2" max="100" class="w-full px-2 py-1 text-xs border border-slate-300 rounded-md" oninput="updateSelectedRoomCoord('h', this.value)" />
+                  <input id="inpH" type="number" step="0.1" min="0.5" max="100" class="w-full px-2 py-1 text-xs border border-slate-300 rounded-md" oninput="updateSelectedRoomCoord('h', this.value)" />
                 </div>
               </div>
             </div>
@@ -1261,10 +1292,10 @@
             status: STATUS_META[r.status] ? r.status : 'Pending',
             checklist: String(r.checklist || ''),
             color: String(r.color || '#2563eb'),
-            x: roundPct(r.x, 10, 0, 98),
-            y: roundPct(r.y, 10, 0, 98),
-            w: roundPct(r.w, 20, 2, 100),
-            h: roundPct(r.h, 15, 2, 100)
+            x: roundPct(r.x, 10, 0, 99.5),
+            y: roundPct(r.y, 10, 0, 99.5),
+            w: roundPct(r.w, 20, 0.5, 100),
+            h: roundPct(r.h, 15, 0.5, 100)
           }))
         };
       });
@@ -2933,10 +2964,14 @@
       floor.rooms.filter(roomMatchesZoneFilter).forEach(room => {
         const box = document.createElement('div');
         const isSel = String(room.id) === String(selectedRoomId);
+        const isTiny = Number(room.w) < 5 || Number(room.h) < 4.5;
         box.className = 'room-box' +
           (isSel ? ' selected' : '') +
           (isViewerMode ? ' viewer-readonly' : '') +
-          (canvasLabelDensity === 'hover' ? ' label-hover-only' : '');
+          (canvasLabelDensity === 'hover' ? ' label-hover-only' : '') +
+          (isTiny ? ' is-tiny-room' : '') +
+          (isTiny && Number(room.y) >= 3 ? ' tiny-label-outside' : '') +
+          (isTiny && Number(room.x) > 82 ? ' tiny-label-right' : '');
         box.style.left = room.x + '%';
         box.style.top = room.y + '%';
         box.style.width = room.w + '%';
@@ -3226,8 +3261,8 @@
         room.x = Math.round(Math.max(0, Math.min(100 - room.w, dragState.origX + dxPct)) * 10) / 10;
         room.y = Math.round(Math.max(0, Math.min(100 - room.h, dragState.origY + dyPct)) * 10) / 10;
       } else {
-        room.w = Math.round(Math.max(3, Math.min(100 - room.x, dragState.origW + dxPct)) * 10) / 10;
-        room.h = Math.round(Math.max(3, Math.min(100 - room.y, dragState.origH + dyPct)) * 10) / 10;
+        room.w = Math.round(Math.max(0.5, Math.min(100 - room.x, dragState.origW + dxPct)) * 10) / 10;
+        room.h = Math.round(Math.max(0.5, Math.min(100 - room.y, dragState.origH + dyPct)) * 10) / 10;
       }
 
       renderOverlayBoxes();
@@ -3391,8 +3426,8 @@
       if (isNaN(num)) return;
       if (coord === 'x') room.x = Math.round(Math.max(0, Math.min(100 - room.w, num)) * 10) / 10;
       if (coord === 'y') room.y = Math.round(Math.max(0, Math.min(100 - room.h, num)) * 10) / 10;
-      if (coord === 'w') room.w = Math.round(Math.max(2, Math.min(100 - room.x, num)) * 10) / 10;
-      if (coord === 'h') room.h = Math.round(Math.max(2, Math.min(100 - room.y, num)) * 10) / 10;
+      if (coord === 'w') room.w = Math.round(Math.max(0.5, Math.min(100 - room.x, num)) * 10) / 10;
+      if (coord === 'h') room.h = Math.round(Math.max(0.5, Math.min(100 - room.y, num)) * 10) / 10;
       const inputId = 'inp' + coord.toUpperCase();
       const inp = document.getElementById(inputId);
       if (inp && Number(inp.value) !== room[coord]) {
@@ -4637,10 +4672,10 @@
         status: STATUS_META[item.status] ? item.status : 'Pending',
         checklist: item.checklist || 'ตรวจระยะฝ้าเพดานและแนวท่อระบบ',
         color: item.color || COLOR_PRESETS[idx % COLOR_PRESETS.length],
-        x: roundPct(item.x, 10, 0, 98),
-        y: roundPct(item.y, Math.min(85, 10 + idx * 8), 0, 98),
-        w: roundPct(item.w, 20, 2, 100),
-        h: roundPct(item.h, 15, 2, 100)
+        x: roundPct(item.x, 10, 0, 99.5),
+        y: roundPct(item.y, Math.min(85, 10 + idx * 8), 0, 99.5),
+        w: roundPct(item.w, 20, 0.5, 100),
+        h: roundPct(item.h, 15, 0.5, 100)
       }));
     }
 

@@ -77,6 +77,30 @@
     .room-box.label-hover-only.selected .room-label {
       opacity: 1;
     }
+    .room-box.is-tiny-room {
+      border-width: 1.5px;
+      border-radius: 3px;
+    }
+    .room-box.is-tiny-room .room-label {
+      margin: 1px;
+      padding: 1px 4px;
+      font-size: 9.5px;
+      gap: 3px;
+      border-radius: 3px;
+      max-width: calc(100% - 2px);
+    }
+    .room-box.is-tiny-room.tiny-label-outside .room-label {
+      position: absolute;
+      left: 0;
+      bottom: calc(100% + 2px);
+      margin: 0;
+      max-width: 160px;
+      z-index: 35;
+    }
+    .room-box.is-tiny-room.tiny-label-outside.tiny-label-right .room-label {
+      left: auto;
+      right: 0;
+    }
     .inspector-drawer {
       transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
     }
@@ -493,8 +517,14 @@
 
       visible.forEach(room => {
         const isSel = String(room.id) === String(selectedRoomId);
+        const isTiny = Number(room.w) < 5 || Number(room.h) < 4.5;
         const box = document.createElement('div');
-        box.className = 'room-box' + (isSel ? ' selected' : '') + (labelDensity === 'hover' ? ' label-hover-only' : '');
+        box.className = 'room-box' +
+          (isSel ? ' selected' : '') +
+          (labelDensity === 'hover' ? ' label-hover-only' : '') +
+          (isTiny ? ' is-tiny-room' : '') +
+          (isTiny && Number(room.y) >= 3 ? ' tiny-label-outside' : '') +
+          (isTiny && Number(room.x) > 82 ? ' tiny-label-right' : '');
         box.style.left = room.x + '%';
         box.style.top = room.y + '%';
         box.style.width = room.w + '%';
