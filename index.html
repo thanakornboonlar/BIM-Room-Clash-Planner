@@ -362,7 +362,7 @@
         </div>
 
         <!-- Right: Room & Canvas Primary Actions -->
-        <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+        <div class="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
           <button id="btnAddRoom" type="button" onclick="addNewRoom()" class="px-2.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition whitespace-nowrap">
             + เพิ่มห้อง
           </button>
@@ -1135,6 +1135,462 @@
   <!-- Inert Embedded Workspace JSON Store -->
   <div id="embeddedWorkspaceData" class="hidden" aria-hidden="true"></div>
 
+<!-- ROOM_DISPLAY_START -->
+<style>
+  .shape-box { border:0!important; background:transparent!important; box-shadow:none!important; pointer-events:none!important; }
+  .shape-box > svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+  .shape-box polygon { pointer-events:visiblePainted; cursor:move; }
+  .shape-box .room-label { pointer-events:auto; position:relative; width:max-content; max-width:220px; }
+  .vertex-handle { position:absolute; width:12px; height:12px; border:2px solid white; border-radius:50%; background:#4338ca; transform:translate(-50%,-50%); pointer-events:auto; cursor:crosshair; touch-action:none; }
+</style>
+<script>
+  function createRoomShape(room, points, selected, alpha) {
+    const b = RoomCore.bounds([points]);
+    // A vertex can temporarily collapse a part while dragging; final validation rejects it.
+    b.w=Math.max(.001,b.w);b.h=Math.max(.001,b.h);
+    const box = document.createElement('div');
+    box.className = 'room-box shape-box' + (selected ? ' selected' : '');
+    Object.assign(box.style, {left:b.x+'%', top:b.y+'%', width:b.w+'%', height:b.h+'%'});
+    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 100 100'); svg.setAttribute('preserveAspectRatio','none');
+    const poly = document.createElementNS(svg.namespaceURI,'polygon');
+    poly.setAttribute('points',points.map(p => ((p.x-b.x)/b.w*100)+','+((p.y-b.y)/b.h*100)).join(' '));
+    poly.setAttribute('fill',hexToRgba(room.color || '#2563eb',alpha));
+    poly.setAttribute('stroke',room.color || '#2563eb'); poly.setAttribute('stroke-width',selected?'3':'1.8');
+    poly.setAttribute('vector-effect','non-scaling-stroke'); svg.appendChild(poly); box.appendChild(svg);
+    box.title = room.code + ': ' + room.name;
+    return {box, b};
+  }
+  function renderPolygonRooms(layer, room, isSel, alpha, readOnly, select, drag, options) {
+    options=options || {};
+    (room.polygons || []).forEach((points, partIndex) => {
+      const shape = createRoomShape(room,points,isSel,alpha), box=shape.box, b=shape.b;
+      if(readOnly)box.querySelector('polygon').style.cursor='pointer';
+      const label=document.createElement('div'); label.className='room-label'; label.style.backgroundColor=room.color || '#2563eb';
+      if(options.density==='hover')box.classList.add('label-hover-only');
+      const prefix=options.zonePrefix ? options.zonePrefix+' · ' : '';
+      const dot=document.createElement('span');dot.className='w-2 h-2 rounded-full shrink-0 border border-white/80';dot.style.backgroundColor=(STATUS_META[room.status] || STATUS_META.Pending).dot;label.appendChild(dot);
+      const text=document.createElement('span');text.textContent=prefix+room.code + (partIndex ? ' · ส่วน '+(partIndex+1) : options.density==='compact'?'':': '+room.name);label.appendChild(text);box.appendChild(label);
+      if (readOnly) box.addEventListener('click',()=>select(room.id,true));
+      else {
+        box.addEventListener('pointerdown',e=>{ if(e.button===0 && !canvasPanTool && !canvasSpaceHeld && !polygonDraft) drag(e,room.id,'move'); });
+        if(isSel) points.forEach((p,vertexIndex)=>{
+          const h=document.createElement('div'); h.className='vertex-handle'; h.title='ลากจุดขอบเขต';
+          h.style.left=(p.x-b.x)/b.w*100+'%'; h.style.top=(p.y-b.y)/b.h*100+'%';
+          h.addEventListener('pointerdown',e=>{if(e.button===0 && !canvasPanTool && !canvasSpaceHeld && !polygonDraft) drag(e,room.id,'vertex',{partIndex,vertexIndex});});
+          box.appendChild(h);
+        });
+      }
+      layer.appendChild(box);
+    });
+  }
+</script>
+<!-- ROOM_DISPLAY_END -->
+<!-- ROOM_FEATURES_START -->
+<style>
+  .shape-box { border:0!important; background:transparent!important; box-shadow:none!important; pointer-events:none!important; }
+  .shape-box > svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+  .shape-box polygon { pointer-events:visiblePainted; cursor:move; }
+  .shape-box .room-label { pointer-events:auto; position:relative; width:max-content; max-width:220px; }
+  .vertex-handle { position:absolute; width:12px; height:12px; border:2px solid white; border-radius:50%; background:#4338ca; transform:translate(-50%,-50%); pointer-events:auto; cursor:crosshair; touch-action:none; }
+  .feature-button { padding:5px 9px; border:1px solid #cbd5e1; border-radius:7px; background:white; font-size:12px; color:#334155; }
+  .feature-button:disabled { opacity:.4; cursor:not-allowed; }
+  .feature-button.primary { background:#4f46e5; border-color:#4f46e5; color:white; }
+  #toast { z-index:100; }
+  .feature-input { width:100%; min-width:0; border:1px solid #cbd5e1; border-radius:6px; padding:6px; font-size:12px; background:white; }
+  .check-card { padding:9px; border:1px solid #e2e8f0; border-radius:8px; background:#f8fafc; display:grid; gap:7px; }
+  .inspection-readonly { white-space:pre-wrap; overflow-wrap:anywhere; font-size:11px; line-height:1.65; }
+  #aiReviewModal { position:fixed; inset:0; z-index:80; padding:12px; background:#0f172a99; align-items:center; justify-content:center; }
+  #aiReviewModal.hidden { display:none; }
+  .review-dialog { background:white; border-radius:14px; width:min(1450px,100%); max-height:94dvh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 20px 60px #0004; }
+  .review-body { display:grid; grid-template-columns:minmax(0,1fr) minmax(260px,350px); min-height:0; overflow:auto; }
+  .review-plan { padding:10px; background:#f1f5f9; overflow:auto; min-height:230px; max-height:68dvh; }
+  .review-detail { padding:12px; display:grid; gap:8px; align-content:start; overflow:auto; min-width:0; max-height:68dvh; }
+  .review-heading { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; padding:12px; border-bottom:1px solid #e2e8f0; }
+  .review-footer { display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:12px; border-top:1px solid #e2e8f0; }
+  .review-list { display:flex; gap:6px; overflow-x:auto; max-width:100%; padding:8px 12px; flex-shrink:0; }
+  #polygonDraftBar { padding:8px 12px; background:#eef2ff; color:#312e81; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  #polygonDraftBar[hidden] { display:none; }
+  @media(max-width:760px) {
+    .review-body { grid-template-columns:minmax(0,1fr); }
+    .review-plan { max-height:36dvh; }
+    .review-detail { max-height:none; }
+    #aiReviewModal { padding:5px; }
+  }
+</style>
+<div id="aiReviewModal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="aiReviewTitle">
+  <div class="review-dialog">
+    <div class="review-heading"><div><strong id="aiReviewTitle">ตรวจทานห้องจาก AI ก่อนนำเข้า</strong><div id="aiReviewSummary" class="text-xs text-slate-500"></div></div><button class="feature-button" onclick="closeAiReview()">ยกเลิก</button></div>
+    <div id="aiReviewList" class="review-list"></div>
+    <div class="review-body"><div class="review-plan"><div class="flex flex-wrap gap-2 mb-2"><button class="feature-button" onclick="renderAiReviewPlan(false)">ดูทั้งแปลน</button><button class="feature-button" onclick="renderAiReviewPlan(true)">ขยายห้องที่เลือก</button><span class="text-xs text-slate-500">ฟ้า = ป้ายชื่อ · ดำ = ปลาย Leader (เมื่อ AI ระบุ)</span></div><div id="aiReviewPlan"></div></div><div id="aiReviewDetail" class="review-detail"></div></div>
+    <div class="review-footer"><div class="flex-1 min-w-0"><label id="aiReviewReplaceLabel" class="text-xs text-rose-700"><input id="aiReviewReplaceAck" type="checkbox" onchange="updateAiReviewImportButton()"> <span id="aiReviewReplaceText"></span></label><div id="aiReviewError" class="text-xs text-rose-700" role="status"></div></div><button id="btnCommitAiReview" class="feature-button primary" onclick="commitAiReview()" disabled>นำเข้าห้องที่ยืนยัน</button></div>
+  </div>
+</div>
+<script>
+  let polygonDraft = null;
+  let aiReviewState = null;
+  let aiReviewReturnFocus = null;
+  const CHECK_LABELS = { Pending:'รอตรวจ', Passed:'ผ่าน', Issue:'พบปัญหา', NA:'ไม่เกี่ยวข้อง' };
+
+  function roomInspectionHtml(room) {
+    const s = RoomCore.summary(room);
+    return s ? '<div class="inspection-readonly border-t border-slate-200 mt-2 pt-2">' + escapeHtml(s) + '</div>' : '';
+  }
+  function invalidateRoomReview(room) {
+    room.review = RoomCore.review(room.review);
+    room.review.status = 'unreviewed';
+    room.review.reviewedAt = '';
+    if (room.status === 'Cleared') room.status = 'Pending';
+    (room.checkItems || []).forEach(c => { c.status = 'Pending'; });
+  }
+  function applyRoomBounds(room, next) {
+    const old = { x:room.x, y:room.y, w:room.w, h:room.h };
+    if ((room.polygons || []).length) room.polygons = RoomCore.transform(room.polygons, old, next);
+    Object.assign(room, next);
+  }
+  function renderRoomFeatureInspector(room) {
+    const host=document.getElementById('roomFeatureInspector'); if(!host) return;
+    const parts=room.polygons || [];
+    host.innerHTML='<details open><summary class="font-semibold cursor-pointer">ขอบเขตห้อง · '+(parts.length ? parts.length+' ส่วน' : 'สี่เหลี่ยม')+'</summary><div class="flex flex-wrap gap-1 mt-2"><button type="button" class="feature-button" onclick="beginPolygonDrawing(false)">วาดขอบเขตใหม่</button><button type="button" class="feature-button" onclick="beginPolygonDrawing(true)">+ เพิ่มส่วนของห้องนี้</button></div><div class="text-[11px] text-slate-500 mt-1">ลากจุดสีม่วงเพื่อปรับผนัง · พิกัดด้านล่างปรับทั้งห้อง</div>'+parts.map((p,i)=>'<button type="button" class="feature-button mt-1" onclick="removePolygonPart('+i+')">ลบส่วน '+(i+1)+'</button>').join('')+'</details>'+
+      '<details open class="border-t pt-2"><summary class="font-semibold cursor-pointer">รายการตรวจ · '+(room.checkItems || []).filter(c=>c.status==='Passed'||c.status==='NA').length+'/'+(room.checkItems || []).length+'</summary><div id="roomCheckItems" class="grid gap-2 mt-2"></div><div class="flex flex-wrap gap-1 mt-2"><button type="button" class="feature-button" onclick="addRoomCheck()">+ เพิ่มข้อ</button><button type="button" class="feature-button" onclick="convertLegacyChecklist()">แปลงจากบันทึกเดิม</button></div><div class="text-[11px] text-slate-500 mt-1">ผ่าน/ไม่เกี่ยวข้องต้องมีผลตรวจหรือหลักฐาน จึงปิดห้องได้</div></details>';
+    const reviewBar=document.createElement('div');reviewBar.className='flex flex-wrap items-center gap-2 text-xs text-slate-600';
+    const state=RoomCore.review(room.review);reviewBar.textContent='ขอบเขต: '+(state.status==='verified'?'ยืนยันแล้ว':'รอตรวจยืนยัน');
+    const verify=document.createElement('button');verify.type='button';verify.className='feature-button';verify.textContent='ยืนยันขอบเขตนี้';verify.onclick=()=>{
+      if(isViewerMode)return;room.review=RoomCore.review(room.review);room.review.status='verified';room.review.reviewedAt=new Date().toISOString();refreshRoomChecks();
+    };reviewBar.appendChild(verify);host.firstElementChild.appendChild(reviewBar);
+    renderRoomChecks(room);
+  }
+  function renderRoomChecks(room) {
+    const host=document.getElementById('roomCheckItems'); if(!host) return;
+    host.innerHTML='';
+    (room.checkItems || []).forEach((item,index)=>{
+      const card=document.createElement('div');card.className='check-card';
+      const input=(label,field,type)=>{
+        const wrap=document.createElement('label');wrap.className='grid gap-1 text-[11px] text-slate-600';wrap.textContent=label;
+        const el=document.createElement(type==='textarea'?'textarea':'input');el.className='feature-input';
+        if(type!=='textarea')el.type=type || 'text';else el.rows=2;
+        el.value=item[field] || '';el.maxLength=field==='assignee'?200:field==='text'?2000:field==='evidence'?2000:4000;
+        el.addEventListener(type==='date'?'change':'input',()=>updateRoomCheck(index,field,el.value));wrap.appendChild(el);card.appendChild(wrap);
+      };
+      input('รายการตรวจ','text','textarea');
+      const select=document.createElement('select');select.className='feature-input';select.setAttribute('aria-label','ผลตรวจข้อ '+(index+1));
+      Object.keys(CHECK_LABELS).forEach(k=>{const opt=document.createElement('option');opt.value=k;opt.textContent=CHECK_LABELS[k];select.appendChild(opt);});select.value=item.status;
+      select.addEventListener('change',()=>{updateRoomCheck(index,'status',select.value);select.value=getSelectedRoom().checkItems[index].status;});card.appendChild(select);
+      input('ผู้รับผิดชอบ','assignee');input('ครบกำหนด','dueDate','date');input('ผลตรวจ / รายละเอียดปัญหา','note','textarea');input('หลักฐาน (ลิงก์หรือเลขอ้างอิง)','evidence');
+      const link=RoomCore.safeUrl(item.evidence); const a=document.createElement('a');a.href=link || '#';a.hidden=!link;a.target='_blank';a.rel='noopener noreferrer';a.textContent='เปิดหลักฐาน';a.className='check-evidence-link text-xs text-indigo-700 underline';card.appendChild(a);
+      const remove=document.createElement('button');remove.type='button';remove.className='feature-button text-rose-700';remove.textContent='ลบข้อนี้';remove.onclick=()=>{room.checkItems.splice(index,1);room.status=RoomCore.status(room);refreshRoomChecks();};card.appendChild(remove);host.appendChild(card);
+    });
+  }
+  function refreshRoomChecks(rebuild=true) {
+    const room=getSelectedRoom();
+    if(rebuild)renderInspector();
+    else {
+      document.getElementById('inpStatus').value=room.status;
+      const summary=document.querySelector('#roomFeatureInspector details:last-of-type summary');
+      if(summary)summary.textContent='รายการตรวจ · '+room.checkItems.filter(c=>c.status==='Passed'||c.status==='NA').length+'/'+room.checkItems.length;
+      document.querySelectorAll('#roomCheckItems .check-evidence-link').forEach((a,i)=>{const link=RoomCore.safeUrl(room.checkItems[i].evidence);a.href=link || '#';a.hidden=!link;});
+    }
+    renderOverlayBoxes();renderTable();renderZoneSummaryAndFilters();scheduleAutoSave();
+  }
+  function addRoomCheck() {
+    if(isViewerMode)return;const room=getSelectedRoom();if(!room)return;
+    if((room.checkItems || []).length>=200){showToast('ห้องหนึ่งมีรายการตรวจได้ไม่เกิน 200 ข้อ');return;}
+    room.checkItems=room.checkItems || [];room.checkItems.push({id:makeUniqueId('check'),text:'',status:'Pending',assignee:'',dueDate:'',note:'',evidence:'',updatedAt:new Date().toISOString()});
+    room.status=RoomCore.status(room);refreshRoomChecks();
+  }
+  function updateRoomCheck(index,field,value) {
+    if(isViewerMode)return;const room=getSelectedRoom();if(!room || !room.checkItems[index])return;
+    const item={...room.checkItems[index],[field]:value,updatedAt:new Date().toISOString()};
+    if((item.status==='Passed'||item.status==='NA') && !(item.note.trim()||item.evidence.trim())) {showToast('กรอกผลตรวจหรือหลักฐานก่อนเลือกผ่าน / ไม่เกี่ยวข้อง',3500);return;}
+    try{room.checkItems[index]=RoomCore.items([item])[0];room.status=RoomCore.status(room);refreshRoomChecks(false);}catch(err){showToast(err.message,3500);renderInspector();}
+  }
+  function convertLegacyChecklist() {
+    if(isViewerMode)return;const room=getSelectedRoom();if(!room)return;
+    const lines=String(room.checklist || '').split(/\n|;/).map(s=>s.trim()).filter(Boolean);
+    room.checkItems=room.checkItems || [];
+    const additions=lines.filter(s=>!room.checkItems.some(c=>c.text===s));
+    if(room.checkItems.length+additions.length>200){showToast('รายการรวมเกิน 200 ข้อ กรุณาลดบันทึกที่จะแปลง');return;}
+    additions.forEach(s=>room.checkItems.push({id:makeUniqueId('check'),text:s,status:'Pending',assignee:'',dueDate:'',note:'',evidence:'',updatedAt:new Date().toISOString()}));
+    room.status=RoomCore.status(room);refreshRoomChecks();
+  }
+  function beginPolygonDrawing(append,newRoom) {
+    if(isViewerMode)return;const floor=getActiveFloor(),room=newRoom?null:getSelectedRoom();if(!floor)return;
+    if(!newRoom&&!room){showToast('เลือกห้องก่อนวาดขอบเขต');return;}
+    polygonDraft={floorId:floor.id,roomId:room?room.id:null,append:!!append,points:[]};
+    showHighlights=true;setInspectorDrawerOpen(false);renderOverlayBoxes();renderPolygonDraft();
+  }
+  function cancelPolygonDrawing() {polygonDraft=null;renderOverlayBoxes();renderPolygonDraft();}
+  function undoPolygonPoint() {if(polygonDraft){polygonDraft.points.pop();renderPolygonDraft();}}
+  function renderPolygonDraft() {
+    const bar=document.getElementById('polygonDraftBar');if(!bar)return;bar.hidden=!polygonDraft;
+    const old=document.getElementById('polygonDraftSvg');if(old)old.remove();
+    if(!polygonDraft)return;
+    bar.querySelector('span').textContent='คลิกตามแนวผนัง '+polygonDraft.points.length+' จุด · อย่างน้อย 3 จุด';
+    const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.id='polygonDraftSvg';svg.setAttribute('viewBox','0 0 100 100');svg.setAttribute('preserveAspectRatio','none');
+    Object.assign(svg.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',zIndex:'40'});
+    const line=document.createElementNS(svg.namespaceURI,'polyline');line.setAttribute('points',polygonDraft.points.map(p=>p.x+','+p.y).join(' '));line.setAttribute('fill','#4f46e522');line.setAttribute('stroke','#4f46e5');line.setAttribute('stroke-width','2');line.setAttribute('vector-effect','non-scaling-stroke');svg.appendChild(line);
+    polygonDraft.points.forEach(p=>{const c=document.createElementNS(svg.namespaceURI,'circle');c.setAttribute('cx',p.x);c.setAttribute('cy',p.y);c.setAttribute('r','.35');c.setAttribute('fill','#4338ca');svg.appendChild(c);});document.getElementById('overlayLayer').appendChild(svg);
+  }
+  function finishPolygonDrawing() {
+    if(!polygonDraft || isViewerMode)return;
+    try{
+      const p=RoomCore.ring(polygonDraft.points),floor=getActiveFloor();if(String(floor.id)!==String(polygonDraft.floorId))throw new Error('ชั้นที่กำลังวาดเปลี่ยนแล้ว');
+      let room=floor.rooms.find(r=>String(r.id)===String(polygonDraft.roomId));
+      if(!room){if(polygonDraft.roomId)throw new Error('ห้องที่กำลังวาดถูกลบแล้ว');addNewRoom();room=getSelectedRoom();room.polygons=[];}
+      const prev=polygonDraft.append?RoomCore.parts(room):[];
+      room.polygons=RoomCore.polygons(prev.concat([p]));Object.assign(room,RoomCore.bounds(room.polygons));invalidateRoomReview(room);
+      selectedRoomId=room.id;polygonDraft=null;renderAll();renderPolygonDraft();setInspectorDrawerOpen(true);scheduleAutoSave();
+    }catch(err){showToast(err.message,4000);}
+  }
+  async function removePolygonPart(index) {
+    if(isViewerMode)return;const room=getSelectedRoom();if(!room)return;
+    if(room.polygons.length===1){showToast('ต้องมีอย่างน้อยหนึ่งส่วน ใช้ “วาดขอบเขตใหม่” เพื่อเปลี่ยนรูปทรง');return;}
+    room.polygons.splice(index,1);Object.assign(room,RoomCore.bounds(room.polygons));invalidateRoomReview(room);renderAll();scheduleAutoSave();
+  }
+  function setupRoomFeatureUi() {
+    const add=document.getElementById('btnAddRoom');
+    if(add&&!document.getElementById('btnDrawPolygon')){const b=document.createElement('button');b.id='btnDrawPolygon';b.className='feature-button';b.textContent='+ วาดขอบเขต';b.onclick=()=>beginPolygonDrawing(false,true);add.after(b);}
+    const canvas=document.getElementById('planStage');
+    if(canvas&&!canvas.dataset.polygonBound){
+      canvas.dataset.polygonBound='1';const bar=document.createElement('div');bar.id='polygonDraftBar';bar.hidden=true;
+      bar.innerHTML='<span class="text-xs flex-1"></span><button class="feature-button" onclick="undoPolygonPoint()">ย้อนจุด</button><button class="feature-button" onclick="finishPolygonDrawing()">จบขอบเขต</button><button class="feature-button" onclick="cancelPolygonDrawing()">ยกเลิก</button>';
+      document.getElementById('cadViewport').before(bar);
+      canvas.addEventListener('pointerdown',e=>{
+        if(!polygonDraft||canvasPanTool||canvasSpaceHeld||e.button!==0)return;e.preventDefault();e.stopImmediatePropagation();
+        const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*100,y=(e.clientY-r.top)/r.height*100;
+        if(x>=0&&x<=100&&y>=0&&y<=100){polygonDraft.points.push({x:Math.round(x*1000)/1000,y:Math.round(y*1000)/1000});renderPolygonDraft();}
+      },true);
+    }
+    const f=document.getElementById('inpChecklist');if(f&&!document.getElementById('roomFeatureInspector')){
+      const host=document.createElement('div');host.id='roomFeatureInspector';host.className='grid gap-3 border-t border-slate-200 pt-3';f.parentElement.after(host);
+    }
+  }
+  function openAiReview(rooms,floor,replaceMode,context) {
+    if(isViewerMode)return;
+    aiReviewReturnFocus=document.activeElement;
+    aiReviewState={rooms:JSON.parse(JSON.stringify(rooms)),selected:0,included:new Set(),floorId:floor.id,
+      projectId:context?context.projectId:activeProjectId,buildingId:context?context.buildingId:activeBuildingId,
+      snapshot:context?context.snapshot:JSON.stringify(floor.rooms),replaceMode:!!replaceMode,image:floor.imageData || '',focus:false};
+    closeAiModal();const modal=document.getElementById('aiReviewModal');modal.classList.remove('hidden');modal.style.display='flex';
+    document.getElementById('aiReviewReplaceAck').checked=false;
+    const needsAck=replaceMode&&floor.rooms.length>0;document.getElementById('aiReviewReplaceLabel').hidden=!needsAck;
+    document.getElementById('aiReviewReplaceText').textContent='แทนที่ห้องเดิม '+floor.rooms.length+' ห้อง ด้วยเฉพาะห้องที่เลือก';
+    document.getElementById('aiReviewError').textContent='';renderAiReview();modal.querySelector('button').focus();
+  }
+  function closeAiReview() {
+    aiReviewState=null;const modal=document.getElementById('aiReviewModal');modal.classList.add('hidden');modal.style.display='none';
+    if(aiReviewReturnFocus&&aiReviewReturnFocus.isConnected)aiReviewReturnFocus.focus();
+  }
+  function updateAiReviewImportButton() {
+    const s=aiReviewState;if(!s)return;const target=floors.find(f=>String(f.id)===String(s.floorId));
+    const ack=!s.replaceMode||!target||!target.rooms.length||document.getElementById('aiReviewReplaceAck').checked;
+    const btn=document.getElementById('btnCommitAiReview');btn.disabled=!s.included.size||!ack;
+    btn.textContent='นำเข้าห้องที่ยืนยัน ('+s.included.size+')';
+    document.getElementById('aiReviewSummary').textContent='ยืนยันและเลือก '+s.included.size+' / '+s.rooms.length+' ห้อง · ผล AI ยังไม่ใช่ผลตรวจ Clash';
+  }
+  function renderAiReview() {
+    const s=aiReviewState;if(!s)return;
+    const list=document.getElementById('aiReviewList');list.innerHTML='';
+    s.rooms.forEach((r,i)=>{const b=document.createElement('button');b.className='feature-button whitespace-nowrap'+(i===s.selected?' bg-indigo-100':'');b.textContent=(s.included.has(i)?'✓ ':'')+r.code+' '+r.name;b.onclick=()=>{s.selected=i;renderAiReview();};list.appendChild(b);});
+    const room=s.rooms[s.selected],host=document.getElementById('aiReviewDetail');host.innerHTML='';
+    const status=document.createElement('strong');status.id='aiReviewCurrentStatus';status.className='text-xs';status.textContent=room.review.status==='verified'?'ยืนยันแล้ว':room.review.status==='unclear'?'อ่านไม่ชัดเจน':'รอตรวจทาน';host.appendChild(status);
+    const field=(label,key,val,handler,type)=>{const wrap=document.createElement('label');wrap.className='grid gap-1 text-xs';wrap.textContent=label;const el=document.createElement(type==='textarea'?'textarea':'input');el.className='feature-input';if(type==='number'){el.type='number';el.step='.1';}el.value=val;el.addEventListener('change',()=>handler(el.value));wrap.appendChild(el);host.appendChild(wrap);};
+    ['code','name','zone','grid'].forEach(k=>field({code:'รหัสห้อง',name:'ชื่อห้อง',zone:'โซน',grid:'แนวเสา'}[k],k,room[k],v=>{room[k]=v;unverifyAiCandidate();refreshAiReviewAfterEdit();}));
+    ['x','y','w','h'].forEach(k=>field(k.toUpperCase()+' (%)',k,room[k],v=>{
+      const next={x:room.x,y:room.y,w:room.w,h:room.h,[k]:Number(v)};
+      if(!Number.isFinite(next[k])||next.x<0||next.y<0||next.w<=0||next.h<=0||next.x+next.w>100||next.y+next.h>100){showToast('พิกัดต้องอยู่ภายในภาพและมีขนาดมากกว่า 0');renderAiReview();return;}
+      try{applyRoomBounds(room,next);unverifyAiCandidate();refreshAiReviewAfterEdit();}catch(err){showToast(err.message,4000);renderAiReview();}
+    },'number'));
+    field('หลักฐานการอ่านป้าย / การตาม Leader','evidence',room.review.evidence,v=>{room.review.evidence=v;unverifyAiCandidate();refreshAiReviewAfterEdit();},'textarea');
+    const details=document.createElement('details');const summary=document.createElement('summary');summary.textContent='ขอบเขตหลายเหลี่ยม ('+(room.polygons || []).length+' ส่วน)';details.appendChild(summary);
+    const polygonInput=document.createElement('textarea');polygonInput.className='feature-input';polygonInput.rows=4;polygonInput.value=JSON.stringify(room.polygons || []);polygonInput.setAttribute('aria-label','พิกัด Polygon ของห้อง AI');
+    polygonInput.onchange=()=>{try{room.polygons=RoomCore.polygons(JSON.parse(polygonInput.value));if(room.polygons.length)Object.assign(room,RoomCore.bounds(room.polygons));unverifyAiCandidate();refreshAiReviewAfterEdit();}catch(err){showToast(err.message,4000);polygonInput.value=JSON.stringify(room.polygons);}};details.appendChild(polygonInput);host.appendChild(details);
+    const note=document.createElement('div');note.className='text-xs text-slate-600 whitespace-pre-wrap';note.textContent=room.checklist || '';host.appendChild(note);
+    ['ยืนยันห้องนี้และเลือกนำเข้า','อ่านไม่ชัดเจน / ข้าม'].forEach((label,i)=>{const b=document.createElement('button');b.className='feature-button';b.textContent=label;b.onclick=()=>{if(!i&&(!String(room.code).trim()||!String(room.name).trim())){showToast('ระบุรหัสและชื่อห้องก่อนยืนยัน');return;}room.review.status=i?'unclear':'verified';room.review.reviewedAt=i?'':new Date().toISOString();if(i)s.included.delete(s.selected);else s.included.add(s.selected);renderAiReview();};host.appendChild(b);});
+    if(s.included.has(s.selected)){const b=document.createElement('button');b.className='feature-button';b.textContent='เอาออกจากรายการนำเข้า';b.onclick=()=>{s.included.delete(s.selected);renderAiReview();};host.appendChild(b);}
+    renderAiReviewPlan(s.focus);updateAiReviewImportButton();
+  }
+  function unverifyAiCandidate(){const s=aiReviewState;if(!s)return;s.rooms[s.selected].review.status='unreviewed';s.rooms[s.selected].review.reviewedAt='';s.included.delete(s.selected);}
+  function refreshAiReviewAfterEdit() {
+    const s=aiReviewState;if(!s)return;
+    document.getElementById('aiReviewCurrentStatus').textContent='รอตรวจทาน';
+    document.querySelectorAll('#aiReviewList button').forEach((b,i)=>{const r=s.rooms[i];b.textContent=(s.included.has(i)?'✓ ':'')+r.code+' '+r.name;});
+    renderAiReviewPlan(s.focus);updateAiReviewImportButton();
+  }
+  function renderAiReviewPlan(focus) {
+    const s=aiReviewState;if(!s)return;s.focus=!!focus;
+    const host=document.getElementById('aiReviewPlan');host.innerHTML='';const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+    const r=s.rooms[s.selected],b={x:Math.max(0,r.x-2),y:Math.max(0,r.y-2),w:Math.min(100,r.x+r.w+2)-Math.max(0,r.x-2),h:Math.min(100,r.y+r.h+2)-Math.max(0,r.y-2)};
+    svg.setAttribute('viewBox',focus?[b.x,b.y,b.w,b.h].join(' '):'0 0 100 100');svg.style.width='100%';svg.style.background='white';
+    const setRatio=(ratio)=>{svg.style.aspectRatio=focus?(b.w*ratio/b.h).toString():ratio.toString();};setRatio(1.414);
+    if(s.image){const image=document.createElementNS(svg.namespaceURI,'image');image.setAttribute('href',s.image);image.setAttribute('width','100');image.setAttribute('height','100');image.setAttribute('preserveAspectRatio','none');svg.appendChild(image);const img=new Image();img.onload=()=>setRatio(img.naturalWidth/img.naturalHeight);img.src=s.image;}else{const msg=document.createElement('div');msg.className='text-xs text-amber-700';msg.textContent='ชั้นนี้ยังไม่มีภาพแปลน กรุณาแนบภาพก่อนยืนยันห้อง';host.appendChild(msg);}
+    s.rooms.forEach((room,i)=>RoomCore.parts(room).forEach(p=>{const poly=document.createElementNS(svg.namespaceURI,'polygon');poly.setAttribute('points',p.map(q=>q.x+','+q.y).join(' '));poly.setAttribute('fill',i===s.selected?'#4f46e533':'#64748b11');poly.setAttribute('stroke',s.included.has(i)?'#16a34a':i===s.selected?'#4f46e5':'#94a3b8');poly.setAttribute('stroke-width',i===s.selected?'2':'1');poly.setAttribute('vector-effect','non-scaling-stroke');poly.style.cursor='pointer';poly.onclick=()=>{s.selected=i;renderAiReview();};svg.appendChild(poly);}));
+    [['labelPoint','#0ea5e9'],['leaderPoint','#111827']].forEach(pair=>{const p=r.review[pair[0]];if(p){const c=document.createElementNS(svg.namespaceURI,'circle');c.setAttribute('cx',p.x);c.setAttribute('cy',p.y);c.setAttribute('r',focus?'.15':'.4');c.setAttribute('fill',pair[1]);svg.appendChild(c);}});host.appendChild(svg);
+  }
+  function commitAiReview() {
+    const s=aiReviewState;if(!s||isViewerMode)return;
+    const fail=msg=>{document.getElementById('aiReviewError').textContent=msg;};
+    const target=floors.find(f=>String(f.id)===String(s.floorId));
+    if(!target||activeProjectId!==s.projectId||activeBuildingId!==s.buildingId||JSON.stringify(target.rooms)!==s.snapshot){fail('ข้อมูลชั้นเปลี่ยนระหว่างตรวจทาน กรุณายกเลิกแล้วเปิดตรวจทานใหม่');return;}
+    if(!s.image){fail('ต้องมีภาพแปลนสำหรับตรวจทานก่อนนำเข้า');return;}
+    if(s.replaceMode&&target.rooms.length&&!document.getElementById('aiReviewReplaceAck').checked){fail('กรุณารับทราบการแทนที่ห้องเดิม');return;}
+    const accepted=s.rooms.filter((r,i)=>s.included.has(i)&&r.review.status==='verified');if(!accepted.length){fail('ยังไม่มีห้องที่ยืนยันและเลือก');return;}
+    target.rooms=s.replaceMode?accepted:target.rooms.concat(accepted);selectedRoomId=accepted[0].id;activeFloorId=target.id;
+    closeAiReview();renderAll();scheduleAutoSave();showToast('นำเข้าห้องที่ตรวจทานแล้ว '+accepted.length+' ห้อง');
+  }
+  document.addEventListener('keydown',e=>{
+    if(polygonDraft && e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();cancelPolygonDrawing();return;}
+    if(!aiReviewState)return;
+    if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();closeAiReview();return;}
+    if(e.key==='Tab'){
+      const els=Array.from(document.getElementById('aiReviewModal').querySelectorAll('button:not(:disabled), input, textarea, select')).filter(el=>el.getClientRects().length);
+      if(!els.length)return;const first=els[0],last=els[els.length-1];
+      if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+    }
+  },true);
+</script>
+<!-- ROOM_FEATURES_END -->
+<!-- ROOM_CORE_START -->
+<script>
+/* Shared room contract. Embedded copies in HTML are generated by tools/sync-room-core.cjs. */
+var RoomCore = (function () {
+  'use strict';
+  const ITEM_STATUSES = ['Pending', 'Passed', 'Issue', 'NA'];
+  const REVIEW_STATUSES = ['unreviewed', 'verified', 'unclear'];
+  const num = v => typeof v === 'number' && Number.isFinite(v);
+  const round = v => Math.round(v * 1000) / 1000;
+  const text = (v, max) => String(v == null ? '' : v).slice(0, max || 4000);
+  function point(p) {
+    const q = Array.isArray(p) ? { x: p[0], y: p[1] } : p;
+    if (!q || !num(q.x) || !num(q.y) || q.x < 0 || q.x > 100 || q.y < 0 || q.y > 100) {
+      throw new Error('พิกัดจุดต้องเป็นตัวเลข 0–100');
+    }
+    return { x: round(q.x), y: round(q.y) };
+  }
+  function cross(a, b, c) { return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); }
+  function onSegment(a, b, p) {
+    return Math.abs(cross(a, b, p)) < 1e-8 && p.x >= Math.min(a.x, b.x) - 1e-8 &&
+      p.x <= Math.max(a.x, b.x) + 1e-8 && p.y >= Math.min(a.y, b.y) - 1e-8 && p.y <= Math.max(a.y, b.y) + 1e-8;
+  }
+  function intersects(a, b, c, d) {
+    const abC = cross(a, b, c), abD = cross(a, b, d), cdA = cross(c, d, a), cdB = cross(c, d, b);
+    return (abC * abD < -1e-12 && cdA * cdB < -1e-12) ||
+      onSegment(a, b, c) || onSegment(a, b, d) || onSegment(c, d, a) || onSegment(c, d, b);
+  }
+  function ring(raw) {
+    if (!Array.isArray(raw) || raw.length < 3 || raw.length > 200) throw new Error('ขอบเขตต้องมี 3–200 จุด');
+    const p = raw.map(point);
+    if (p.length > 3 && p[0].x === p[p.length - 1].x && p[0].y === p[p.length - 1].y) p.pop();
+    let area = 0;
+    for (let i = 0; i < p.length; i++) {
+      const a = p[i], b = p[(i + 1) % p.length];
+      if (a.x === b.x && a.y === b.y) throw new Error('มีจุดซ้ำติดกัน');
+      area += a.x * b.y - b.x * a.y;
+      for (let j = i + 1; j < p.length; j++) {
+        if (j === i + 1 || (i === 0 && j === p.length - 1)) continue;
+        if (intersects(a, b, p[j], p[(j + 1) % p.length])) throw new Error('เส้นขอบเขตตัดหรือสัมผัสกันเอง');
+      }
+    }
+    if (Math.abs(area) < 0.00001) throw new Error('ขอบเขตไม่มีพื้นที่');
+    return p;
+  }
+  function polygons(raw) {
+    if (raw == null) return [];
+    if (!Array.isArray(raw) || raw.length > 30) throw new Error('ขอบเขตห้องต้องเป็นรายการ ไม่เกิน 30 ส่วน');
+    return raw.map(ring);
+  }
+  function bounds(parts) {
+    const pts = parts.reduce((all, p) => all.concat(p), []);
+    if (!pts.length) throw new Error('ไม่พบขอบเขตห้อง');
+    const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+    const x = Math.min.apply(null, xs), y = Math.min.apply(null, ys);
+    return { x, y, w: round(Math.max.apply(null, xs) - x), h: round(Math.max.apply(null, ys) - y) };
+  }
+  function parts(room) {
+    return room.polygons && room.polygons.length ? room.polygons : [[
+      { x: room.x, y: room.y }, { x: room.x + room.w, y: room.y },
+      { x: room.x + room.w, y: room.y + room.h }, { x: room.x, y: room.y + room.h }
+    ]];
+  }
+  function transform(partsList, from, to) {
+    if (!(from.w > 0 && from.h > 0 && to.w > 0 && to.h > 0)) throw new Error('ขนาดขอบเขตต้องมากกว่า 0');
+    return polygons(partsList.map(p => p.map(q => ({
+      x: round(to.x + (q.x - from.x) * to.w / from.w),
+      y: round(to.y + (q.y - from.y) * to.h / from.h)
+    }))));
+  }
+  function date(v) {
+    const s = text(v, 10);
+    if (!s) return '';
+    const parsed = new Date(s + 'T00:00:00Z');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== s) {
+      throw new Error('วันครบกำหนดไม่ถูกต้อง');
+    }
+    return s;
+  }
+  function items(raw) {
+    if (raw == null) return [];
+    if (!Array.isArray(raw) || raw.length > 200) throw new Error('รายการตรวจต้องไม่เกิน 200 ข้อ');
+    const used = {};
+    return raw.map((a, i) => {
+      if (!a || typeof a !== 'object') throw new Error('รายการตรวจไม่ถูกต้อง');
+      let id = text(a.id || ('check-' + i), 100);
+      while (used[id]) id += '-' + i;
+      used[id] = true;
+      const result = { id, text: text(a.text, 2000), status: ITEM_STATUSES.indexOf(a.status) >= 0 ? a.status : 'Pending',
+        assignee: text(a.assignee, 200), dueDate: date(a.dueDate), note: text(a.note, 4000),
+        evidence: text(a.evidence, 2000), updatedAt: text(a.updatedAt, 40) };
+      if ((result.status === 'Passed' || result.status === 'NA') && (!result.text.trim() || !(result.note.trim() || result.evidence.trim()))) {
+        throw new Error('รายการที่ผ่านหรือไม่เกี่ยวข้องต้องมีหัวข้อและผลตรวจหรือหลักฐาน');
+      }
+      return result;
+    });
+  }
+  function review(raw) {
+    const r = raw && typeof raw === 'object' ? raw : {};
+    return { source: r.source === 'ai' ? 'ai' : 'manual',
+      status: REVIEW_STATUSES.indexOf(r.status) >= 0 ? r.status : 'unreviewed',
+      evidence: text(r.evidence, 4000), confidence: num(r.confidence) ? Math.max(0, Math.min(1, r.confidence)) : null,
+      labelPoint: r.labelPoint ? point(r.labelPoint) : null, leaderPoint: r.leaderPoint ? point(r.leaderPoint) : null,
+      reviewedAt: text(r.reviewedAt, 40) };
+  }
+  function extras(raw) {
+    const r = raw || {};
+    return { polygons: polygons(r.polygons || (r.points ? [r.points] : [])), checkItems: items(r.checkItems), review: review(r.review) };
+  }
+  function canClear(room) {
+    const checks = room.checkItems || [];
+    return checks.length > 0 && checks.every(c => (c.status === 'Passed' || c.status === 'NA') && !!c.text.trim() && !!(c.note.trim() || c.evidence.trim())) &&
+      !(room.review && room.review.source === 'ai' && room.review.status !== 'verified');
+  }
+  function status(room) {
+    const checks = room.checkItems || [];
+    if (checks.some(c => c.status === 'Issue')) return 'Hold';
+    if (canClear(room)) return 'Cleared';
+    return checks.some(c => c.status !== 'Pending' || c.note || c.evidence) ? 'In Progress' : 'Pending';
+  }
+  function summary(room) {
+    return (room.checkItems || []).map(c => '[' + c.status + '] ' + c.text +
+      (c.assignee ? ' | ผู้รับผิดชอบ: ' + c.assignee : '') + (c.dueDate ? ' | ครบกำหนด: ' + c.dueDate : '') +
+      (c.note ? ' | ผลตรวจ: ' + c.note : '') + (c.evidence ? ' | หลักฐาน: ' + c.evidence : '')).join('\n');
+  }
+  function safeUrl(s) { return /^https?:\/\//i.test(String(s || '').trim()) ? String(s).trim() : ''; }
+  function pack(raw) {
+    const e = extras(raw);
+    const values = [JSON.stringify(e.polygons), JSON.stringify(e.checkItems), JSON.stringify(e.review)];
+    if (values.some(v => v.length > 45000)) throw new Error('ข้อมูลขอบเขตหรือรายการตรวจยาวเกินพื้นที่เซลล์ กรุณาลดรายละเอียด');
+    return values;
+  }
+  function unpack(row) {
+    const parse = (v, fallback) => v === '' || v == null ? fallback : JSON.parse(String(v));
+    return extras({ polygons: parse(row[21], []), checkItems: parse(row[22], []), review: parse(row[23], {}) });
+  }
+  return { ITEM_STATUSES, REVIEW_STATUSES, ring, polygons, bounds, parts, transform, extras, items, review,
+    canClear, status, summary, safeUrl, pack, unpack };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
+</script>
+<!-- ROOM_CORE_END -->
   <script>
     /* =========================================================
        EMBEDDED & SERVER BOOTSTRAP PARAMS
@@ -1162,7 +1618,7 @@
     const GAS_INITIAL_PARAMS = readJsonFromAttribute('#gasInitParamsMeta', 'content');
     const EMBEDDED_WORKSPACE_DATA = readJsonFromTextContent('#embeddedWorkspaceData');
 
-    const APP_VERSION = 'v3.0.0';
+    const APP_VERSION = 'v3.1.0';
     const IS_GAS_ENV = typeof google !== 'undefined' && google.script && google.script.run;
     const IDB_NAME = 'BimRoomHighlighterDB_v2';
     const IDB_STORE = 'workspace';
@@ -1282,7 +1738,8 @@
           imageData: String(f.imageData || f.imageSrc || ''),
           driveFileId: String(f.driveFileId || ''),
           previousDriveFileId: String(f.previousDriveFileId || ''),
-          rooms: rooms.map((r, rIdx) => ({
+          rooms: rooms.map((r, rIdx) => { const extra = RoomCore.extras(r); return ({
+            ...extra,
             id: String(r.id || ('r-' + Date.now() + '-' + fIdx + '-' + rIdx)),
             zone: String(r.zone || '').trim(),
             code: String(r.code || ('R' + (rIdx + 1))),
@@ -1295,8 +1752,9 @@
             x: roundPct(r.x, 10, 0, 99.5),
             y: roundPct(r.y, 10, 0, 99.5),
             w: roundPct(r.w, 20, 0.5, 100),
-            h: roundPct(r.h, 15, 0.5, 100)
-          }))
+            h: roundPct(r.h, 15, 0.5, 100),
+            ...(extra.polygons.length ? RoomCore.bounds(extra.polygons) : {})
+          }); })
         };
       });
     }
@@ -1907,7 +2365,7 @@
               rows.push({
                 projectCode: proj.code, buildingCode: b.code, buildingName: b.name, floorName: f.name,
                 zone: String(r.zone || '').trim(), code: r.code, name: r.name, grid: r.grid, phase: r.phase,
-                status: r.status || 'Pending', checklist: r.checklist, x: r.x, y: r.y, w: r.w, h: r.h
+                ...RoomCore.extras(r), status: r.status || 'Pending', checklist: r.checklist, x: r.x, y: r.y, w: r.w, h: r.h
               });
             }));
           }
@@ -2663,6 +3121,8 @@
        RENDER FUNCTIONS (WORKSPACE)
        ========================================================= */
     function renderAll() {
+      setupRoomFeatureUi();
+      if (polygonDraft && String(polygonDraft.floorId) !== String(activeFloorId)) cancelPolygonDrawing();
       renderBreadcrumbs();
       renderTreeDrawer();
       renderFloorTabs();
@@ -2972,6 +3432,10 @@
       floor.rooms.filter(roomMatchesZoneFilter).forEach(room => {
         const box = document.createElement('div');
         const isSel = String(room.id) === String(selectedRoomId);
+        if ((room.polygons || []).length) {
+          renderPolygonRooms(layer, room, isSel, isSel ? selAlpha : baseAlpha, isViewerMode, (id,open)=>{if(!canvasPanTool&&!canvasSpaceHeld)selectRoom(id,open);}, startDrag, {density:canvasLabelDensity,zonePrefix:showZonePrefixOnCanvas?getZoneAbbrev(room.zone):''});
+          return;
+        }
         const isTiny = Number(room.w) < 5 || Number(room.h) < 4.5;
         box.className = 'room-box' +
           (isSel ? ' selected' : '') +
@@ -3032,6 +3496,7 @@
 
         layer.appendChild(box);
       });
+      renderPolygonDraft();
     }
 
     function renderInspector() {
@@ -3074,7 +3539,7 @@
           '<div class="text-slate-600">เฟสงาน: <strong class="text-slate-900">' + escapeHtml(room.phase || '-') + '</strong></div>',
           '<div class="p-3 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 leading-relaxed">',
           '  <div class="text-[11px] font-semibold text-slate-500 mb-1">เช็กลิสต์ตรวจ Clash Detection</div>',
-          '  ' + escapeHtml(room.checklist || '-'),
+          '  ' + escapeHtml(room.checklist || '-') + roomInspectionHtml(room),
           '</div>',
           '<div class="text-[11px] font-mono text-slate-400">พิกัด (%): X=' + Number(room.x).toFixed(1) + ', Y=' + Number(room.y).toFixed(1) + ', W=' + Number(room.w).toFixed(1) + ', H=' + Number(room.h).toFixed(1) + '</div>'
         ].join('\n');
@@ -3098,6 +3563,7 @@
       document.getElementById('inpY').value = Number(room.y).toFixed(1);
       document.getElementById('inpW').value = Number(room.w).toFixed(1);
       document.getElementById('inpH').value = Number(room.h).toFixed(1);
+      renderRoomFeatureInspector(room);
     }
 
     function renderTable() {
@@ -3142,7 +3608,7 @@
           '<td class="py-2.5 px-3 whitespace-nowrap">',
           '  <span class="inline-block px-2 py-0.5 rounded-full border text-[11px] font-semibold ' + st.badge + '">' + escapeHtml(st.label) + '</span>',
           '</td>',
-          '<td class="py-2.5 px-3 text-slate-600">' + escapeHtml(room.checklist) + '</td>',
+          '<td class="py-2.5 px-3 text-slate-600 whitespace-pre-wrap">' + escapeHtml([room.checklist, RoomCore.summary(room)].filter(Boolean).join('\n')) + '</td>',
           '<td class="py-2.5 px-3 text-right whitespace-nowrap">',
           '  <button type="button" class="btn-select-room text-blue-600 hover:underline mr-2 font-medium">เลือก</button>',
           '  ' + delCellHtml,
@@ -3177,6 +3643,7 @@
        ========================================================= */
     function setViewerMode(enabled) {
       isViewerMode = Boolean(enabled);
+      if (polygonDraft) cancelPolygonDrawing();
       document.getElementById('viewerModeCheckbox').checked = isViewerMode;
       applyViewerModeUi();
       renderOverlayBoxes();
@@ -3190,7 +3657,7 @@
         'btnGasSave', 'btnOpenAi', 'btnExportSites', 'btnExportMenuWrap',
         'lblImportJson', 'btnResetDefault', 'btnBackToHub', 'btnBuildingMenuWrap',
         'btnAddBuilding', 'btnEditBuilding', 'floorEditControls', 'btnAddRoom',
-        'btnFsAddRoom', 'btnAutoSortRooms', 'btnAutoSortByZone'
+        'btnFsAddRoom', 'btnAutoSortRooms', 'btnAutoSortByZone', 'btnDrawPolygon'
       ];
       hideIds.forEach(id => {
         const el = document.getElementById(id);
@@ -3215,90 +3682,56 @@
     /* =========================================================
        DRAG & RESIZE INTERACTION
        ========================================================= */
-    function startDrag(e, roomId, mode) {
-      if (isViewerMode || e.button !== 0 || e.isPrimary === false) return;
-      e.preventDefault();
-      e.stopPropagation();
-      selectedRoomId = String(roomId);
-      const room = getSelectedRoom();
-      const stage = document.getElementById('planStage');
-      const rect = stage.getBoundingClientRect();
-
-      dragState = {
-        mode,
-        roomId: String(roomId),
-        startX: e.clientX,
-        startY: e.clientY,
-        moved: false,
-        origX: room.x,
-        origY: room.y,
-        origW: room.w,
-        origH: room.h,
-        stageW: rect.width || 1,
-        stageH: rect.height || 1
-      };
-
-      renderOverlayBoxes();
-      renderInspector();
-      renderTable();
-
-      window.addEventListener('pointermove', onDragMove);
-      window.addEventListener('pointerup', onDragEnd);
-      window.addEventListener('pointercancel', onDragEnd);
+    function startDrag(e, roomId, mode, vertex) {
+      if (isViewerMode || polygonDraft || e.button !== 0 || e.isPrimary === false) return;
+      e.preventDefault(); e.stopPropagation(); selectedRoomId = String(roomId);
+      const room = getSelectedRoom(), rect = document.getElementById('planStage').getBoundingClientRect();
+      dragState = {mode, roomId:String(roomId), floorId:activeFloorId, vertex, startX:e.clientX, startY:e.clientY, moved:false,
+        origX:room.x, origY:room.y, origW:room.w, origH:room.h, origPolygons:JSON.parse(JSON.stringify(room.polygons || [])), stageW:rect.width || 1, stageH:rect.height || 1};
+      renderOverlayBoxes(); renderInspector(); renderTable();
+      window.addEventListener('pointermove', onDragMove); window.addEventListener('pointerup', onDragEnd); window.addEventListener('pointercancel', onDragEnd);
     }
-
     function onDragMove(e) {
       if (!dragState) return;
-      if (e.pointerType === 'mouse' && (e.buttons & 1) === 0) {
-        onDragEnd();
-        return;
-      }
-      const room = getSelectedRoom();
-      if (!room) return;
-
-      const rawDx = e.clientX - dragState.startX;
-      const rawDy = e.clientY - dragState.startY;
-      if (!dragState.moved && (Math.abs(rawDx) > 4 || Math.abs(rawDy) > 4)) {
-        dragState.moved = true;
-      }
-
-      const dxPct = (rawDx / dragState.stageW) * 100;
-      const dyPct = (rawDy / dragState.stageH) * 100;
-
-      if (dragState.mode === 'move') {
-        room.x = Math.round(Math.max(0, Math.min(100 - room.w, dragState.origX + dxPct)) * 10) / 10;
-        room.y = Math.round(Math.max(0, Math.min(100 - room.h, dragState.origY + dyPct)) * 10) / 10;
+      if (String(activeFloorId)!==String(dragState.floorId)) { onDragEnd({type:'pointercancel'});return; }
+      if (e.pointerType === 'mouse' && (e.buttons & 1) === 0) { onDragEnd(); return; }
+      const room=getActiveFloor().rooms.find(r=>String(r.id)===dragState.roomId);if(!room)return;
+      const dx=e.clientX-dragState.startX,dy=e.clientY-dragState.startY;
+      if (Math.abs(dx)>4 || Math.abs(dy)>4)dragState.moved=true;
+      if(!dragState.moved)return;
+      const px=dx/dragState.stageW*100,py=dy/dragState.stageH*100;
+      const from={x:dragState.origX,y:dragState.origY,w:dragState.origW,h:dragState.origH},to={...from};
+      if(dragState.mode==='vertex') {
+        room.polygons=JSON.parse(JSON.stringify(dragState.origPolygons));
+        const p=room.polygons[dragState.vertex.partIndex][dragState.vertex.vertexIndex];
+        p.x=Math.max(0,Math.min(100,p.x+px));p.y=Math.max(0,Math.min(100,p.y+py));
+        const b=RoomCore.bounds(room.polygons);if(b.w>0 && b.h>0)Object.assign(room,b);
       } else {
-        room.w = Math.round(Math.max(0.5, Math.min(100 - room.x, dragState.origW + dxPct)) * 10) / 10;
-        room.h = Math.round(Math.max(0.5, Math.min(100 - room.y, dragState.origH + dyPct)) * 10) / 10;
+        if(dragState.mode==='move'){to.x=roundPct(from.x+px,from.x,0,100-from.w);to.y=roundPct(from.y+py,from.y,0,100-from.h);}
+        else {to.w=roundPct(from.w+px,from.w,.5,100-from.x);to.h=roundPct(from.h+py,from.h,.5,100-from.y);}
+        room.polygons=dragState.origPolygons.length ? RoomCore.transform(dragState.origPolygons,from,to) : [];
+        Object.assign(room,to);
       }
-
       renderOverlayBoxes();
-      document.getElementById('inpX').value = room.x.toFixed(1);
-      document.getElementById('inpY').value = room.y.toFixed(1);
-      document.getElementById('inpW').value = room.w.toFixed(1);
-      document.getElementById('inpH').value = room.h.toFixed(1);
+      ['x','y','w','h'].forEach(k=>document.getElementById('inp'+k.toUpperCase()).value=Number(room[k]).toFixed(1));
     }
-
-    function onDragEnd() {
-      if (!dragState) return;
-      const wasMoved = dragState.moved;
-      const wasMode = dragState.mode;
-      dragState = null;
-      window.removeEventListener('pointermove', onDragMove);
-      window.removeEventListener('pointerup', onDragEnd);
-      window.removeEventListener('pointercancel', onDragEnd);
-      if (wasMoved) {
-        scheduleAutoSave();
-      } else if (wasMode === 'move') {
-        setInspectorDrawerOpen(true);
-      }
+    function onDragEnd(e) {
+      if(!dragState)return;const state=dragState;dragState=null;
+      window.removeEventListener('pointermove',onDragMove);window.removeEventListener('pointerup',onDragEnd);window.removeEventListener('pointercancel',onDragEnd);
+      const floor=floors.find(f=>String(f.id)===String(state.floorId)),room=floor && floor.rooms.find(r=>String(r.id)===state.roomId);
+      if(!room)return;
+      if(state.moved) {
+        try {if(e && e.type==='pointercancel')throw new Error('ยกเลิกการปรับขอบเขต');room.polygons=RoomCore.polygons(room.polygons);invalidateRoomReview(room);scheduleAutoSave();}
+        catch(err){Object.assign(room,{x:state.origX,y:state.origY,w:state.origW,h:state.origH,polygons:state.origPolygons});showToast(err.message,3500);}
+        renderOverlayBoxes();renderInspector();renderTable();renderZoneSummaryAndFilters();
+      } else if(state.mode==='move')setInspectorDrawerOpen(true);
     }
 
     /* =========================================================
        FLOOR & ROOM ACTIONS
        ========================================================= */
     function switchFloor(floorId) {
+      if (polygonDraft) cancelPolygonDrawing();
       activeFloorId = floorId;
       activeZoneFilter = 'ALL';
       zonePopoverOpen = false;
@@ -3416,6 +3849,9 @@
       if (isViewerMode) return;
       const room = getSelectedRoom();
       if (!room) return;
+      if (field === 'status' && value === 'Cleared' && !RoomCore.canClear(room)) {
+        showToast('ต้องตรวจรายการรายข้อให้ผ่านพร้อมผลตรวจหรือหลักฐานก่อนปิดห้อง', 4000); renderInspector(); return;
+      }
       room[field] = value;
       if (field === 'zone' || field === 'status') {
         renderZoneSummaryAndFilters();
@@ -3432,10 +3868,14 @@
       if (!room) return;
       const num = parseFloat(value);
       if (isNaN(num)) return;
+      const oldBounds = {x:room.x,y:room.y,w:room.w,h:room.h};
       if (coord === 'x') room.x = Math.round(Math.max(0, Math.min(100 - room.w, num)) * 10) / 10;
       if (coord === 'y') room.y = Math.round(Math.max(0, Math.min(100 - room.h, num)) * 10) / 10;
       if (coord === 'w') room.w = Math.round(Math.max(0.5, Math.min(100 - room.x, num)) * 10) / 10;
       if (coord === 'h') room.h = Math.round(Math.max(0.5, Math.min(100 - room.y, num)) * 10) / 10;
+      const nextBounds = {x:room.x,y:room.y,w:room.w,h:room.h};
+      if ((room.polygons || []).length) room.polygons=RoomCore.transform(room.polygons,oldBounds,nextBounds);
+      invalidateRoomReview(room);
       const inputId = 'inp' + coord.toUpperCase();
       const inp = document.getElementById(inputId);
       if (inp && Number(inp.value) !== room[coord]) {
@@ -3719,7 +4159,7 @@
       const proj = getActiveProject();
       const bld = getActiveBuilding();
       const data = {
-        version: '2.0',
+        version: '3.1',
         exportedAt: new Date().toISOString(),
         project: proj ? { id: proj.id, code: proj.code, name: proj.name } : null,
         building: bld ? { id: bld.id, code: bld.code, name: bld.name } : null,
@@ -3791,11 +4231,11 @@
       const proj = getActiveProject();
       const bld = getActiveBuilding();
       const floor = getActiveFloor();
-      const headers = ['Project', 'Building', 'Floor', 'Zone', 'Code', 'RoomName', 'GridLine', 'Phase', 'Status', 'Checklist', 'X%', 'Y%', 'W%', 'H%'];
+      const headers = ['Project', 'Building', 'Floor', 'Zone', 'Code', 'RoomName', 'GridLine', 'Phase', 'Status', 'Checklist', 'X%', 'Y%', 'W%', 'H%', 'PolygonsJSON', 'CheckItemsJSON', 'ReviewStatus'];
       const rows = (floor.rooms || []).map(r => [
         proj ? proj.code : '', bld ? bld.code : '', floor.name, r.zone || '', r.code, r.name,
-        r.grid, r.phase, r.status || 'Pending', r.checklist,
-        Number(r.x).toFixed(1), Number(r.y).toFixed(1), Number(r.w).toFixed(1), Number(r.h).toFixed(1)
+        r.grid, r.phase, r.status || 'Pending', [r.checklist, RoomCore.summary(r)].filter(Boolean).join('\n'),
+        Number(r.x).toFixed(1), Number(r.y).toFixed(1), Number(r.w).toFixed(1), Number(r.h).toFixed(1), JSON.stringify(r.polygons || []), JSON.stringify(r.checkItems || []), (r.review || {}).status || 'unreviewed'
       ]);
       const safeFloor = floor.name.replace(/[^\wก-๙-]+/g, '_');
       triggerDownloadBlob(buildCsvBlob(headers, rows), `${safeFloor}_clash_sequence.csv`);
@@ -3805,14 +4245,14 @@
     function exportCurrentBuildingCsv() {
       const proj = getActiveProject();
       const bld = getActiveBuilding();
-      const headers = ['Project', 'Building', 'Floor', 'Zone', 'Code', 'RoomName', 'GridLine', 'Phase', 'Status', 'Checklist', 'X%', 'Y%', 'W%', 'H%'];
+      const headers = ['Project', 'Building', 'Floor', 'Zone', 'Code', 'RoomName', 'GridLine', 'Phase', 'Status', 'Checklist', 'X%', 'Y%', 'W%', 'H%', 'PolygonsJSON', 'CheckItemsJSON', 'ReviewStatus'];
       const rows = [];
       floors.forEach(fl => {
         (fl.rooms || []).forEach(r => {
           rows.push([
             proj ? proj.code : '', bld ? bld.code : '', fl.name, r.zone || '', r.code, r.name,
-            r.grid, r.phase, r.status || 'Pending', r.checklist,
-            Number(r.x).toFixed(1), Number(r.y).toFixed(1), Number(r.w).toFixed(1), Number(r.h).toFixed(1)
+            r.grid, r.phase, r.status || 'Pending', [r.checklist, RoomCore.summary(r)].filter(Boolean).join('\n'),
+            Number(r.x).toFixed(1), Number(r.y).toFixed(1), Number(r.w).toFixed(1), Number(r.h).toFixed(1), JSON.stringify(r.polygons || []), JSON.stringify(r.checkItems || []), (r.review || {}).status || 'unreviewed'
           ]);
         });
       });
@@ -3823,11 +4263,11 @@
     async function exportCurrentProjectCsv() {
       try {
         const res = await apiClient.exportProjectRooms(activeProjectId);
-        const headers = ['Project', 'BuildingCode', 'BuildingName', 'Floor', 'Zone', 'Code', 'RoomName', 'GridLine', 'Phase', 'Status', 'Checklist', 'X%', 'Y%', 'W%', 'H%'];
+        const headers = ['Project', 'BuildingCode', 'BuildingName', 'Floor', 'Zone', 'Code', 'RoomName', 'GridLine', 'Phase', 'Status', 'Checklist', 'X%', 'Y%', 'W%', 'H%', 'PolygonsJSON', 'CheckItemsJSON', 'ReviewStatus'];
         const rows = (res.rows || []).map(r => [
           r.projectCode, r.buildingCode, r.buildingName, r.floorName, r.zone || '',
-          r.code, r.name, r.grid, r.phase, r.status || 'Pending', r.checklist,
-          Number(r.x).toFixed(1), Number(r.y).toFixed(1), Number(r.w).toFixed(1), Number(r.h).toFixed(1)
+          r.code, r.name, r.grid, r.phase, r.status || 'Pending', [r.checklist, RoomCore.summary(r)].filter(Boolean).join('\n'),
+          Number(r.x).toFixed(1), Number(r.y).toFixed(1), Number(r.w).toFixed(1), Number(r.h).toFixed(1), JSON.stringify(r.polygons || []), JSON.stringify(r.checkItems || []), (r.review || {}).status || 'unreviewed'
         ]);
         const pCode = (res.project && res.project.code) || 'project';
         triggerDownloadBlob(buildCsvBlob(headers, rows), `${pCode}_all_buildings_clash.csv`);
@@ -4451,7 +4891,7 @@
         const rooms = parseRoomsFromAiText(raw);
         const zones = new Set(rooms.map(r => r.zone).filter(Boolean));
         aiParsedSubRooms = rooms;
-        statusEl.textContent = `✓ JSON ถูกต้อง: พบ ${rooms.length} ห้อง (${zones.size} Zone) พร้อมนำเข้าลงแปลน`;
+        statusEl.textContent = `✓ JSON ถูกต้อง: พบ ${rooms.length} ห้อง (${zones.size} Zone) พร้อมเปิดตรวจทาน`;
         statusEl.className = 'text-xs font-semibold text-emerald-600';
       } catch (_) {
         aiParsedSubRooms = null;
@@ -4641,6 +5081,8 @@
         '      "grid": "แนวเสา เช่น Grid 1-4 / A-B",',
         '      "phase": "เฟสงาน เช่น เฟส 2 - งานสถาปัตย์ & MEP",',
         '      "checklist": "จุดตรวจ Clash Detection ที่สำคัญของห้องนี้",',
+        '      "checkItems": [{"text":"หัวข้อที่ต้องตรวจในโมเดล","status":"Pending","assignee":"","dueDate":"","note":"","evidence":""}],',
+        '      "review": {"evidence":"อธิบายตำแหน่งป้ายและการตาม Leader ไปยังห้องจริง","labelPoint":null,"leaderPoint":null},',
         '      "x": 15,',
         '      "y": 10,',
         '      "w": 25,',
@@ -4654,7 +5096,11 @@
         '1. หากป้ายชื่อห้องและกรอบตารางระดับพื้น/ฝ้า (เช่น F2 +0.40) วางอยู่นอกตัวอาคารหรือนอกห้อง โดยมีเส้นลากเชื่อม (Leader Line) ไปสิ้นสุดที่จุดวงกลมสีดำทึบ (Black Dot) ภายในแปลน ห้ามตีกรอบ (x, y, w, h) ที่ตำแหน่งตัวหนังสือหรือกรอบตารางชื่อห้องเด็ดขาด ให้ไล่ตามเส้นชี้ไปจนถึงจุดสีดำทึบแล้วตีกรอบให้ครอบเฉพาะพื้นที่ภายในแนวผนัง (Enclosed Walls) ของห้องที่มีจุดสีดำนั้นปักอยู่จริงเท่านั้น',
         '2. ระบุแนวเสา (grid) จากตำแหน่งตัวห้องจริงที่มีจุดสีดำปักอยู่ ไม่ใช่จากตำแหน่งป้ายชื่อด้านนอก',
         '3. สำหรับห้องขนาดเล็ก (เช่น ห้องไฟฟ้า ห้องปั๊ม ห้องผสมสี ห้องน้ำ) ให้ระบุขนาด w, h ตามขนาดจริงของแนวผนัง (รองรับเล็กสุดถึง 0.5% และทศนิยม 1 ตำแหน่ง) โดยไม่ขยายกรอบทับห้องข้างเคียง',
-        '4. อ่านค่าระดับพื้น (F) และระดับฝ้า (C) จากตารางที่เชื่อมกับห้องนั้นมาใส่ประกอบใน checklist ตรวจ Clash ด้วย'
+        '4. อ่านค่าระดับพื้น (F) และระดับฝ้า (C) จากตารางที่เชื่อมกับห้องนั้นมาใส่ประกอบใน checklist ตรวจ Clash ด้วย',
+        '5. ห้องรูปตัว L หรือมีมุมเว้า ให้เพิ่ม polygons: [[{"x":15,"y":10},{"x":40,"y":10},{"x":40,"y":20},{"x":25,"y":20},{"x":25,"y":30},{"x":15,"y":30}]] ตามแนวผนังจริง พิกัดเปอร์เซ็นต์ของภาพเต็ม เส้นห้ามตัดตัวเอง ไม่ต้องใส่จุดปิดซ้ำ',
+        '6. ห้องเดียวใช้ code เดียว หากมีหลายส่วนให้ใส่หลายวงปิดใน polygons โดยไม่แยกเป็นหลายห้อง x,y,w,h เป็นกรอบครอบทุกส่วน ถ้าเป็นสี่เหลี่ยมใช้ polygons: [] ได้',
+        '7. ใน review ระบุหลักฐานการอ่านแบบ และ labelPoint/leaderPoint เป็น {"x":0,"y":0} ตามตำแหน่งจริงเท่านั้น หากอ่านไม่ได้ใช้ null ห้ามเดาพิกัดหรือสร้างผนังที่ไม่มีในแบบ',
+        '8. checkItems เป็นรายการรอตรวจ Pending เท่านั้น การอ่านแปลน 2D ไม่ใช่หลักฐานว่าตรวจ Clash ผ่านแล้ว พื้นที่ระบุโล่งซึ่งไม่มีพื้นชั้นนี้ไม่ให้สร้างเป็นห้อง'
       ].join('\n');
     }
 
@@ -4697,21 +5143,30 @@
       }
 
       const stamp = Date.now();
-      return arr.map((item, idx) => ({
+      return arr.map((item, idx) => {
+        if (!item || typeof item !== 'object') throw new Error('ข้อมูลห้องไม่ถูกต้อง');
+        const extra=RoomCore.extras({...item,checkItems:Array.isArray(item.checkItems) ? item.checkItems.map(c=>({...c,status:'Pending',note:'',evidence:'',updatedAt:''})) : item.checkItems});
+        if (!extra.polygons.length && !['x','y','w','h'].every(k=>typeof item[k]==='number' && Number.isFinite(item[k]))) throw new Error('ห้อง '+(idx+1)+' ไม่มีพิกัดครบถ้วน');
+        if (!extra.polygons.length && (item.x<0 || item.y<0 || item.w<=0 || item.h<=0 || item.x+item.w>100 || item.y+item.h>100)) throw new Error('กรอบห้อง '+(idx+1)+' อยู่นอกภาพ');
+        extra.review.source='ai';extra.review.status='unreviewed';extra.review.reviewedAt='';
+        extra.checkItems=extra.checkItems.map(c=>({...c,status:'Pending',note:'',evidence:'',updatedAt:''}));
+        return ({
+        ...extra,
         id: 'ai-' + stamp + '-' + idx,
         zone: String(item.zone || '').trim(),
         code: item.code || ('R' + (idx + 1)),
         name: item.name || ('ห้อง ' + (idx + 1)),
         grid: item.grid || 'ระบุแนวเสา',
         phase: item.phase || 'เฟส 2 - งานสถาปัตย์ & MEP',
-        status: STATUS_META[item.status] ? item.status : 'Pending',
+        status: 'Pending',
         checklist: item.checklist || 'ตรวจระยะฝ้าเพดานและแนวท่อระบบ',
         color: item.color || COLOR_PRESETS[idx % COLOR_PRESETS.length],
         x: roundPct(item.x, 10, 0, 99.5),
         y: roundPct(item.y, Math.min(85, 10 + idx * 8), 0, 99.5),
         w: roundPct(item.w, 20, 0.5, 100),
-        h: roundPct(item.h, 15, 0.5, 100)
-      }));
+        h: roundPct(item.h, 15, 0.5, 100),
+        ...(extra.polygons.length ? RoomCore.bounds(extra.polygons) : {})
+      }); });
     }
 
     async function testClientAiProvider({ provider, model, endpointUrl, apiKey }) {
@@ -4820,6 +5275,8 @@
 
     async function runAiVisionAnalysis() {
       const floor = getActiveFloor();
+      if (isViewerMode || !floor) return;
+      const context={projectId:activeProjectId,buildingId:activeBuildingId,snapshot:JSON.stringify(floor.rooms)};
       const replaceMode = document.getElementById('aiReplaceCheckbox').checked;
 
       // Subscribe / Antigravity CLI JSON import mode
@@ -4831,12 +5288,8 @@
         }
         try {
           const newRooms = parseRoomsFromAiText(rawJson);
-          floor.rooms = replaceMode ? newRooms : floor.rooms.concat(newRooms);
-          selectedRoomId = floor.rooms[0] ? String(floor.rooms[0].id) : null;
-          renderAll();
-          scheduleAutoSave();
-          closeAiModal();
-          showToast('นำเข้ากรอบห้องจาก Subscribe/CLI สำเร็จ ' + newRooms.length + ' ห้อง');
+          await ensureFloorImageLoaded(floor);
+          openAiReview(newRooms, floor, replaceMode, context);
         } catch (err) {
           setAiStatus('นำเข้า JSON ไม่สำเร็จ: ' + (err.message || err), true);
         }
@@ -4945,16 +5398,8 @@
         }
 
         const newRooms = parseRoomsFromAiText(aiText);
-        if (replaceMode) {
-          floor.rooms = newRooms;
-        } else {
-          floor.rooms = floor.rooms.concat(newRooms);
-        }
-        selectedRoomId = floor.rooms[0] ? String(floor.rooms[0].id) : null;
-        renderAll();
-        scheduleAutoSave();
-        closeAiModal();
-        showToast(`AI สร้างกรอบไฮไลต์สำเร็จ ${newRooms.length} ห้อง`);
+        await ensureFloorImageLoaded(floor);
+        openAiReview(newRooms, floor, replaceMode, context);
       } catch (err) {
         setAiStatus('เกิดข้อผิดพลาด: ' + (err.message || err), true);
       } finally {
@@ -5379,7 +5824,7 @@
 
         const tag = (e.target && e.target.tagName) || '';
         const inInput = tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
-        const openModalIds = ['passcodeModal', 'actionModal', 'aiModal', 'projectModal', 'buildingModal', 'shareModal', 'exportModal'];
+        const openModalIds = ['passcodeModal', 'actionModal', 'aiModal', 'projectModal', 'buildingModal', 'shareModal', 'exportModal', 'aiReviewModal'];
         const hasOpenModal = openModalIds.some(id => {
           const m = document.getElementById(id);
           return m && !m.classList.contains('hidden');

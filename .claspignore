@@ -7,3 +7,7 @@ GEMINI.md
 .gitignore
 .claspignore
 .clasp.json
+tools/**
+tests/**
+IMPLEMENTATION_PLAN.md
+tmp/**

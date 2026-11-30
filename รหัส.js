@@ -10,7 +10,7 @@
  * ============================================================================
  */
 
-const APP_VERSION = 'v3.0.0';
+const APP_VERSION = 'v3.1.0';
 const SHEET_NAME_PROJECTS = 'Projects';
 const SHEET_NAME_BUILDINGS = 'Buildings';
 const SHEET_NAME_FLOORS = 'Floors';
@@ -37,7 +37,8 @@ const HEADERS_FLOORS = [
 const HEADERS_ROOMS = [
   'RoomID', 'ProjectID', 'BuildingID', 'FloorID', 'ProjectCode', 'BuildingCode',
   'FloorName', 'Code', 'RoomName', 'Color', 'X', 'Y', 'W', 'H',
-  'GridLine', 'Phase', 'Status', 'Checklist', 'UpdatedAt', 'UpdatedBy', 'Zone'
+  'GridLine', 'Phase', 'Status', 'Checklist', 'UpdatedAt', 'UpdatedBy', 'Zone',
+  'PolygonsJSON', 'CheckItemsJSON', 'ReviewJSON'
 ];
 
 const PROVIDER_KEY_MAP = {
@@ -500,7 +501,7 @@ function runV1ToV2Migration_(projectsSheet, buildingsSheet, floorsSheet, roomsSh
         String(row[12] || ''),
         String(row[13] || nowIso),
         userEmail,
-        ''
+        '', '', '', ''
       ]);
     });
 
@@ -522,18 +523,31 @@ function ensureRoomsZoneColumn_(roomsSheet) {
   const firstColHeader = String(roomsSheet.getRange(1, 1).getValue() || '').trim();
   if (firstColHeader !== 'RoomID') return;
 
-  const zoneCol = HEADERS_ROOMS.length;
+  const zoneCol = 21;
   if (typeof roomsSheet.getMaxColumns === 'function' && roomsSheet.getMaxColumns() < zoneCol) {
     roomsSheet.insertColumnsAfter(roomsSheet.getMaxColumns(), zoneCol - roomsSheet.getMaxColumns());
   }
   const currentZoneHeader = String(roomsSheet.getRange(1, zoneCol).getValue() || '').trim();
   if (currentZoneHeader === 'Zone') return;
+  if (currentZoneHeader) throw new Error('คอลัมน์ 21 ไม่ใช่ Zone กรุณาตรวจสอบโครงสร้างข้อมูล');
 
   roomsSheet.getRange(1, zoneCol)
     .setValue('Zone')
     .setFontWeight('bold')
     .setBackground('#312e81')
     .setFontColor('#ffffff');
+}
+
+function ensureRoomFeatureColumns_(sheet) {
+  const count = HEADERS_ROOMS.length;
+  if (sheet.getMaxColumns() < count) sheet.insertColumnsAfter(sheet.getMaxColumns(), count - sheet.getMaxColumns());
+  const headers = sheet.getRange(1, 1, 1, count).getValues()[0];
+  for (let i = 21; i < count; i++) {
+    if (headers[i] && String(headers[i]) !== HEADERS_ROOMS[i]) throw new Error('คอลัมน์ Rooms_Schedule ไม่ตรงกับระบบ: ' + (i + 1));
+  }
+  for (let i = 21; i < count; i++) {
+    if (!headers[i]) sheet.getRange(1, i + 1).setValue(HEADERS_ROOMS[i]).setFontWeight('bold').setBackground('#312e81').setFontColor('#ffffff');
+  }
 }
 
 /**
@@ -590,6 +604,7 @@ function ensureDatabaseSheets_(ss, alreadyLocked) {
   }
 
   ensureRoomsZoneColumn_(roomsSheet);
+  ensureRoomFeatureColumns_(roomsSheet);
 
   return { projectsSheet, buildingsSheet, floorsSheet, roomsSheet };
 }
@@ -921,6 +936,7 @@ function loadBuildingWorkspace(projectId, buildingId, targetFloorId) {
     roomCount += 1;
     if (st === 'Cleared') clearedCount += 1;
     targetFloor.rooms.push({
+      ...RoomCore.unpack(row),
       id: String(row[0] || ('r-' + Date.now() + '-' + idx)).trim(),
       zone: String(row[20] || '').trim(),
       code: String(row[7] || `R${targetFloor.rooms.length + 1}`),
@@ -1009,6 +1025,13 @@ function saveBuildingWorkspace(req) {
     throw new Error('ข้อมูลที่จะบันทึกไม่ครบถ้วน (ต้องระบุ projectId, buildingId และ floors)');
   }
   assertEditorAccess_(req.editorPasscode);
+  // Validate feature data before any destructive floor/room writes.
+  req.floors.forEach(f => (f.rooms || []).forEach(r => {
+    RoomCore.pack(r);
+    if (r.status === 'Cleared' && (r.checkItems || []).length && !RoomCore.canClear(RoomCore.extras(r))) {
+      throw new Error('ห้อง ' + r.code + ' ยังมีรายการตรวจที่ไม่ผ่านหรือไม่มีหลักฐาน');
+    }
+  }));
 
   const projectId = String(req.projectId).trim();
   const buildingId = String(req.buildingId).trim();
@@ -1141,7 +1164,7 @@ function saveBuildingWorkspace(req) {
           nowIso,
           userEmail,
           String(r.zone || '').trim()
-        ]);
+        ].concat(RoomCore.pack(r)));
       });
     });
     writeSheetDataRows_(roomsSheet, HEADERS_ROOMS.length, preservedRooms.concat(newRoomRows));
@@ -1556,6 +1579,7 @@ function exportProjectRooms(projectId) {
       if (String(r[1] || '').trim() !== pid) return;
       const bid = String(r[2] || '').trim();
       rows.push({
+        ...RoomCore.unpack(r),
         projectCode: String(r[4] || project.code),
         buildingCode: String(r[5] || ''),
         buildingName: buildingNameById[bid] || String(r[5] || ''),
