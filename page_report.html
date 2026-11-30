@@ -12,130 +12,172 @@
   <style>
     body {
       font-family: 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
-      background-color: #f8fafc;
+      background-color: #f1f5f9;
       color: #0f172a;
     }
+    .zone-overflow-hidden {
+      display: none;
+    }
     @media print {
-      @page { size: A4 landscape; margin: 12mm; }
+      @page { size: A4 landscape; margin: 10mm; }
       body { background-color: #ffffff !important; }
       .no-print { display: none !important; }
-      .print-sheet { box-shadow: none !important; border: none !important; padding: 0 !important; }
+      .print-sheet { box-shadow: none !important; border: none !important; padding: 0 !important; gap: 10px !important; }
       .print-break-avoid { break-inside: avoid; }
+      .zone-overflow-hidden { display: flex !important; }
     }
   </style>
 </head>
 <body class="min-h-screen flex flex-col">
 
-  <!-- Top Action Bar (Hidden when printing) -->
+  <!-- Top Filter & Action Bar (Hidden when printing) -->
   <header class="no-print bg-white border-b border-slate-200 sticky top-0 z-30">
-    <div class="max-w-[1600px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-2">
-      <div class="flex flex-wrap items-center gap-2 min-w-0">
-        <span class="px-2 py-1 rounded-md bg-emerald-600 text-white text-[11px] font-bold tracking-wide">REPORT</span>
-        <a id="btnReportHome" href="#" target="_top" class="hidden px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium transition">
-          ← Home (Project Hub)
+    <div class="max-w-[1600px] mx-auto px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+        <span class="px-2 py-1 rounded-md bg-emerald-600 text-white text-[11px] font-bold tracking-wide shrink-0">REPORT</span>
+        <a id="btnReportHome" href="#" target="_top" class="hidden px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium transition whitespace-nowrap">
+          ← Home
         </a>
-        <select id="repProjectSelect" onchange="loadProjectReport(this.value)" class="px-2.5 py-1 text-xs bg-white border border-slate-300 rounded-md font-semibold text-slate-800 max-w-[240px]" aria-label="เลือกโครงการ"></select>
-        <select id="repBuildingFilter" onchange="renderReport()" class="px-2.5 py-1 text-xs bg-white border border-slate-300 rounded-md text-slate-700 max-w-[200px]" aria-label="กรองอาคาร">
+        <select id="repProjectSelect" onchange="loadProjectReport(this.value)" class="px-2 py-1 text-xs bg-white border border-slate-300 rounded-md font-semibold text-slate-800 max-w-[210px] truncate" aria-label="เลือกโครงการ"></select>
+        <select id="repBuildingFilter" onchange="onBuildingFilterChange()" class="px-2 py-1 text-xs bg-white border border-slate-300 rounded-md text-slate-700 max-w-[170px] truncate" aria-label="กรองอาคาร">
           <option value="ALL">อาคาร: ทั้งหมด</option>
         </select>
-        <select id="repStatusFilter" onchange="renderReport()" class="px-2.5 py-1 text-xs bg-white border border-slate-300 rounded-md text-slate-700" aria-label="กรองสถานะ">
+        <select id="repFloorFilter" onchange="onFloorFilterChange()" class="px-2 py-1 text-xs bg-white border border-slate-300 rounded-md text-slate-700 max-w-[160px] truncate" aria-label="กรองชั้น">
+          <option value="ALL">ชั้น: ทั้งหมด</option>
+        </select>
+        <select id="repStatusFilter" onchange="renderReport()" class="px-2 py-1 text-xs bg-white border border-slate-300 rounded-md text-slate-700" aria-label="กรองสถานะ">
           <option value="ALL">สถานะ: ทั้งหมด</option>
           <option value="Hold">Hold (ติดปัญหา)</option>
           <option value="In Progress">In Progress</option>
           <option value="Pending">Pending</option>
           <option value="Cleared">Cleared</option>
         </select>
+        <input id="repSearchInput" type="text" placeholder="ค้นหารหัส, ชื่อห้อง, แนวเสา..." oninput="renderReport()" class="px-2.5 py-1 text-xs bg-white border border-slate-300 rounded-md w-40 sm:w-48 focus:outline-none focus:ring-2 focus:ring-blue-500/30" />
+        <button id="btnResetFilters" type="button" onclick="resetReportFilters()" class="hidden px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-semibold transition whitespace-nowrap">
+          ✕ ล้างตัวกรอง
+        </button>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <span id="repLoadStatus" class="text-xs text-slate-500">กำลังโหลด...</span>
-        <button type="button" onclick="exportReportCsv()" class="px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium transition">
+        <span id="repLoadStatus" class="text-xs text-slate-500 font-medium">กำลังโหลด...</span>
+        <button type="button" onclick="exportReportCsv()" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium transition whitespace-nowrap">
           📊 ส่งออก CSV
         </button>
-        <button type="button" onclick="window.print()" class="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition">
+        <button type="button" onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition whitespace-nowrap">
           🖨 พิมพ์ / บันทึก PDF
         </button>
       </div>
     </div>
   </header>
 
-  <main class="max-w-[1600px] w-full mx-auto px-4 py-5 flex-1">
-    <div class="print-sheet bg-white border border-slate-200 rounded-2xl shadow-sm p-6 flex flex-col gap-5">
+  <main class="max-w-[1600px] w-full mx-auto px-3 sm:px-4 py-4 flex-1 flex flex-col gap-3">
+    <div class="print-sheet flex flex-col gap-3.5">
 
-      <!-- Report Title Header -->
-      <div class="flex flex-wrap items-end justify-between gap-3 border-b-2 border-slate-900 pb-4">
-        <div>
-          <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">BIM Coordination Clash Sequence Report</div>
-          <h1 id="repProjTitle" class="text-xl font-bold text-slate-900 mt-0.5">กำลังโหลดรายงานโครงการ...</h1>
-          <div id="repProjMeta" class="text-xs text-slate-500 mt-1">-</div>
+      <!-- Executive Hero Card (Donut + Title + Master Bar + 7 Compact KPIs) -->
+      <section class="bg-white border border-slate-200 rounded-xl shadow-sm p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4 print-break-avoid">
+        <div class="flex items-center gap-3.5 min-w-0 flex-1">
+          <div id="repDonutWrap" class="relative w-[68px] h-[68px] shrink-0"></div>
+          <div class="min-w-0 flex-1 flex flex-col gap-1.5">
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <div class="min-w-0">
+                <div class="text-[10px] font-bold uppercase tracking-wider text-slate-400">BIM Coordination Clash Report</div>
+                <h1 id="repProjTitle" class="text-base sm:text-lg font-bold text-slate-900 truncate">กำลังโหลดรายงานโครงการ...</h1>
+              </div>
+              <div class="text-[11px] text-slate-500 whitespace-nowrap">
+                ออกรายงาน: <strong id="repGeneratedAt" class="text-slate-700">-</strong>
+              </div>
+            </div>
+            <div id="repProjMeta" class="text-xs text-slate-500 truncate">-</div>
+            <div id="repMasterBar" class="w-full h-2 rounded-full bg-slate-200 overflow-hidden flex mt-0.5"></div>
+          </div>
         </div>
-        <div class="text-right text-xs text-slate-500">
-          <div>ออกรายงานเมื่อ: <strong id="repGeneratedAt" class="text-slate-800">-</strong></div>
-          <div class="text-[11px] text-emerald-700 font-medium mt-0.5">โหมด Report แยกหน้า (ดึงสรุปจาก Google Sheets โดยตรง)</div>
-        </div>
-      </div>
 
-      <!-- 6 Summary KPIs -->
-      <div id="repKpiGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 print-break-avoid"></div>
-
-      <!-- Building & Zone Progress Breakdown -->
-      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 print-break-avoid">
-        <section class="border border-slate-200 rounded-xl p-4 bg-slate-50/60 flex flex-col gap-2.5">
-          <h2 class="text-xs font-bold uppercase tracking-wide text-slate-700">ความคืบหน้าแยกตามอาคาร</h2>
-          <div id="repBldBars" class="flex flex-col gap-2"></div>
-        </section>
-        <section class="border border-slate-200 rounded-xl p-4 bg-slate-50/60 flex flex-col gap-2.5">
-          <h2 class="text-xs font-bold uppercase tracking-wide text-slate-700">ความคืบหน้าแยกตาม Zone</h2>
-          <div id="repZoneBars" class="flex flex-col gap-2"></div>
-        </section>
-      </div>
-
-      <!-- Critical Hold Issues Section -->
-      <section id="repHoldSection" class="hidden flex-col gap-2 print-break-avoid">
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm font-bold text-rose-700">⚠️ รายการติดปัญหา (Hold) ที่ต้องประสานงานแก้ไขด่วน</h2>
-          <span id="repHoldBadge" class="px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-700 text-xs font-bold">0 จุด</span>
-        </div>
-        <div class="overflow-x-auto border border-rose-200 rounded-xl">
-          <table class="w-full text-left border-collapse text-xs">
-            <thead>
-              <tr class="bg-rose-50 border-b border-rose-200 text-rose-900">
-                <th class="py-2 px-3">อาคาร / ชั้น</th>
-                <th class="py-2 px-3">Zone</th>
-                <th class="py-2 px-3">รหัส</th>
-                <th class="py-2 px-3">ชื่อห้อง</th>
-                <th class="py-2 px-3">แนวเสา (Grid)</th>
-                <th class="py-2 px-3">เช็กลิสต์ / ประเด็น Clash</th>
-              </tr>
-            </thead>
-            <tbody id="repHoldBody" class="divide-y divide-rose-100 bg-white"></tbody>
-          </table>
-        </div>
+        <div id="repKpiGrid" class="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-7 gap-2 shrink-0"></div>
       </section>
 
-      <!-- Full Room Schedule Table -->
-      <section class="flex flex-col gap-2">
-        <div class="flex items-center justify-between">
-          <h2 class="text-sm font-bold text-slate-900">ตารางรายการห้องและสถานะ Clash Detection ทั้งหมด</h2>
-          <span id="repRowCount" class="text-xs text-slate-500">0 รายการ</span>
+      <!-- Balanced 1/3 Building+Floor & 2/3 Compact 3-Col Zone Grid -->
+      <div class="grid grid-cols-1 lg:grid-cols-[340px_minmax(0,1fr)] gap-3.5 print-break-avoid">
+        <section class="bg-white border border-slate-200 rounded-xl shadow-sm p-3.5 flex flex-col gap-2.5 min-w-0">
+          <div class="flex items-center justify-between gap-2">
+            <h2 class="text-[11px] font-bold uppercase tracking-wide text-slate-600">แยกตามอาคาร &amp; ชั้น (คลิกเพื่อกรอง)</h2>
+          </div>
+          <div id="repBldFloorList" class="flex flex-col gap-2"></div>
+        </section>
+
+        <section class="bg-white border border-slate-200 rounded-xl shadow-sm p-3.5 flex flex-col gap-2.5 min-w-0">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 id="repZoneTitle" class="text-[11px] font-bold uppercase tracking-wide text-slate-600">ความคืบหน้าแยกตาม Zone (คลิกเพื่อกรอง)</h2>
+            <button id="btnToggleZones" type="button" onclick="toggleShowAllZones()" class="no-print hidden px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition"></button>
+          </div>
+          <div id="repZoneGrid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2"></div>
+        </section>
+      </div>
+
+      <!-- Conditional Critical Hold Section (Auto-hidden when 0 Hold) -->
+      <section id="repHoldSection" class="hidden bg-rose-50/80 border border-rose-200 rounded-xl p-3.5 flex-col gap-2.5 print-break-avoid">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-xs sm:text-sm font-bold text-rose-800">⚠️ รายการติดปัญหา (Hold) ที่ต้องประสานงานแก้ไขด่วน</h2>
+          <div class="flex items-center gap-2">
+            <span id="repHoldBadge" class="px-2 py-0.5 rounded-full bg-rose-100 border border-rose-300 text-rose-800 text-[11px] font-bold">0 จุด</span>
+            <button type="button" onclick="filterOnlyHold()" class="no-print px-2.5 py-1 rounded-md bg-white border border-rose-300 hover:bg-rose-100 text-rose-700 text-[11px] font-semibold transition">
+              กรองดูเฉพาะ Hold
+            </button>
+          </div>
         </div>
-        <div class="overflow-x-auto border border-slate-200 rounded-xl">
+        <div id="repHoldCards" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2"></div>
+      </section>
+
+      <!-- Grouped Room Schedule Table -->
+      <section class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col">
+        <div class="px-4 py-2.5 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
+            <h2 class="text-xs sm:text-sm font-bold text-slate-900">📋 ตารางรายการห้องและสถานะ Clash Detection</h2>
+            <span id="repActiveFilterChip" class="hidden px-2 py-0.5 rounded-full bg-blue-50 border border-blue-200 text-blue-700 text-[11px] font-semibold"></span>
+            <span id="repRowCount" class="text-xs text-slate-500 font-medium">0 รายการ</span>
+          </div>
+          <div class="no-print flex items-center gap-1 text-[11px]">
+            <span class="text-slate-500 font-medium mr-1">จัดกลุ่ม:</span>
+            <button type="button" id="btnGrpFloor" onclick="setGroupBy('floor')" class="px-2.5 py-1 rounded-md border font-semibold transition">ตามชั้น</button>
+            <button type="button" id="btnGrpZone" onclick="setGroupBy('zone')" class="px-2.5 py-1 rounded-md border font-semibold transition">ตามโซน</button>
+            <button type="button" id="btnGrpNone" onclick="setGroupBy('none')" class="px-2.5 py-1 rounded-md border font-semibold transition">ไม่จัดกลุ่ม</button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse text-xs">
             <thead>
-              <tr class="bg-slate-50 border-b border-slate-200 text-slate-600">
-                <th class="py-2 px-3">อาคาร</th>
-                <th class="py-2 px-3">ชั้น</th>
-                <th class="py-2 px-3">Zone</th>
-                <th class="py-2 px-3">รหัส</th>
+              <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 text-[11px]">
+                <th class="py-2 px-3 whitespace-nowrap">อาคาร</th>
+                <th class="py-2 px-3 whitespace-nowrap">ชั้น</th>
+                <th class="py-2 px-3 whitespace-nowrap">Zone</th>
+                <th class="py-2 px-3 whitespace-nowrap">รหัส</th>
                 <th class="py-2 px-3">ชื่อห้อง</th>
-                <th class="py-2 px-3">แนวเสา</th>
-                <th class="py-2 px-3">เฟสงาน</th>
-                <th class="py-2 px-3">สถานะ</th>
+                <th class="py-2 px-3 whitespace-nowrap">แนวเสา</th>
+                <th class="py-2 px-3 whitespace-nowrap">เฟสงาน</th>
+                <th class="py-2 px-3 whitespace-nowrap">สถานะ</th>
                 <th class="py-2 px-3">เช็กลิสต์</th>
               </tr>
             </thead>
             <tbody id="repAllBody" class="divide-y divide-slate-100"></tbody>
           </table>
+        </div>
+      </section>
+
+      <!-- Print-only 3-Column Sign-Off Block -->
+      <section class="hidden print:grid grid-cols-3 gap-4 pt-3 mt-1 border-t border-slate-300 print-break-avoid text-[11px]">
+        <div class="border border-dashed border-slate-400 rounded-lg p-3 bg-white">
+          <div class="h-9 border-b border-slate-300 mb-1.5"></div>
+          <div class="font-bold text-slate-900">BIM Coordinator (ผู้จัดทำรายงาน)</div>
+          <div class="text-slate-500 mt-0.5">วันที่: ______ / ______ / ________</div>
+        </div>
+        <div class="border border-dashed border-slate-400 rounded-lg p-3 bg-white">
+          <div class="h-9 border-b border-slate-300 mb-1.5"></div>
+          <div class="font-bold text-slate-900">Project MEP / STR Lead (ผู้ตรวจสอบ)</div>
+          <div class="text-slate-500 mt-0.5">วันที่: ______ / ______ / ________</div>
+        </div>
+        <div class="border border-dashed border-slate-400 rounded-lg p-3 bg-white">
+          <div class="h-9 border-b border-slate-300 mb-1.5"></div>
+          <div class="font-bold text-slate-900">CM / ตัวแทนเจ้าของโครงการ (รับทราบ)</div>
+          <div class="text-slate-500 mt-0.5">วันที่: ______ / ______ / ________</div>
         </div>
       </section>
 
@@ -150,10 +192,15 @@
       'Hold': 'bg-rose-50 text-rose-700 border-rose-200'
     };
 
+    const ZONE_VISIBLE_LIMIT = 9;
+
     let initParams = {};
     let catalogProjects = [];
     let activeProject = null;
     let projectRows = [];
+    let activeZoneFilter = 'ALL';
+    let showAllZones = false;
+    let groupByMode = 'floor';
 
     function readInitParams() {
       try {
@@ -186,136 +233,361 @@
       });
     }
 
-    function getFilteredRows() {
+    function calcStats(list) {
+      let cleared = 0, inProgress = 0, pending = 0, hold = 0;
+      list.forEach(r => {
+        const st = r.status || 'Pending';
+        if (st === 'Cleared') cleared++;
+        else if (st === 'In Progress') inProgress++;
+        else if (st === 'Hold') hold++;
+        else pending++;
+      });
+      const total = list.length;
+      return {
+        total: total,
+        cleared: cleared,
+        inProgress: inProgress,
+        pending: pending,
+        hold: hold,
+        pct: total ? Math.round((cleared / total) * 100) : 0,
+        pctProg: total ? Math.round((inProgress / total) * 100) : 0,
+        pctHold: total ? Math.round((hold / total) * 100) : 0
+      };
+    }
+
+    function buildDonutSvg(pct) {
+      const r = 27;
+      const c = Math.round(2 * Math.PI * r * 10) / 10;
+      const offset = Math.round((c - (pct / 100) * c) * 10) / 10;
+      return [
+        '<svg width="68" height="68" viewBox="0 0 68 68" style="transform:rotate(-90deg);">',
+        '  <circle cx="34" cy="34" r="' + r + '" fill="none" stroke="#e2e8f0" stroke-width="7"></circle>',
+        '  <circle cx="34" cy="34" r="' + r + '" fill="none" stroke="#10b981" stroke-width="7" stroke-linecap="round" stroke-dasharray="' + c + '" stroke-dashoffset="' + offset + '"></circle>',
+        '</svg>',
+        '<div class="absolute inset-0 flex flex-col items-center justify-center leading-tight">',
+        '  <span class="text-sm font-extrabold text-slate-900">' + pct + '%</span>',
+        '  <span class="text-[9px] font-semibold text-slate-500">Cleared</span>',
+        '</div>'
+      ].join('');
+    }
+
+    function renderMultiBarHtml(st, heightCls) {
+      return [
+        '<div class="w-full ' + heightCls + ' rounded-full bg-slate-200 overflow-hidden flex">',
+        '  <div class="h-full bg-emerald-500 transition-all" style="width:' + st.pct + '%"></div>',
+        '  <div class="h-full bg-blue-500 transition-all" style="width:' + st.pctProg + '%"></div>',
+        '  <div class="h-full bg-rose-500 transition-all" style="width:' + st.pctHold + '%"></div>',
+        '</div>'
+      ].join('');
+    }
+
+    function getBaseBuildingRows() {
       const bld = document.getElementById('repBuildingFilter').value;
-      const st = document.getElementById('repStatusFilter').value;
-      return projectRows.filter(r => {
-        if (bld !== 'ALL' && r.buildingCode !== bld) return false;
-        if (st !== 'ALL' && (r.status || 'Pending') !== st) return false;
+      return bld === 'ALL' ? projectRows : projectRows.filter(r => r.buildingCode === bld);
+    }
+
+    function getFloorScopedRows() {
+      const fl = document.getElementById('repFloorFilter').value;
+      return getBaseBuildingRows().filter(r => fl === 'ALL' || (r.floorName || '') === fl);
+    }
+
+    function getFilteredRows() {
+      const stFilter = document.getElementById('repStatusFilter').value;
+      const q = (document.getElementById('repSearchInput').value || '').trim().toLowerCase();
+      return getFloorScopedRows().filter(r => {
+        const zk = String(r.zone || '').trim() || 'ยังไม่ระบุ Zone';
+        if (activeZoneFilter !== 'ALL' && zk !== activeZoneFilter) return false;
+        if (stFilter !== 'ALL' && (r.status || 'Pending') !== stFilter) return false;
+        if (q) {
+          const hay = ((r.code || '') + ' ' + (r.name || '') + ' ' + zk + ' ' + (r.grid || '') + ' ' + (r.checklist || '')).toLowerCase();
+          if (hay.indexOf(q) === -1) return false;
+        }
         return true;
       });
     }
 
-    function renderBreakdownBars(containerId, groupsMap) {
-      const el = document.getElementById(containerId);
-      const keys = Object.keys(groupsMap);
-      if (keys.length === 0) {
-        el.innerHTML = '<div class="text-xs text-slate-400">ไม่มีข้อมูลห้อง</div>';
+    function populateFloorFilterOptions() {
+      const flSel = document.getElementById('repFloorFilter');
+      const prev = flSel.value || 'ALL';
+      const seen = [];
+      getBaseBuildingRows().forEach(r => {
+        const fn = String(r.floorName || '').trim();
+        if (fn && seen.indexOf(fn) === -1) seen.push(fn);
+      });
+      flSel.innerHTML = ['<option value="ALL">ชั้น: ทั้งหมด (' + seen.length + ')</option>']
+        .concat(seen.map(fn => '<option value="' + escapeHtml(fn) + '">' + escapeHtml(fn) + '</option>'))
+        .join('');
+      flSel.value = seen.indexOf(prev) !== -1 ? prev : 'ALL';
+    }
+
+    function onBuildingFilterChange() {
+      activeZoneFilter = 'ALL';
+      populateFloorFilterOptions();
+      renderReport();
+    }
+
+    function onFloorFilterChange() {
+      activeZoneFilter = 'ALL';
+      renderReport();
+    }
+
+    function resetReportFilters() {
+      document.getElementById('repBuildingFilter').value = 'ALL';
+      populateFloorFilterOptions();
+      document.getElementById('repFloorFilter').value = 'ALL';
+      document.getElementById('repStatusFilter').value = 'ALL';
+      document.getElementById('repSearchInput').value = '';
+      activeZoneFilter = 'ALL';
+      renderReport();
+    }
+
+    function filterOnlyHold() {
+      document.getElementById('repStatusFilter').value = 'Hold';
+      renderReport();
+    }
+
+    function toggleShowAllZones() {
+      showAllZones = !showAllZones;
+      renderReport();
+    }
+
+    function setGroupBy(mode) {
+      groupByMode = mode;
+      renderReport();
+    }
+
+    function renderBuildingFloorList(baseRows) {
+      const wrap = document.getElementById('repBldFloorList');
+      if (baseRows.length === 0) {
+        wrap.innerHTML = '<div class="text-xs text-slate-400">ไม่มีข้อมูลห้อง</div>';
         return;
       }
-      el.innerHTML = keys.map(k => {
-        const g = groupsMap[k];
-        const pct = g.total > 0 ? Math.round((g.cleared / g.total) * 100) : 0;
-        const holdTag = g.hold > 0 ? '<span class="text-rose-600 font-semibold ml-1">(Hold ' + g.hold + ')</span>' : '';
+      const flFilter = document.getElementById('repFloorFilter').value;
+      const bldGroups = {};
+      baseRows.forEach(r => {
+        const bk = (r.buildingCode || '') + (r.buildingName && r.buildingName !== r.buildingCode ? (' — ' + r.buildingName) : '');
+        if (!bldGroups[bk]) bldGroups[bk] = {};
+        const fl = String(r.floorName || '').trim() || 'ไม่ระบุชั้น';
+        if (!bldGroups[bk][fl]) bldGroups[bk][fl] = [];
+        bldGroups[bk][fl].push(r);
+      });
+
+      wrap.innerHTML = Object.keys(bldGroups).map(bk => {
+        const floorsObj = bldGroups[bk];
+        const flHtml = Object.keys(floorsObj).map(fl => {
+          const flRows = floorsObj[fl];
+          const fs = calcStats(flRows);
+          const isAct = flFilter === fl;
+          const cardCls = isAct
+            ? 'border-blue-500 bg-blue-50/70 ring-1 ring-blue-500'
+            : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50';
+          const holdTxt = fs.hold > 0 ? (' · <strong class="text-rose-600">Hold ' + fs.hold + '</strong>') : '';
+          return [
+            '<button type="button" data-floor="' + escapeHtml(fl) + '" class="w-full text-left border rounded-lg p-2.5 transition ' + cardCls + '">',
+            '  <div class="flex items-center justify-between gap-2 text-xs font-bold text-slate-800">',
+            '    <span class="truncate">' + escapeHtml(fl) + '</span>',
+            '    <span class="text-slate-600 tabular-nums shrink-0">' + fs.cleared + '/' + fs.total + ' (' + fs.pct + '%)</span>',
+            '  </div>',
+            '  <div class="mt-1.5">' + renderMultiBarHtml(fs, 'h-1.5') + '</div>',
+            '  <div class="mt-1 text-[10.5px] text-slate-500">Pending ' + fs.pending + ' · In Progress ' + fs.inProgress + holdTxt + '</div>',
+            '</button>'
+          ].join('\n');
+        }).join('');
         return [
-          '<div class="text-xs">',
-          '  <div class="flex items-center justify-between mb-1">',
-          '    <span class="font-semibold text-slate-800 truncate">' + escapeHtml(k) + '</span>',
-          '    <span class="text-slate-600 tabular-nums">' + g.cleared + '/' + g.total + ' (' + pct + '%)' + holdTag + '</span>',
-          '  </div>',
-          '  <div class="w-full h-2 rounded-full bg-slate-200 overflow-hidden">',
-          '    <div class="h-full rounded-full bg-emerald-500" style="width:' + pct + '%"></div>',
-          '  </div>',
+          '<div class="flex flex-col gap-1.5">',
+          '  <div class="px-2.5 py-1.5 rounded-lg bg-slate-100 border border-slate-200 text-xs font-bold text-slate-800 truncate">🏢 ' + escapeHtml(bk) + '</div>',
+          flHtml,
           '</div>'
         ].join('\n');
       }).join('');
     }
 
+    function renderZoneCompactGrid(scopedRows) {
+      const grid = document.getElementById('repZoneGrid');
+      const titleEl = document.getElementById('repZoneTitle');
+      const toggleBtn = document.getElementById('btnToggleZones');
+
+      const zoneMap = {};
+      scopedRows.forEach(r => {
+        const zk = String(r.zone || '').trim() || 'ยังไม่ระบุ Zone';
+        if (!zoneMap[zk]) zoneMap[zk] = [];
+        zoneMap[zk].push(r);
+      });
+
+      const keys = Object.keys(zoneMap);
+      titleEl.textContent = 'ความคืบหน้าแยกตาม Zone (' + keys.length + ' โซน — คลิกเพื่อกรอง)';
+
+      if (keys.length === 0) {
+        grid.innerHTML = '<div class="col-span-full text-xs text-slate-400 py-4 text-center">ไม่มีข้อมูลโซน</div>';
+        toggleBtn.classList.add('hidden');
+        return;
+      }
+
+      if (keys.length > ZONE_VISIBLE_LIMIT) {
+        toggleBtn.classList.remove('hidden');
+        toggleBtn.textContent = showAllZones
+          ? ('ย่อเหลือ ' + ZONE_VISIBLE_LIMIT + ' โซนแรก')
+          : ('ดูครบทั้งหมด (' + keys.length + ' โซน)');
+      } else {
+        toggleBtn.classList.add('hidden');
+      }
+
+      grid.innerHTML = keys.map((zk, idx) => {
+        const zs = calcStats(zoneMap[zk]);
+        const isAct = activeZoneFilter === zk;
+        const overflowHide = (!showAllZones && idx >= ZONE_VISIBLE_LIMIT && !isAct) ? ' zone-overflow-hidden' : '';
+        const actCls = isAct
+          ? 'border-slate-900 bg-slate-100 ring-1 ring-slate-900'
+          : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50';
+        const holdDot = zs.hold > 0 ? '<span class="text-rose-600 font-bold ml-1">· H:' + zs.hold + '</span>' : '';
+        return [
+          '<button type="button" data-zone="' + escapeHtml(zk) + '" class="text-left border rounded-lg px-2.5 py-2 flex flex-col gap-1.5 min-w-0 transition ' + actCls + overflowHide + '">',
+          '  <div class="flex items-center justify-between gap-1.5 w-full text-[11.5px] font-bold">',
+          '    <span class="truncate text-slate-800" title="' + escapeHtml(zk) + '">' + escapeHtml(zk) + '</span>',
+          '    <span class="text-[11px] text-slate-600 tabular-nums shrink-0">' + zs.cleared + '/' + zs.total + ' (' + zs.pct + '%)' + holdDot + '</span>',
+          '  </div>',
+          '  ' + renderMultiBarHtml(zs, 'h-1.5'),
+          '</button>'
+        ].join('\n');
+      }).join('');
+    }
+
+    function renderRoomRowHtml(r) {
+      const st = r.status || 'Pending';
+      const stCls = STATUS_BADGE[st] || STATUS_BADGE['Pending'];
+      return [
+        '<tr class="hover:bg-slate-50">',
+        '  <td class="py-2 px-3 font-medium whitespace-nowrap text-slate-700">' + escapeHtml(r.buildingCode) + '</td>',
+        '  <td class="py-2 px-3 whitespace-nowrap text-slate-600">' + escapeHtml(r.floorName) + '</td>',
+        '  <td class="py-2 px-3 whitespace-nowrap text-slate-700">' + escapeHtml(r.zone || '-') + '</td>',
+        '  <td class="py-2 px-3 font-semibold whitespace-nowrap text-slate-900">' + escapeHtml(r.code) + '</td>',
+        '  <td class="py-2 px-3 font-medium text-slate-900">' + escapeHtml(r.name) + '</td>',
+        '  <td class="py-2 px-3 text-slate-600 whitespace-nowrap">' + escapeHtml(r.grid || '-') + '</td>',
+        '  <td class="py-2 px-3 text-slate-600">' + escapeHtml(r.phase || '-') + '</td>',
+        '  <td class="py-2 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full border text-[11px] font-semibold ' + stCls + '">' + escapeHtml(st) + '</span></td>',
+        '  <td class="py-2 px-3 text-slate-600">' + escapeHtml(r.checklist || '-') + '</td>',
+        '</tr>'
+      ].join('\n');
+    }
+
     function renderReport() {
       if (!activeProject) return;
       const bldFilter = document.getElementById('repBuildingFilter').value;
-      const baseRows = bldFilter === 'ALL' ? projectRows : projectRows.filter(r => r.buildingCode === bldFilter);
+      const flFilter = document.getElementById('repFloorFilter').value;
+      const stFilter = document.getElementById('repStatusFilter').value;
+      const q = (document.getElementById('repSearchInput').value || '').trim();
 
-      let cleared = 0, prog = 0, pend = 0, hold = 0;
-      const bldMap = {};
-      const zoneMap = {};
+      const baseRows = getBaseBuildingRows();
+      const scopedRows = getFloorScopedRows();
+      const filtered = getFilteredRows();
+      const stBase = calcStats(baseRows);
 
+      // Accurate building & floor counts (fixes 0 อาคาร bug)
+      const uniqueBlds = {};
+      const uniqueFlrs = {};
       baseRows.forEach(r => {
-        const st = r.status || 'Pending';
-        if (st === 'Cleared') cleared++;
-        else if (st === 'In Progress') prog++;
-        else if (st === 'Hold') hold++;
-        else pend++;
-
-        const bk = (r.buildingCode || '') + (r.buildingName ? (' — ' + r.buildingName) : '');
-        if (!bldMap[bk]) bldMap[bk] = { total: 0, cleared: 0, hold: 0 };
-        bldMap[bk].total++;
-        if (st === 'Cleared') bldMap[bk].cleared++;
-        if (st === 'Hold') bldMap[bk].hold++;
-
-        const zk = String(r.zone || '').trim() || 'ยังไม่ระบุ Zone';
-        if (!zoneMap[zk]) zoneMap[zk] = { total: 0, cleared: 0, hold: 0 };
-        zoneMap[zk].total++;
-        if (st === 'Cleared') zoneMap[zk].cleared++;
-        if (st === 'Hold') zoneMap[zk].hold++;
+        if (r.buildingCode) uniqueBlds[r.buildingCode] = true;
+        if (r.floorName) uniqueFlrs[r.buildingCode + '::' + r.floorName] = true;
       });
+      const bldCount = bldFilter === 'ALL'
+        ? Math.max((activeProject.buildings || []).length, Object.keys(uniqueBlds).length)
+        : (baseRows.length > 0 ? 1 : 0);
+      const flCount = Object.keys(uniqueFlrs).length;
 
-      const pct = baseRows.length ? Math.round((cleared / baseRows.length) * 100) : 0;
-      const bldCount = (activeProject.buildings || []).length;
+      // Hero Donut + Master Bar + 7 Compact KPIs
+      document.getElementById('repDonutWrap').innerHTML = buildDonutSvg(stBase.pct);
+      document.getElementById('repMasterBar').innerHTML = renderMultiBarHtml(stBase, 'h-2');
 
       const kpis = [
-        { lbl: 'จำนวนอาคาร', val: bldCount + ' อาคาร', cls: 'bg-white border-slate-200 text-slate-900' },
-        { lbl: 'รายการห้องทั้งหมด', val: baseRows.length + ' ห้อง', cls: 'bg-white border-slate-200 text-slate-900' },
-        { lbl: 'Cleared (ผ่านแล้ว)', val: cleared + ' (' + pct + '%)', cls: 'bg-emerald-50 border-emerald-200 text-emerald-800' },
-        { lbl: 'In Progress', val: String(prog), cls: 'bg-blue-50 border-blue-200 text-blue-800' },
-        { lbl: 'Pending (รอตรวจ)', val: String(pend), cls: 'bg-amber-50 border-amber-200 text-amber-800' },
-        { lbl: '⚠️ Hold (ติดปัญหา)', val: String(hold), cls: hold > 0 ? 'bg-rose-50 border-rose-300 text-rose-800' : 'bg-white border-slate-200 text-slate-500' }
+        { lbl: 'อาคาร', val: bldCount + ' อาคาร', cls: 'bg-slate-50 border-slate-200 text-slate-900' },
+        { lbl: 'ชั้นแปลน', val: flCount + ' ชั้น', cls: 'bg-slate-50 border-slate-200 text-slate-900' },
+        { lbl: 'ห้องทั้งหมด', val: stBase.total + ' ห้อง', cls: 'bg-slate-50 border-slate-200 text-slate-900' },
+        { lbl: 'Cleared', val: stBase.cleared + ' (' + stBase.pct + '%)', cls: 'bg-emerald-50 border-emerald-200 text-emerald-800' },
+        { lbl: 'In Progress', val: String(stBase.inProgress), cls: 'bg-blue-50 border-blue-200 text-blue-800' },
+        { lbl: 'Pending', val: String(stBase.pending), cls: 'bg-amber-50 border-amber-200 text-amber-800' },
+        { lbl: '⚠️ Hold', val: String(stBase.hold), cls: stBase.hold > 0 ? 'bg-rose-50 border-rose-300 text-rose-800' : 'bg-slate-50 border-slate-200 text-slate-500' }
       ];
       document.getElementById('repKpiGrid').innerHTML = kpis.map(k => [
-        '<div class="border rounded-xl p-3 ' + k.cls + '">',
-        '  <div class="text-[11px] opacity-80 font-medium">' + k.lbl + '</div>',
-        '  <div class="text-lg font-bold mt-0.5">' + k.val + '</div>',
+        '<div class="border rounded-lg px-2.5 py-2 min-w-[88px] ' + k.cls + '">',
+        '  <div class="text-[10.5px] opacity-80 font-medium truncate">' + k.lbl + '</div>',
+        '  <div class="text-sm sm:text-base font-extrabold mt-0.5 tabular-nums">' + k.val + '</div>',
         '</div>'
       ].join('\n')).join('');
 
-      renderBreakdownBars('repBldBars', bldMap);
-      renderBreakdownBars('repZoneBars', zoneMap);
+      renderBuildingFloorList(baseRows);
+      renderZoneCompactGrid(scopedRows);
 
-      const holdRows = baseRows.filter(r => (r.status || 'Pending') === 'Hold');
+      // Conditional Hold Section
+      const holdRows = scopedRows.filter(r => (r.status || 'Pending') === 'Hold');
       const holdSec = document.getElementById('repHoldSection');
       if (holdRows.length > 0) {
         holdSec.classList.remove('hidden');
         holdSec.classList.add('flex');
         document.getElementById('repHoldBadge').textContent = holdRows.length + ' จุด';
-        document.getElementById('repHoldBody').innerHTML = holdRows.map(r => [
-          '<tr>',
-          '  <td class="py-2 px-3 font-medium whitespace-nowrap">' + escapeHtml(r.buildingCode) + ' / ' + escapeHtml(r.floorName) + '</td>',
-          '  <td class="py-2 px-3 whitespace-nowrap">' + escapeHtml(r.zone || '-') + '</td>',
-          '  <td class="py-2 px-3 font-bold whitespace-nowrap">' + escapeHtml(r.code) + '</td>',
-          '  <td class="py-2 px-3 font-medium text-slate-900">' + escapeHtml(r.name) + '</td>',
-          '  <td class="py-2 px-3 text-slate-600">' + escapeHtml(r.grid || '-') + '</td>',
-          '  <td class="py-2 px-3 text-rose-900">' + escapeHtml(r.checklist || '-') + '</td>',
-          '</tr>'
+        document.getElementById('repHoldCards').innerHTML = holdRows.map(r => [
+          '<div class="bg-white border border-rose-200 rounded-lg p-2.5 flex flex-col gap-1">',
+          '  <div class="flex items-center justify-between gap-2">',
+          '    <span class="text-xs font-bold text-slate-900 truncate">' + escapeHtml(r.code + ' — ' + r.name) + '</span>',
+          '    <span class="text-[10.5px] font-semibold text-rose-700 shrink-0">' + escapeHtml(r.buildingCode) + '</span>',
+          '  </div>',
+          '  <div class="text-[11px] text-slate-500">' + escapeHtml(r.floorName + ' · ' + (r.zone || 'ไม่ระบุ Zone') + ' · ' + (r.grid || '-')) + '</div>',
+          '  <div class="text-[11.5px] text-rose-900 bg-rose-50/70 rounded px-2 py-1 mt-0.5">' + escapeHtml(r.checklist || '-') + '</div>',
+          '</div>'
         ].join('\n')).join('');
       } else {
         holdSec.classList.add('hidden');
         holdSec.classList.remove('flex');
       }
 
-      const filtered = getFilteredRows();
+      // Filter Reset & Active Chip
+      const hasAnyFilter = bldFilter !== 'ALL' || flFilter !== 'ALL' || activeZoneFilter !== 'ALL' || stFilter !== 'ALL' || q !== '';
+      document.getElementById('btnResetFilters').classList.toggle('hidden', !hasAnyFilter);
+
+      const chipEl = document.getElementById('repActiveFilterChip');
+      if (activeZoneFilter !== 'ALL') {
+        chipEl.textContent = 'โซน: ' + activeZoneFilter;
+        chipEl.classList.remove('hidden');
+      } else {
+        chipEl.classList.add('hidden');
+      }
+
+      // Group Buttons Style
+      const grpBtns = { floor: 'btnGrpFloor', zone: 'btnGrpZone', none: 'btnGrpNone' };
+      Object.keys(grpBtns).forEach(k => {
+        const b = document.getElementById(grpBtns[k]);
+        const act = groupByMode === k;
+        b.className = act
+          ? 'px-2.5 py-1 rounded-md border border-slate-900 bg-slate-900 text-white font-semibold transition'
+          : 'px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-100 text-slate-700 font-semibold transition';
+      });
+
+      // Schedule Table
       document.getElementById('repRowCount').textContent = filtered.length + ' รายการ';
       const allBody = document.getElementById('repAllBody');
       if (filtered.length === 0) {
         allBody.innerHTML = '<tr><td colspan="9" class="py-8 text-center text-slate-400">ไม่พบรายการห้องตามตัวกรอง</td></tr>';
         return;
       }
-      allBody.innerHTML = filtered.map(r => {
-        const st = r.status || 'Pending';
-        const stCls = STATUS_BADGE[st] || STATUS_BADGE['Pending'];
-        return [
-          '<tr class="hover:bg-slate-50">',
-          '  <td class="py-2 px-3 font-medium whitespace-nowrap">' + escapeHtml(r.buildingCode) + '</td>',
-          '  <td class="py-2 px-3 whitespace-nowrap">' + escapeHtml(r.floorName) + '</td>',
-          '  <td class="py-2 px-3 whitespace-nowrap">' + escapeHtml(r.zone || '-') + '</td>',
-          '  <td class="py-2 px-3 font-semibold whitespace-nowrap">' + escapeHtml(r.code) + '</td>',
-          '  <td class="py-2 px-3 font-medium text-slate-900">' + escapeHtml(r.name) + '</td>',
-          '  <td class="py-2 px-3 text-slate-600">' + escapeHtml(r.grid || '-') + '</td>',
-          '  <td class="py-2 px-3 text-slate-600">' + escapeHtml(r.phase || '-') + '</td>',
-          '  <td class="py-2 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full border text-[11px] font-semibold ' + stCls + '">' + escapeHtml(st) + '</span></td>',
-          '  <td class="py-2 px-3 text-slate-600">' + escapeHtml(r.checklist || '-') + '</td>',
-          '</tr>'
-        ].join('\n');
-      }).join('');
+
+      if (groupByMode === 'none') {
+        allBody.innerHTML = filtered.map(renderRoomRowHtml).join('');
+      } else {
+        const groups = {};
+        filtered.forEach(r => {
+          const gk = groupByMode === 'floor'
+            ? (r.buildingCode + ' · ' + (r.floorName || 'ไม่ระบุชั้น'))
+            : (String(r.zone || '').trim() || 'ยังไม่ระบุ Zone');
+          if (!groups[gk]) groups[gk] = [];
+          groups[gk].push(r);
+        });
+        allBody.innerHTML = Object.keys(groups).map(gk => {
+          const list = groups[gk];
+          const gs = calcStats(list);
+          const groupHdr = '<tr class="bg-slate-100 border-y border-slate-200"><td colspan="9" class="py-1.5 px-3 font-bold text-slate-800 text-[11.5px]">' +
+            escapeHtml(gk) + ' — <span class="text-emerald-700">' + gs.cleared + '/' + gs.total + ' Cleared (' + gs.pct + '%)</span></td></tr>';
+          return groupHdr + list.map(renderRoomRowHtml).join('');
+        }).join('');
+      }
     }
 
     function exportReportCsv() {
@@ -340,9 +612,11 @@
 
     async function loadProjectReport(projectId) {
       document.getElementById('repLoadStatus').textContent = 'กำลังดึงข้อมูลรายงาน...';
+      activeZoneFilter = 'ALL';
       try {
         const res = await runGas('exportProjectRooms', projectId);
-        activeProject = (res && res.project) || catalogProjects.find(p => p.id === projectId) || activeProject;
+        const catProj = catalogProjects.find(p => p.id === projectId) || {};
+        activeProject = Object.assign({}, catProj, (res && res.project) || {});
         projectRows = (res && res.rows) || [];
 
         const pCode = (activeProject && activeProject.code) || '';
@@ -359,9 +633,10 @@
         projectRows.forEach(r => {
           if (r.buildingCode && seenBlds.indexOf(r.buildingCode) === -1) seenBlds.push(r.buildingCode);
         });
-        bFilter.innerHTML = ['<option value="ALL">อาคาร: ทั้งหมด</option>']
+        bFilter.innerHTML = ['<option value="ALL">อาคาร: ทั้งหมด (' + seenBlds.length + ')</option>']
           .concat(seenBlds.map(c => '<option value="' + escapeHtml(c) + '">' + escapeHtml(c) + '</option>'))
           .join('');
+        populateFloorFilterOptions();
 
         document.getElementById('repLoadStatus').textContent = 'พร้อมพิมพ์ (' + projectRows.length + ' ห้อง)';
         renderReport();
@@ -377,6 +652,24 @@
         homeBtn.href = initParams.webAppUrl;
         homeBtn.classList.remove('hidden');
       }
+
+      document.getElementById('repBldFloorList').addEventListener('click', e => {
+        const btn = e.target.closest('[data-floor]');
+        if (!btn) return;
+        const fl = btn.dataset.floor;
+        const flSel = document.getElementById('repFloorFilter');
+        flSel.value = (flSel.value === fl) ? 'ALL' : fl;
+        activeZoneFilter = 'ALL';
+        renderReport();
+      });
+
+      document.getElementById('repZoneGrid').addEventListener('click', e => {
+        const btn = e.target.closest('[data-zone]');
+        if (!btn) return;
+        const z = btn.dataset.zone;
+        activeZoneFilter = (activeZoneFilter === z) ? 'ALL' : z;
+        renderReport();
+      });
 
       try {
         const cat = await runGas('loadCatalog');
