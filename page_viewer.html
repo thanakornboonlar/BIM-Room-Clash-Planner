@@ -314,12 +314,17 @@
   function getShortZoneBadge(zoneName) {
     const clean = String(zoneName || '').trim();
     if (!clean) return '';
+    const discMatch = clean.match(/^(CORE|MEP|WET|PROD|STOR|OFF|CIRC|EXT|ARCH|STR)(?:[- ]([0-9A-Z]{1,2}))?(?=\s|$|[-–—:])/i);
+    if (discMatch) {
+      return (discMatch[1] + (discMatch[2] ? ('-' + discMatch[2]) : '')).toUpperCase();
+    }
     if (/^mep\b/i.test(clean)) return 'MEP';
-    const codeMatch = clean.match(/^([a-z]{1,3}\d{0,2})-([a-z0-9]+)\b/i);
-    if (codeMatch) return codeMatch[2].toUpperCase();
+    const floorZoneMatch = clean.match(/^(?:[LB]\d{1,2}|MZ|RF|GF|Z)-([a-z0-9]+)\b/i);
+    if (floorZoneMatch) return floorZoneMatch[1].toUpperCase();
     const zoneMatch = clean.match(/^zone\s*([a-z0-9]+)/i);
     if (zoneMatch) return zoneMatch[1].toUpperCase();
-    return clean.slice(0, 4).toUpperCase().replace(/[\s-]+$/, '');
+    const head = clean.split(/\s+[-–—]\s+/)[0].trim();
+    return head.slice(0, 4).toUpperCase().replace(/[\s-]+$/, '');
   }
   function getCleanRoomCode(room) {
     const raw = String((room && room.code) || '').trim();
