@@ -247,7 +247,7 @@
 
   <main class="max-w-[1640px] w-full mx-auto px-3 sm:px-4 py-3 flex-1 flex flex-col gap-3">
     <!-- Top Compact 6-Card KPI Strip -->
-    <section id="schKpiStrip" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2"></section>
+    <section id="schKpiStrip" class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden"></section>
 
     <!-- Filter & Scale Toolbar -->
     <section class="bg-white border border-slate-200 rounded-xl shadow-sm p-2.5 flex flex-wrap items-center justify-between gap-2">
@@ -1129,8 +1129,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       return list;
     }
 
-    function getFilteredEntries() {
-      const todayIso = getLocalTodayIso();
+    function getEntriesIgnoringStatus() {
       const q = String(state.search || '').trim().toLowerCase();
       return getAllRoomEntries().filter(ent => {
         const rm = ent.room;
@@ -1144,18 +1143,22 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
         } else if (state.assignee !== 'ALL' && assignee !== state.assignee) {
           return false;
         }
-        const sch = rm.schedule || {};
-        if (state.status === 'OVERDUE') {
-          if (!isRoomOverdue(rm, todayIso)) return false;
-        } else if (state.status === 'UNSCHEDULED') {
-          if (sch.startDate || sch.dueDate) return false;
-        } else if (state.status !== 'ALL' && rm.status !== state.status) {
-          return false;
-        }
         if (q) {
           const hay = [rm.code, rm.name, rm.zone, rm.grid, rm.phase, assignee, fl.name].join(' ').toLowerCase();
           if (hay.indexOf(q) === -1) return false;
         }
+        return true;
+      });
+    }
+
+    function getFilteredEntries() {
+      const todayIso = getLocalTodayIso();
+      return getEntriesIgnoringStatus().filter(ent => {
+        const rm = ent.room;
+        const sch = rm.schedule || {};
+        if (state.status === 'OVERDUE') return isRoomOverdue(rm, todayIso);
+        if (state.status === 'UNSCHEDULED') return !sch.startDate && !sch.dueDate;
+        if (state.status !== 'ALL' && rm.status !== state.status) return false;
         return true;
       });
     }
@@ -1298,21 +1301,37 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       const spanVal = starts.length && dues.length ? (formatShortDate(starts[0]) + ' – ' + formatShortDate(dues[dues.length - 1])) : 'ยังไม่กำหนด';
       const spanSub = unscheduled > 0 ? ('รอลงวันที่ ' + unscheduled + ' ห้อง') : (total + ' ห้องลงวันครบ');
 
-      const card = (lbl, val, sub, color) =>
-        '<div class="bg-white border border-slate-200 rounded-xl px-3 py-2 flex flex-col gap-0.5">' +
-        '  <span class="text-[11px] font-semibold text-slate-500">' + lbl + '</span>' +
-        '  <span class="text-lg font-extrabold tabular-nums leading-tight" style="color:' + color + ';">' + val + '</span>' +
-        '  <span class="text-[10.5px] text-slate-500 truncate">' + sub + '</span>' +
-        '</div>';
+      const wClr = total ? ((cleared / total) * 100).toFixed(2) : '0';
+      const wPrg = total ? ((inProg / total) * 100).toFixed(2) : '0';
+      const wHld = total ? ((hold / total) * 100).toFixed(2) : '0';
 
-      wrap.innerHTML = [
-        card('ความคืบหน้าโมเดล', avgPct + '%', cleared + '/' + total + ' ห้องเสร็จสิ้น', '#4f46e5'),
-        card('เสร็จสิ้นแล้ว (Cleared)', String(cleared), 'พร้อมส่งต่อ/ตรวจแบบ', '#059669'),
-        card('กำลังปั้นโมเดล', String(inProg), 'กำลังดำเนินการ', '#d97706'),
-        card('ติดประเด็นแบบ (Hold)', String(hold), 'รอข้อมูล/ขยายแบบ', '#e11d48'),
-        card('เลยกำหนด (Overdue)', String(overdue), 'เทียบวันนี้ (' + formatShortDate(todayIso) + ')', overdue > 0 ? '#be123c' : '#64748b'),
-        card('กรอบแผนงานทั้งหมด', spanVal, spanSub, '#0f172a')
-      ].join('');
+      const kpiBtn = (stKey, innerHtml, titleText) => {
+        const isAct = state.status === stKey;
+        const cls = isAct
+          ? 'bg-blue-50 border-blue-300 text-blue-900'
+          : 'border-transparent hover:bg-slate-50 hover:border-slate-200 text-slate-700';
+        return '<button type="button" data-kpi-status="' + stKey + '" title="' + escapeHtml(titleText || '') + '" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-lg border text-xs transition whitespace-nowrap ' + cls + '">' + innerHtml + '</button>';
+      };
+
+      wrap.innerHTML =
+        '<div class="px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">' +
+        '  <div class="flex flex-wrap items-center gap-1.5 min-w-0">' +
+        kpiBtn('ALL', '<span class="text-[11px] font-semibold text-slate-500">รวมทั้งหมด</span><span class="text-sm font-extrabold tabular-nums text-indigo-600">' + avgPct + '%</span><span class="text-[11px] text-slate-500">' + cleared + '/' + total + ' ห้อง</span>', 'แสดงทุกสถานะ') +
+        '    <span class="w-px h-4 bg-slate-200 hidden sm:block"></span>' +
+        kpiBtn('Cleared', '<span class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span><span class="text-[11px] font-semibold text-slate-600">เสร็จ</span><span class="text-sm font-extrabold tabular-nums text-emerald-600">' + cleared + '</span>', 'กรองดูเฉพาะเสร็จแล้ว') +
+        kpiBtn('In Progress', '<span class="w-2 h-2 rounded-full bg-amber-500 shrink-0"></span><span class="text-[11px] font-semibold text-slate-600">กำลังปั้น</span><span class="text-sm font-extrabold tabular-nums text-amber-600">' + inProg + '</span>', 'กรองดูเฉพาะกำลังปั้นโมเดล') +
+        kpiBtn('Hold', '<span class="w-2 h-2 rounded-full bg-rose-500 shrink-0"></span><span class="text-[11px] font-semibold text-slate-600">Hold</span><span class="text-sm font-extrabold tabular-nums text-rose-600">' + hold + '</span>', 'กรองดูเฉพาะติดประเด็นแบบ') +
+        kpiBtn('OVERDUE', '<span class="text-[11px] font-semibold text-slate-600">เลยกำหนด</span><span class="text-sm font-extrabold tabular-nums ' + (overdue > 0 ? 'text-rose-700' : 'text-slate-500') + '">' + overdue + '</span>', 'เทียบวันนี้ (' + formatShortDate(todayIso) + ')') +
+        '  </div>' +
+        '  <div class="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-md px-2 py-0.5 text-[11px] text-slate-600 whitespace-nowrap">' +
+        '    <span>📅 กรอบแผนงาน: <strong class="text-slate-900">' + escapeHtml(spanVal) + '</strong> (' + escapeHtml(spanSub) + ')</span>' +
+        '  </div>' +
+        '</div>' +
+        '<div class="h-[5px] w-full bg-slate-200 flex" title="สัดส่วนสถานะ: เสร็จ ' + cleared + ' · กำลังปั้น ' + inProg + ' · Hold ' + hold + ' · ทั้งหมด ' + total + '">' +
+        '  <div class="h-full bg-emerald-500 transition-all duration-200" style="width:' + wClr + '%;"></div>' +
+        '  <div class="h-full bg-amber-500 transition-all duration-200" style="width:' + wPrg + '%;"></div>' +
+        '  <div class="h-full bg-rose-500 transition-all duration-200" style="width:' + wHld + '%;"></div>' +
+        '</div>';
     }
 
     function computeTimelineWindow(entries) {
@@ -1769,7 +1788,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
 
     function renderAll() {
       const filtered = getFilteredEntries();
-      renderKpis(filtered);
+      renderKpis(getEntriesIgnoringStatus());
       renderZoneChips();
       renderGantt(filtered);
       renderQuickEdit();
@@ -2250,6 +2269,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
     }
 
     function bindStaticEvents() {
+      document.getElementById('schKpiStrip').addEventListener('click', e => {
+        const btn = e.target.closest('[data-kpi-status]');
+        if (!btn) return;
+        const next = btn.dataset.kpiStatus || 'ALL';
+        state.status = (next === state.status && next !== 'ALL') ? 'ALL' : next;
+        const sel = document.getElementById('schStatusFilter');
+        if (sel) sel.value = state.status;
+        renderAll();
+      });
+
       document.getElementById('schZoneChips').addEventListener('click', e => {
         const b = e.target.closest('[data-zchip]');
         if (b) { state.zoneKey = b.dataset.zchip; renderAll(); }

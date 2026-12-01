@@ -1329,7 +1329,8 @@
   .review-detail { padding:12px; display:grid; gap:8px; align-content:start; overflow:auto; min-width:0; max-height:68dvh; }
   .review-heading { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; padding:12px; border-bottom:1px solid #e2e8f0; }
   .review-footer { display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:12px; border-top:1px solid #e2e8f0; }
-  .review-list { display:flex; gap:6px; overflow-x:auto; max-width:100%; padding:8px 12px; flex-shrink:0; }
+  .review-list { display:flex; gap:6px; overflow-x:auto; max-width:100%; padding:8px 12px; flex-shrink:0; cursor:grab; user-select:none; -webkit-user-select:none; }
+  .review-list.is-dragging, .review-list.is-dragging button { cursor:grabbing !important; }
   #polygonDraftBar { padding:8px 12px; background:#eef2ff; color:#312e81; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
   #polygonDraftBar[hidden] { display:none; }
   @media(max-width:760px) {
@@ -1735,10 +1736,61 @@
     btn.textContent='นำเข้าห้องที่ยืนยัน ('+s.included.size+')';
     document.getElementById('aiReviewSummary').textContent='ยืนยันและเลือก '+s.included.size+' / '+s.rooms.length+' ห้อง · ผล AI ยังไม่ใช่ผลตรวจ Clash';
   }
+  function bindAiReviewListScroll(list) {
+    if(!list || typeof list.addEventListener!=='function' || !list.dataset || list.dataset.dragScrollBound)return;
+    list.dataset.dragScrollBound='1';
+    let dragging=false,moved=false,startX=0,startScroll=0;
+    const stopDrag=()=>{
+      if(!dragging)return;
+      dragging=false;
+      if(list.classList)list.classList.remove('is-dragging');
+      if(moved)list._suppressClickUntil=Date.now()+250;
+    };
+    list.addEventListener('pointerdown',e=>{
+      if(e.button!==0 || e.pointerType==='touch')return;
+      dragging=true;moved=false;startX=e.clientX || 0;startScroll=list.scrollLeft || 0;
+    });
+    if(typeof window!=='undefined' && typeof window.addEventListener==='function'){
+      window.addEventListener('pointermove',e=>{
+        if(!dragging)return;
+        const dx=(e.clientX || 0)-startX;
+        if(!moved && Math.abs(dx)<=5)return;
+        moved=true;
+        if(list.classList)list.classList.add('is-dragging');
+        list._suppressClickUntil=Date.now()+250;
+        if(typeof e.preventDefault==='function')e.preventDefault();
+        list.scrollLeft=Math.max(0,startScroll-dx);
+      });
+      window.addEventListener('pointerup',stopDrag);
+      window.addEventListener('pointercancel',stopDrag);
+    }
+    list.addEventListener('click',e=>{
+      if(list._suppressClickUntil && Date.now()<list._suppressClickUntil){
+        if(typeof e.preventDefault==='function')e.preventDefault();
+        if(typeof e.stopPropagation==='function')e.stopPropagation();
+        list._suppressClickUntil=0;
+      }
+    },true);
+    list.addEventListener('wheel',e=>{
+      if((list.scrollWidth || 0)>(list.clientWidth || 0) && Math.abs(e.deltaY || 0)>Math.abs(e.deltaX || 0)){
+        if(typeof e.preventDefault==='function')e.preventDefault();
+        list.scrollLeft=(list.scrollLeft || 0)+(e.deltaY || 0);
+      }
+    },{passive:false});
+  }
   function renderAiReview() {
     const s=aiReviewState;if(!s)return;
-    const list=document.getElementById('aiReviewList');list.innerHTML='';
-    s.rooms.forEach((r,i)=>{const b=document.createElement('button');b.className='feature-button whitespace-nowrap'+(i===s.selected?' bg-indigo-100':'');b.textContent=(s.included.has(i)?'✓ ':'')+r.code+' '+r.name;b.onclick=()=>{s.selected=i;renderAiReview();};list.appendChild(b);});
+    const list=document.getElementById('aiReviewList');
+    bindAiReviewListScroll(list);
+    const prevScroll=list.scrollLeft || 0;
+    list.innerHTML='';
+    let activeBtn=null;
+    s.rooms.forEach((r,i)=>{const b=document.createElement('button');b.className='feature-button whitespace-nowrap'+(i===s.selected?' bg-indigo-100':'');b.textContent=(s.included.has(i)?'✓ ':'')+r.code+' '+r.name;b.onclick=()=>{s.selected=i;renderAiReview();};if(i===s.selected)activeBtn=b;list.appendChild(b);});
+    list.scrollLeft=prevScroll;
+    if(activeBtn){
+      const left=activeBtn.offsetLeft || 0,right=left+(activeBtn.offsetWidth || 0),vLeft=list.scrollLeft || 0,vRight=vLeft+(list.clientWidth || 0);
+      if(vRight>vLeft && (left<vLeft || right>vRight) && typeof activeBtn.scrollIntoView==='function')activeBtn.scrollIntoView({inline:'nearest',block:'nearest'});
+    }
     const room=s.rooms[s.selected],host=document.getElementById('aiReviewDetail');host.innerHTML='';
     const status=document.createElement('strong');status.id='aiReviewCurrentStatus';status.className='text-xs';status.textContent=room.review.status==='verified'?'ยืนยันแล้ว':room.review.status==='unclear'?'อ่านไม่ชัดเจน':'รอตรวจทาน';host.appendChild(status);
     const field=(label,key,val,handler,type)=>{const wrap=document.createElement('label');wrap.className='grid gap-1 text-xs';wrap.textContent=label;const el=document.createElement(type==='textarea'?'textarea':'input');el.className='feature-input';if(type==='number'){el.type='number';el.step='.1';}el.value=val;el.addEventListener('change',()=>handler(el.value));wrap.appendChild(el);host.appendChild(wrap);};

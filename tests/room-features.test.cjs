@@ -173,3 +173,24 @@ test('saveBuildingSchedule updates ScheduleJSON & status safely without altering
   assert.equal(ctx.sheets.roomsSheet.rows[2][21],JSON.stringify([concave]));
   assert.deepEqual(JSON.parse(ctx.sheets.roomsSheet.rows[2][24]),{assignee:'บี (MEP)',startDate:'2026-12-02',dueDate:'2026-12-06',progress:50,discipline:''});
 });
+test('bindAiReviewListScroll supports left-click drag-to-scroll, click suppression after drag, and wheel scrolling',()=>{
+  const ctx=editorContext();
+  const winListeners={};const listListeners={};const classes=new Set();
+  const list={scrollLeft:0,scrollWidth:800,clientWidth:300,dataset:{},
+    classList:{add:(c)=>classes.add(c),remove:(c)=>classes.delete(c)},
+    addEventListener:(ev,fn)=>{listListeners[ev]=fn;}};
+  ctx.window.addEventListener=(ev,fn)=>{winListeners[ev]=fn;};
+  ctx.bindAiReviewListScroll(list);
+  assert.equal(list.dataset.dragScrollBound,'1');
+  listListeners.pointerdown({button:0,pointerType:'mouse',clientX:200});
+  winListeners.pointermove({clientX:140,preventDefault(){}});
+  assert.equal(list.scrollLeft,60);
+  assert.equal(classes.has('is-dragging'),true);
+  winListeners.pointerup({});
+  assert.equal(classes.has('is-dragging'),false);
+  let clickStopped=false;
+  listListeners.click({preventDefault(){},stopPropagation(){clickStopped=true;}});
+  assert.equal(clickStopped,true);
+  listListeners.wheel({deltaY:45,deltaX:0,preventDefault(){}});
+  assert.equal(list.scrollLeft,105);
+});
