@@ -4,7 +4,7 @@ const root = path.resolve(__dirname, '..');
 const core = fs.readFileSync(path.join(root, 'room_core.js'), 'utf8').trim();
 const block = '<!-- ROOM_CORE_START -->\n<script>\n' + core + '\n</script>\n<!-- ROOM_CORE_END -->';
 let stale = false;
-for (const name of ['index.html', 'page_viewer.html', 'page_report.html']) {
+for (const name of ['index.html', 'page_viewer.html', 'page_report.html', 'page_schedule.html']) {
   const file = path.join(root, name);
   const html = fs.readFileSync(file, 'utf8');
   const pattern = /<!-- ROOM_CORE_START -->[\s\S]*?<!-- ROOM_CORE_END -->/;

@@ -169,7 +169,7 @@
   <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-medium shadow-lg"></div>
 
   <script>
-    const APP_VERSION = 'v3.1.0';
+    const APP_VERSION = 'v3.2.0';
     const PASSCODE_SESSION_KEY = 'bim_editor_passcode_v2';
 
     let initParams = {};
@@ -654,6 +654,7 @@
         const firstBldId = p.buildings && p.buildings[0] ? p.buildings[0].id : '';
         const firstWsUrl = buildPageUrl('workspace', { project: p.id, building: firstBldId });
         const viewerUrl = buildPageUrl('viewer', { project: p.id, building: firstBldId });
+        const scheduleUrl = buildPageUrl('schedule', { project: p.id, building: firstBldId });
         const reportUrl = buildPageUrl('report', { project: p.id });
 
         return [
@@ -688,6 +689,7 @@
           '      <div class="flex items-center gap-2.5">',
           '        <button type="button" data-action="edit-project" data-project-id="' + escapeHtml(p.id) + '" class="text-slate-500 hover:text-slate-900 font-medium">✎ แก้ไข</button>',
           '        <a href="' + escapeHtml(viewerUrl) + '" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline font-medium">👁 Viewer</a>',
+          '        <a href="' + escapeHtml(scheduleUrl) + '" target="_blank" rel="noopener noreferrer" class="text-indigo-700 hover:underline font-medium">📅 แผนงาน</a>',
           '        <a href="' + escapeHtml(reportUrl) + '" target="_blank" rel="noopener noreferrer" class="text-emerald-700 hover:underline font-medium">📊 รายงาน</a>',
           '      </div>',
           '      <a href="' + escapeHtml(firstWsUrl) + '" target="_top" class="text-blue-600 hover:underline font-semibold">เปิด Workspace →</a>',

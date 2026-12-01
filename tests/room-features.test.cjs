@@ -31,7 +31,7 @@ test('move and resize transform every part while preserving the notch',()=>{
 });
 test('legacy empty feature columns and populated Sheets JSON round-trip',()=>{
   assert.deepEqual(C.unpack([]),C.extras({}));
-  const e=C.extras({polygons:[concave,second],checkItems:[check('Passed','ตรวจโมเดลรอบ 2 แล้ว')],review:{source:'ai',status:'verified',leaderPoint:{x:15,y:15}}});
+  const e=C.extras({polygons:[concave,second],checkItems:[check('Passed','ตรวจโมเดลรอบ 2 แล้ว')],review:{source:'ai',status:'verified',leaderPoint:{x:15,y:15}},schedule:{assignee:'บี (MEP)',startDate:'2026-12-01',dueDate:'2026-12-05',progress:60,discipline:'MEP'}});
   assert.deepEqual(C.unpack(Array(21).fill('').concat(C.pack(e))),e);
   assert.throws(()=>C.unpack(Array(21).fill('').concat(['broken'])));
 });
@@ -106,7 +106,7 @@ function backendContext(){
 test('schema append preserves the existing Zone and room cells, and rejects conflicting headers',()=>{
   const ctx=backendContext();ctx.sheet=new Sheet([Array.from({length:21},(_,i)=>i===0?'RoomID':i===20?'Zone':''),['r','unchanged']]);
   vm.runInContext('ensureRoomsZoneColumn_(sheet);ensureRoomFeatureColumns_(sheet)',ctx);
-  assert.equal(ctx.sheet.rows[0][20],'Zone');assert.equal(ctx.sheet.rows[1][1],'unchanged');assert.equal(ctx.sheet.rows[0][23],'ReviewJSON');
+  assert.equal(ctx.sheet.rows[0][20],'Zone');assert.equal(ctx.sheet.rows[1][1],'unchanged');assert.equal(ctx.sheet.rows[0][23],'ReviewJSON');assert.equal(ctx.sheet.rows[0][24],'ScheduleJSON');
   ctx.sheet.rows[0][22]='UserColumn';assert.throws(()=>vm.runInContext('ensureRoomFeatureColumns_(sheet)',ctx));
 });
 test('actual backend save/load/export preserves polygons, checks and other buildings',()=>{
@@ -145,4 +145,31 @@ test('circle and ellipse generator creates valid non-intersecting closed polygon
   const b=C.bounds([ring]);
   assert.equal(b.x,40);assert.equal(b.y,42);assert.equal(b.w,20);assert.equal(b.h,16);
   assert.throws(()=>C.makeEllipseRing(50,50,0.1,0.1,24));
+});
+test('schedule normalization clamps dueDate >= startDate, validates ISO dates, and packs 4 feature columns',()=>{
+  const norm=C.schedule({assignee:' เอ ',startDate:'2026-12-10',dueDate:'2026-12-03',progress:150,discipline:' CORE '});
+  assert.deepEqual(norm,{assignee:'เอ',startDate:'2026-12-10',dueDate:'2026-12-10',progress:100,discipline:'CORE'});
+  assert.throws(()=>C.schedule({startDate:'2026-02-30'}));
+  assert.equal(C.pack({schedule:norm}).length,4);
+  assert.deepEqual(C.unpack(Array(24).fill('')).schedule,{assignee:'',startDate:'',dueDate:'',progress:null,discipline:''});
+});
+test('saveBuildingSchedule updates ScheduleJSON & status safely without altering geometry or other buildings',()=>{
+  const ctx=backendContext();
+  const headers=vm.runInContext('({p:HEADERS_PROJECTS,b:HEADERS_BUILDINGS,f:HEADERS_FLOORS,r:HEADERS_ROOMS})',ctx);
+  const otherRow=Array(25).fill('');otherRow[0]='other-room';otherRow[1]='p';otherRow[2]='other-building';otherRow[21]=JSON.stringify([second]);
+  const targetRow=Array(25).fill('');targetRow[0]='r1';targetRow[1]='p';targetRow[2]='b';targetRow[3]='f';targetRow[7]='R1';targetRow[16]='Pending';targetRow[21]=JSON.stringify([concave]);targetRow[22]=JSON.stringify([check('Pending','')]);
+  ctx.sheets={projectsSheet:new Sheet([headers.p,['p','P','Project','','Active','','','','',1]]),buildingsSheet:new Sheet([headers.b,['b','p','B','Building',1,'','2026-12-01T00:00:00Z','',1]]),floorsSheet:new Sheet([headers.f]),roomsSheet:new Sheet([headers.r,otherRow,targetRow])};
+  vm.runInContext(`getTargetSpreadsheet_=()=>({getUrl:()=>''});getTargetDriveFolder_=()=>({getUrl:()=>''});ensureDatabaseSheets_=()=>sheets;assertEditorAccess_=(code)=>{if(code==='bad')throw new Error('AUTH_REQUIRED');};getSafeUserEmail_=()=>'bim@test';`,ctx);
+  assert.throws(()=>vm.runInContext("saveBuildingSchedule({projectId:'p',buildingId:'b',editorPasscode:'bad',updates:[]})",ctx),/AUTH_REQUIRED/);
+  assert.throws(()=>vm.runInContext("saveBuildingSchedule({projectId:'p',buildingId:'b',updates:[{roomId:'r1',status:'Cleared',schedule:{startDate:'2026-12-01',dueDate:'2026-12-05'}}]})",ctx),/รายการตรวจ/);
+  const conflictRes=vm.runInContext("saveBuildingSchedule({projectId:'p',buildingId:'b',expectedUpdatedAt:'stale-ts',updates:[{roomId:'r1',status:'In Progress',schedule:{assignee:'บี (MEP)',startDate:'2026-12-02',dueDate:'2026-12-06',progress:50}}]})",ctx);
+  assert.equal(conflictRes.conflict,true);
+  const okRes=vm.runInContext("saveBuildingSchedule({projectId:'p',buildingId:'b',expectedUpdatedAt:'2026-12-01T00:00:00Z',updates:[{roomId:'r1',status:'In Progress',schedule:{assignee:'บี (MEP)',startDate:'2026-12-02',dueDate:'2026-12-06',progress:50}}]})",ctx);
+  assert.equal(okRes.ok,true);
+  assert.equal(okRes.updatedCount,1);
+  assert.equal(ctx.sheets.roomsSheet.rows[1][0],'other-room');
+  assert.equal(ctx.sheets.roomsSheet.rows[1][24],'');
+  assert.equal(ctx.sheets.roomsSheet.rows[2][16],'In Progress');
+  assert.equal(ctx.sheets.roomsSheet.rows[2][21],JSON.stringify([concave]));
+  assert.deepEqual(JSON.parse(ctx.sheets.roomsSheet.rows[2][24]),{assignee:'บี (MEP)',startDate:'2026-12-02',dueDate:'2026-12-06',progress:50,discipline:''});
 });

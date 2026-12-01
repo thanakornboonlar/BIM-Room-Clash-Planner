@@ -1,0 +1,2331 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta id="gasInitParamsMeta" name="gas-init-params" content="" />
+  <title>BIM Revit Modeling Schedule &amp; Timeline</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      margin: 0;
+    }
+
+    /* Gantt layout */
+    .gantt-table {
+      width: 100%;
+    }
+    .gantt-row {
+      display: grid;
+      grid-template-columns: 245px 108px 54px minmax(360px, 1fr);
+      border-bottom: 1px solid #f1f5f9;
+      align-items: stretch;
+      transition: background-color 0.12s ease;
+    }
+    .gantt-header-row {
+      background: #f8fafc;
+      border-bottom: 1px solid #cbd5e1;
+      font-size: 11px;
+      font-weight: 700;
+      color: #475569;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .gantt-cell {
+      padding: 6px 8px;
+      border-right: 1px solid #f1f5f9;
+      display: flex;
+      align-items: center;
+      min-width: 0;
+    }
+    .gantt-row-group {
+      background: #f8fafc;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .gantt-row-group:hover { background: #f1f5f9; }
+    .gantt-row-room { cursor: pointer; background: #ffffff; }
+    .gantt-row-room:hover { background: #f8fafc; }
+    .gantt-row.selected {
+      background: #eff6ff !important;
+      box-shadow: inset 3px 0 0 #2563eb;
+    }
+
+    .tl-head-grid {
+      display: grid;
+      width: 100%;
+      height: 100%;
+    }
+    .tl-tick {
+      text-align: center;
+      font-size: 10px;
+      padding: 5px 2px;
+      border-right: 1px dashed #e2e8f0;
+      color: #64748b;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+      overflow: hidden;
+    }
+    .tl-tick.today {
+      background: #fff1f2;
+      color: #be123c;
+      font-weight: 800;
+    }
+    .tl-tick.weekend {
+      background: #f1f5f9;
+      color: #94a3b8;
+    }
+    .tl-lane {
+      position: relative;
+      width: 100%;
+      min-height: 32px;
+      display: flex;
+      align-items: center;
+    }
+    .tl-today-line {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: #e11d48;
+      opacity: 0.72;
+      z-index: 2;
+      pointer-events: none;
+    }
+    .gantt-bar {
+      position: absolute;
+      height: 18px;
+      border-radius: 5px;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.14);
+      z-index: 3;
+      border: 1px solid rgba(15, 23, 42, 0.12);
+    }
+    .gantt-bar.group-bar {
+      height: 12px;
+      border-radius: 999px;
+      opacity: 0.92;
+    }
+    .gantt-bar.overdue {
+      box-shadow: 0 0 0 1.5px #e11d48;
+    }
+    .gantt-bar-fill {
+      height: 100%;
+      transition: width 0.2s ease;
+    }
+    .gantt-bar-txt {
+      position: absolute;
+      left: 6px;
+      right: 6px;
+      font-size: 10px;
+      font-weight: 700;
+      color: #ffffff;
+      text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+    }
+
+    /* Linked 2D Floor Plan Stage (compatible with room_display.html) */
+    .plan-stage {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background-color: #ffffff;
+      background-image:
+        linear-gradient(to right, rgba(226, 232, 240, 0.85) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(226, 232, 240, 0.85) 1px, transparent 1px);
+      background-size: 24px 24px;
+      border: 1px solid #cbd5e1;
+      border-radius: 10px;
+      overflow: hidden;
+      user-select: none;
+    }
+    .room-box {
+      position: absolute;
+      box-sizing: border-box;
+      border-width: 2px;
+      border-style: solid;
+      border-radius: 5px;
+      cursor: pointer;
+      transition: opacity 0.15s ease, box-shadow 0.15s ease;
+    }
+    .room-box.dimmed { opacity: 0.2; }
+    .room-box.selected {
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.35), 0 6px 16px rgba(15, 23, 42, 0.2);
+      z-index: 25;
+    }
+    .room-box.shape-box {
+      border: none !important;
+      border-radius: 0 !important;
+      background: transparent !important;
+      overflow: visible;
+    }
+    .room-box.shape-box svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+    }
+    .room-box.shape-box svg polygon { pointer-events: visiblePainted; }
+    .room-box.shape-box .room-label {
+      position: relative;
+      z-index: 2;
+      pointer-events: none;
+    }
+    .room-box.shape-box.selected {
+      box-shadow: none !important;
+      filter: drop-shadow(0 0 4px rgba(37, 99, 235, 0.65));
+    }
+    .room-label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 1px 5px;
+      font-size: 10px;
+      font-weight: 600;
+      color: #ffffff;
+      border-radius: 4px;
+      margin: 3px;
+      max-width: calc(100% - 6px);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Sticky Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-[1640px] mx-auto px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-1.5 min-w-0">
+        <span class="px-2 py-1 rounded-md bg-slate-900 text-white text-[11px] font-bold tracking-wide shrink-0">BIM</span>
+        <span id="appVersionBadge" class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-semibold font-mono shrink-0">v3.2.0</span>
+        <span class="px-2 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-[11px] font-bold whitespace-nowrap">📅 แผนงานโมเดล Revit</span>
+        <a id="btnScheduleHome" href="#" target="_top" class="px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium transition whitespace-nowrap">
+          ← Home
+        </a>
+        <a id="btnScheduleWorkspace" href="#" target="_top" class="px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium transition whitespace-nowrap">
+          ← แปลน Workspace
+        </a>
+        <select id="schProjectSelect" onchange="onScheduleProjectChange(this.value)" class="px-2 py-1 text-xs bg-white border border-slate-300 rounded-md font-semibold text-slate-800 max-w-[190px] truncate" aria-label="เลือกโครงการ"></select>
+        <select id="schBuildingSelect" onchange="onScheduleBuildingChange(this.value)" class="px-2 py-1 text-xs bg-white border border-slate-300 rounded-md font-semibold text-slate-800 max-w-[190px] truncate" aria-label="เลือกอาคาร"></select>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5">
+        <span id="schLoadStatus" class="text-xs text-slate-500 font-medium">กำลังโหลด...</span>
+        <span id="schUnsavedBadge" class="hidden items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 border border-amber-200 text-amber-700 whitespace-nowrap">
+          ● ยังไม่บันทึก (0)
+        </span>
+        <button id="btnEditorAuth" type="button" onclick="onEditorAuthClick()" class="hidden px-2.5 py-1 rounded-md border text-xs font-medium transition whitespace-nowrap"></button>
+        <button id="btnSaveSchedule" type="button" onclick="saveScheduleChanges(false)" class="px-3 py-1 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition whitespace-nowrap">
+          💾 บันทึกแผนงาน
+        </button>
+        <button id="btnTogglePlan" type="button" onclick="toggleLinkedPlan()" class="px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium transition whitespace-nowrap">
+          🗺 ซ่อนแปลน 2D
+        </button>
+        <button id="btnOpenExport" type="button" onclick="openExportModal()" class="px-3 py-1 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition whitespace-nowrap">
+          📤 Export → AI-Planner-studio
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="max-w-[1640px] w-full mx-auto px-3 sm:px-4 py-3 flex-1 flex flex-col gap-3">
+    <!-- Top Compact 6-Card KPI Strip -->
+    <section id="schKpiStrip" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2"></section>
+
+    <!-- Filter & Scale Toolbar -->
+    <section class="bg-white border border-slate-200 rounded-xl shadow-sm p-2.5 flex flex-wrap items-center justify-between gap-2">
+      <div class="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
+        <select id="schFloorFilter" onchange="onFilterChanged()" class="px-2 py-1 text-xs bg-slate-50 border border-slate-300 rounded-lg font-semibold text-slate-800 max-w-[160px]" aria-label="กรองชั้น">
+          <option value="ALL">ทุกชั้น</option>
+        </select>
+        <select id="schAssigneeFilter" onchange="onFilterChanged()" class="px-2 py-1 text-xs bg-slate-50 border border-slate-300 rounded-lg font-semibold text-slate-800 max-w-[160px]" aria-label="กรองผู้ปั้นโมเดล">
+          <option value="ALL">ผู้ปั้น: ทุกคน</option>
+        </select>
+        <select id="schStatusFilter" onchange="onFilterChanged()" class="px-2 py-1 text-xs bg-slate-50 border border-slate-300 rounded-lg font-semibold text-slate-800" aria-label="กรองสถานะ">
+          <option value="ALL">สถานะ: ทั้งหมด</option>
+          <option value="OVERDUE">⚠ เลยกำหนด (Overdue)</option>
+          <option value="UNSCHEDULED">📅 ยังไม่กำหนดวัน</option>
+          <option value="In Progress">กำลังปั้นโมเดล</option>
+          <option value="Cleared">เสร็จแล้ว (Cleared)</option>
+          <option value="Pending">รอเริ่ม (Pending)</option>
+          <option value="Hold">ติดประเด็นแบบ (Hold)</option>
+        </select>
+        <input id="schSearchInput" type="text" placeholder="ค้นหารหัส, ชื่อห้อง, กริด..." oninput="onFilterChanged()" class="px-2.5 py-1 text-xs bg-white border border-slate-300 rounded-lg w-36 sm:w-44 focus:outline-none focus:ring-2 focus:ring-blue-500/30" />
+        <div id="schZoneChips" class="flex flex-wrap items-center gap-1"></div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+        <div class="inline-flex rounded-lg border border-slate-300 overflow-hidden text-[11px] font-semibold">
+          <button id="btnScaleDay" type="button" onclick="setTimelineScale('day')" class="px-2.5 py-1 bg-slate-900 text-white transition">รายวัน</button>
+          <button id="btnScaleWeek" type="button" onclick="setTimelineScale('week')" class="px-2.5 py-1 bg-white text-slate-700 hover:bg-slate-50 transition">รายสัปดาห์</button>
+        </div>
+        <button id="btnAutoSchedule" type="button" onclick="promptAutoSchedule()" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-[11px] font-semibold transition whitespace-nowrap">
+          ✨ จัดวันอัตโนมัติ
+        </button>
+        <button id="btnExpandAll" type="button" onclick="setAllZonesCollapsed(false)" class="px-2 py-1 rounded-lg border border-slate-300 bg-slate-900 text-white text-[11px] font-semibold transition whitespace-nowrap">คลี่ทั้งหมด</button>
+        <button id="btnCollapseAll" type="button" onclick="setAllZonesCollapsed(true)" class="px-2 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition whitespace-nowrap">ยุบหมวดโซน</button>
+      </div>
+    </section>
+
+    <!-- Main Split Workspace: Gantt Left + Linked 2D Floor Plan Right -->
+    <section id="schMainSplit" class="grid grid-cols-1 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)] gap-3 items-start">
+      <!-- Left: Revit Modeling Timeline -->
+      <div class="bg-white border border-slate-300 rounded-xl shadow-sm overflow-hidden min-w-0 flex flex-col">
+        <div class="px-3 py-2 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+          <h2 id="ganttPanelTitle" class="text-xs sm:text-sm font-bold text-slate-900">ไทม์ไลน์ขึ้นโมเดล Revit</h2>
+          <span class="text-[11px] text-slate-500">คลิกหมวดโซนหรือห้องเพื่อแก้กำหนดส่ง / เชื่อมตำแหน่งบนแปลน 2D</span>
+        </div>
+
+        <div class="overflow-x-auto relative max-h-[540px] overflow-y-auto">
+          <div id="ganttTable" class="gantt-table"></div>
+        </div>
+
+        <!-- Inline Quick Edit / Batch Zone Bar -->
+        <div id="quickEditBar" class="px-3 py-2.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center gap-2.5"></div>
+      </div>
+
+      <!-- Right: Linked Real 2D Floor Plan -->
+      <div id="planPanel" class="bg-white border border-slate-300 rounded-xl shadow-sm overflow-hidden min-w-0 flex flex-col">
+        <div class="px-3 py-2 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+          <h2 id="planPanelTitle" class="text-xs sm:text-sm font-bold text-slate-900">แปลน 2D เชื่อมแผนงาน</h2>
+          <span class="text-[11px] text-slate-500">คลิกกรอบห้องเพื่อกระโดดไปแถวแผนงาน</span>
+        </div>
+        <div class="p-2.5 bg-slate-100">
+          <div id="planStage" class="plan-stage">
+            <img id="planImageEl" alt="Floor plan" class="hidden block w-full h-full object-contain pointer-events-none select-none" />
+            <div id="planOverlayLayer" class="absolute inset-0"></div>
+            <div id="planLoadingHint" class="hidden absolute top-2 right-2 px-2 py-1 rounded bg-white/90 border border-slate-200 text-[10.5px] font-semibold text-slate-700 shadow-sm">กำลังโหลดรูปแปลน...</div>
+          </div>
+          <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+            <span>● สีจุดบนป้าย = สถานะงานปั้นโมเดล · เส้นแดง = วันนี้</span>
+            <span id="planHintTxt" class="font-bold text-blue-700"></span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <datalist id="schAssigneeList"></datalist>
+
+  <!-- Export Modal for AI-Planner-studio -->
+  <div id="exportModal" class="hidden fixed inset-0 z-50 bg-slate-900/55 items-center justify-center p-4" role="dialog" aria-modal="true" aria-label="Export to AI-Planner-studio">
+    <div class="bg-white rounded-xl border border-slate-300 shadow-2xl w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+        <div class="min-w-0">
+          <h3 class="text-sm font-bold text-slate-900 truncate">📤 Export แผนงานไปเปิดต่อใน AI-Planner-studio (Open Planner Studio)</h3>
+          <p class="text-[11px] text-slate-500 truncate">จัดโครงสร้าง WBS: อาคาร → ชั้น → หมวดโซน (12 หมวด) → ห้อง + วันเริ่ม/กำหนดส่ง + ผู้รับผิดชอบ</p>
+        </div>
+        <button type="button" onclick="closeModalById('exportModal')" class="px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-100 text-xs font-medium text-slate-700">ปิด</button>
+      </div>
+      <div class="p-4 overflow-y-auto flex flex-col gap-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button id="tabExportXml" type="button" onclick="setExportTab('xml')" class="px-2.5 py-1 rounded-lg border text-xs font-semibold transition">MS Project XML (.xml)</button>
+            <button id="tabExportCsv" type="button" onclick="setExportTab('csv')" class="px-2.5 py-1 rounded-lg border text-xs font-semibold transition">WBS CSV (.csv)</button>
+          </div>
+          <div class="inline-flex rounded-lg border border-slate-300 overflow-hidden text-[11px] font-semibold">
+            <button id="btnScopeBuilding" type="button" onclick="setExportScope('building')" class="px-2.5 py-1 bg-slate-900 text-white transition">ทั้งอาคาร</button>
+            <button id="btnScopeFiltered" type="button" onclick="setExportScope('filtered')" class="px-2.5 py-1 bg-white text-slate-700 hover:bg-slate-50 transition">เฉพาะที่กรองอยู่</button>
+          </div>
+        </div>
+        <pre id="exportCodePreview" class="m-0 p-3 rounded-lg bg-slate-900 text-slate-100 text-[11px] overflow-x-auto max-h-72 leading-relaxed font-mono"></pre>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span id="exportCopyStatus" class="text-xs font-semibold text-emerald-700"></span>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="copyExportOutput()" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 transition">📋 คัดลอก</button>
+            <button type="button" onclick="downloadExportFile()" class="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition">⬇ ดาวน์โหลดไฟล์</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Editor Passcode Modal -->
+  <div id="passcodeModal" class="hidden fixed inset-0 z-50 bg-slate-900/55 items-center justify-center p-4">
+    <div class="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-sm overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
+        <h3 class="text-sm font-bold text-slate-900">🔒 ยืนยันรหัสผ่านผู้แก้ไข</h3>
+        <button type="button" onclick="cancelPasscodeModal()" class="text-xs text-slate-500 hover:text-slate-900">ปิด</button>
+      </div>
+      <div class="p-4 flex flex-col gap-3">
+        <p class="text-xs text-slate-600">กรุณากรอกรหัสผ่านผู้แก้ไข (EDITOR_PASSCODE) เพื่อบันทึกแผนงานลง Google Sheets</p>
+        <input id="editorPasscodeInput" type="password" placeholder="กรอกรหัสผ่าน..." class="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500/30" />
+        <div id="passcodeErrorBox" class="hidden text-xs text-rose-600 font-medium"></div>
+        <div class="flex items-center justify-end gap-2">
+          <button type="button" onclick="cancelPasscodeModal()" class="px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-xs font-medium text-slate-700">ยกเลิก</button>
+          <button id="btnSubmitPasscode" type="button" onclick="submitPasscodeModal()" class="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">ยืนยันรหัสผ่าน</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Reusable In-App Action Modal -->
+  <div id="actionModal" class="hidden fixed inset-0 z-50 bg-slate-900/55 items-center justify-center p-4">
+    <div class="bg-white rounded-xl border border-slate-200 shadow-2xl w-full max-w-md overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-200 bg-slate-50">
+        <h3 id="actionModalTitle" class="text-sm font-bold text-slate-900">ยืนยันการดำเนินการ</h3>
+        <p id="actionModalSubtitle" class="text-[11px] text-slate-500 mt-0.5"></p>
+      </div>
+      <div class="p-4 flex flex-col gap-3">
+        <p id="actionModalMessage" class="text-xs text-slate-700 leading-relaxed"></p>
+        <div id="actionModalDetail" class="hidden p-2.5 rounded-lg bg-slate-50 border border-slate-200 text-xs text-slate-700"></div>
+        <div id="actionModalActions" class="flex flex-wrap items-center justify-end gap-2 pt-1"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="schToast" class="hidden fixed bottom-4 right-4 z-50 px-3.5 py-2 rounded-lg bg-slate-900 text-white text-xs font-medium shadow-lg max-w-sm"></div>
+
+<!-- ROOM_DISPLAY_START -->
+<style>
+  .shape-box { border:0!important; background:transparent!important; box-shadow:none!important; pointer-events:none!important; }
+  .shape-box > svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
+  .shape-box polygon { pointer-events:visiblePainted; cursor:move; }
+  .shape-box .room-label { pointer-events:auto; position:relative; width:max-content; max-width:220px; }
+  .room-label.room-label-split,
+  .room-box.is-tiny-room .room-label.room-label-split {
+    display:inline-flex; align-items:stretch; gap:0; padding:0;
+    background:#ffffff; color:#0f172a; border:1.5px solid #2563eb;
+    border-radius:5px; overflow:hidden; box-shadow:0 1px 4px rgba(15,23,42,0.16);
+  }
+  .room-label-zone { display:inline-flex; align-items:center; padding:2px 6px; color:#ffffff; font-weight:800; letter-spacing:0.02em; flex-shrink:0; }
+  .room-label-body { display:inline-flex; align-items:center; gap:4px; padding:2px 6px; background:#ffffff; color:#0f172a; min-width:0; overflow:hidden; }
+  .room-label-code { font-weight:800; color:#0f172a; flex-shrink:0; }
+  .room-label-name { font-weight:600; color:#334155; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .room-label-dot { width:7px; height:7px; border-radius:999px; flex-shrink:0; border:1px solid rgba(15,23,42,0.15); }
+  .room-box.is-tiny-room .room-label-zone { padding:1.5px 5px; }
+  .room-box.is-tiny-room .room-label-body { padding:1.5px 5px; gap:3px; }
+  .vertex-handle { position:absolute; width:12px; height:12px; border:2px solid white; border-radius:50%; background:#4338ca; transform:translate(-50%,-50%); pointer-events:auto; cursor:crosshair; touch-action:none; }
+  .edge-midpoint-handle { position:absolute; width:10px; height:10px; border:1.5px solid #4f46e5; border-radius:50%; background:rgba(255,255,255,0.92); transform:translate(-50%,-50%); pointer-events:auto; cursor:copy; touch-action:none; transition:transform .12s ease, background-color .12s ease; }
+  .edge-midpoint-handle:hover { transform:translate(-50%,-50%) scale(1.25); background:#eef2ff; }
+</style>
+<script>
+  function getShortZoneBadge(zoneName) {
+    const clean = String(zoneName || '').trim();
+    if (!clean) return '';
+    const discMatch = clean.match(/^(CORE|CIRC|MEP|WET|SVC|PROD|LAB|STOR|OFF|PARK|ROOF|EXT|PUB|UNIT|MED|ARCH|STR)(?:[- ]([0-9A-Z]{1,2}))?(?=\s|$|[-–—:])/i);
+    if (discMatch) {
+      return (discMatch[1] + (discMatch[2] ? ('-' + discMatch[2]) : '')).toUpperCase();
+    }
+    if (/^mep\b/i.test(clean)) return 'MEP';
+    const floorZoneMatch = clean.match(/^(?:[LB]\d{1,2}|MZ|RF|GF|Z)-([a-z0-9]+)\b/i);
+    if (floorZoneMatch) return floorZoneMatch[1].toUpperCase();
+    const zoneMatch = clean.match(/^zone\s*([a-z0-9]+)/i);
+    if (zoneMatch) return zoneMatch[1].toUpperCase();
+    const head = clean.split(/\s+[-–—]\s+/)[0].trim();
+    return head.slice(0, 4).toUpperCase().replace(/[\s-]+$/, '');
+  }
+  function getCleanRoomCode(room) {
+    const raw = String((room && room.code) || '').trim();
+    if (!raw) return '';
+    const zFull = (String((room && room.zone) || '').match(/^([a-z]{1,3}\d{0,2}-[a-z0-9]+)\b/i) || [])[1] || '';
+    if (zFull && raw.toUpperCase().indexOf(zFull.toUpperCase() + '-') === 0) {
+      return raw.slice(zFull.length + 1);
+    }
+    const m = raw.match(/^(?:[A-Z]{1,4}\d{0,2}-)+(R\d+.*)$/i);
+    return m ? m[1] : raw;
+  }
+  function createRoomLabelEl(room, options) {
+    options = options || {};
+    const accent = (room && room.color) || '#2563eb';
+    const st = (typeof STATUS_META !== 'undefined' && STATUS_META[room && room.status]) || (typeof STATUS_META !== 'undefined' && STATUS_META.Pending) || { dot: '#94a3b8' };
+    const zBadge = options.showZone === false ? '' : getShortZoneBadge(room && room.zone);
+    const codeText = getCleanRoomCode(room);
+    const partIndex = options.partIndex || 0;
+    const label = document.createElement('div');
+    label.className = 'room-label room-label-split';
+    label.style.borderColor = accent;
+    if (options.density === 'compact') {
+      label.style.fontSize = 'calc(var(--room-label-fs, 11px) - 1px)';
+    }
+    if (zBadge) {
+      const zSpan = document.createElement('span');
+      zSpan.className = 'room-label-zone';
+      zSpan.style.backgroundColor = accent;
+      zSpan.textContent = zBadge;
+      label.appendChild(zSpan);
+    }
+    const body = document.createElement('span');
+    body.className = 'room-label-body';
+    if (codeText) {
+      const codeSpan = document.createElement('span');
+      codeSpan.className = 'room-label-code';
+      codeSpan.textContent = codeText;
+      body.appendChild(codeSpan);
+    }
+    const detailText = partIndex ? ('ส่วน ' + (partIndex + 1)) : (options.density === 'compact' ? '' : String((room && room.name) || ''));
+    if (detailText) {
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'room-label-name';
+      nameSpan.textContent = detailText;
+      body.appendChild(nameSpan);
+    }
+    const dot = document.createElement('span');
+    dot.className = 'room-label-dot';
+    dot.style.backgroundColor = st.dot;
+    body.appendChild(dot);
+    label.appendChild(body);
+    return label;
+  }
+  function createRoomShape(room, points, selected, alpha) {
+    const b = RoomCore.bounds([points]);
+    // A vertex can temporarily collapse a part while dragging; final validation rejects it.
+    b.w=Math.max(.001,b.w);b.h=Math.max(.001,b.h);
+    const box = document.createElement('div');
+    box.className = 'room-box shape-box' + (selected ? ' selected' : '');
+    Object.assign(box.style, {left:b.x+'%', top:b.y+'%', width:b.w+'%', height:b.h+'%'});
+    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('viewBox','0 0 100 100'); svg.setAttribute('preserveAspectRatio','none');
+    const poly = document.createElementNS(svg.namespaceURI,'polygon');
+    poly.setAttribute('points',points.map(p => ((p.x-b.x)/b.w*100)+','+((p.y-b.y)/b.h*100)).join(' '));
+    poly.setAttribute('fill',hexToRgba(room.color || '#2563eb',alpha));
+    poly.setAttribute('stroke',room.color || '#2563eb'); poly.setAttribute('stroke-width',selected?'3':'1.8');
+    poly.setAttribute('vector-effect','non-scaling-stroke'); svg.appendChild(poly); box.appendChild(svg);
+    box.title = (room.zone ? room.zone + ' · ' : '') + getCleanRoomCode(room) + ': ' + room.name;
+    return {box, b};
+  }
+  function renderPolygonRooms(layer, room, isSel, alpha, readOnly, select, drag, options) {
+    options=options || {};
+    (room.polygons || []).forEach((points, partIndex) => {
+      const shape = createRoomShape(room,points,isSel,alpha), box=shape.box, b=shape.b;
+      if(readOnly)box.querySelector('polygon').style.cursor='pointer';
+      if(options.density==='hover')box.classList.add('label-hover-only');
+      const showZone = options.showZone !== undefined ? Boolean(options.showZone) : (options.zonePrefix !== '');
+      const label = createRoomLabelEl(room, { density: options.density, showZone: showZone, partIndex: partIndex });
+      box.appendChild(label);
+      if (readOnly) box.addEventListener('click',()=>select(room.id,true));
+      else {
+        box.addEventListener('pointerdown',e=>{ if(e.button===0 && !canvasPanTool && !canvasSpaceHeld && !polygonDraft) drag(e,room.id,'move'); });
+        if(isSel) {
+          if (points.length <= 24) {
+            points.forEach((p1, edgeIndex) => {
+              const p2 = points[(edgeIndex + 1) % points.length];
+              if (Math.hypot(p2.x - p1.x, p2.y - p1.y) < 1.5) return;
+              const mid = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+              const mh = document.createElement('div');
+              mh.className = 'edge-midpoint-handle';
+              mh.title = 'คลิกหรือลากเพื่อเพิ่มจุดมุมบนเส้นนี้';
+              mh.style.left = (mid.x - b.x) / b.w * 100 + '%';
+              mh.style.top = (mid.y - b.y) / b.h * 100 + '%';
+              mh.addEventListener('pointerdown', e => {
+                if (e.button === 0 && !canvasPanTool && !canvasSpaceHeld && !polygonDraft && typeof insertPolygonVertex === 'function') {
+                  e.preventDefault(); e.stopPropagation();
+                  insertPolygonVertex(e, room.id, partIndex, edgeIndex, mid);
+                }
+              });
+              box.appendChild(mh);
+            });
+          }
+          points.forEach((p,vertexIndex)=>{
+            const h=document.createElement('div'); h.className='vertex-handle'; h.title='ลากเพื่อปรับมุม (กด Shift ล็อก 90°) · ดับเบิลคลิกหรือคลิกขวาเพื่อลบจุด';
+            h.style.left=(p.x-b.x)/b.w*100+'%'; h.style.top=(p.y-b.y)/b.h*100+'%';
+            h.addEventListener('pointerdown',e=>{if(e.button===0 && !canvasPanTool && !canvasSpaceHeld && !polygonDraft) drag(e,room.id,'vertex',{partIndex,vertexIndex});});
+            h.addEventListener('dblclick',e=>{if(!polygonDraft && typeof deletePolygonVertex==='function'){e.preventDefault();e.stopPropagation();deletePolygonVertex(room.id,partIndex,vertexIndex);}});
+            h.addEventListener('contextmenu',e=>{if(!polygonDraft && typeof deletePolygonVertex==='function'){e.preventDefault();e.stopPropagation();deletePolygonVertex(room.id,partIndex,vertexIndex);}});
+            box.appendChild(h);
+          });
+        }
+      }
+      layer.appendChild(box);
+    });
+  }
+</script>
+<!-- ROOM_DISPLAY_END -->
+<!-- ROOM_CORE_START -->
+<script>
+/* Shared room contract. Embedded copies in HTML are generated by tools/sync-room-core.cjs. */
+var RoomCore = (function () {
+  'use strict';
+  const ITEM_STATUSES = ['Pending', 'Passed', 'Issue', 'NA'];
+  const REVIEW_STATUSES = ['unreviewed', 'verified', 'unclear'];
+  const num = v => typeof v === 'number' && Number.isFinite(v);
+  const round = v => Math.round(v * 1000) / 1000;
+  const text = (v, max) => String(v == null ? '' : v).slice(0, max || 4000);
+  function point(p) {
+    const q = Array.isArray(p) ? { x: p[0], y: p[1] } : p;
+    if (!q || !num(q.x) || !num(q.y) || q.x < 0 || q.x > 100 || q.y < 0 || q.y > 100) {
+      throw new Error('พิกัดจุดต้องเป็นตัวเลข 0–100');
+    }
+    return { x: round(q.x), y: round(q.y) };
+  }
+  function cross(a, b, c) { return (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x); }
+  function onSegment(a, b, p) {
+    return Math.abs(cross(a, b, p)) < 1e-8 && p.x >= Math.min(a.x, b.x) - 1e-8 &&
+      p.x <= Math.max(a.x, b.x) + 1e-8 && p.y >= Math.min(a.y, b.y) - 1e-8 && p.y <= Math.max(a.y, b.y) + 1e-8;
+  }
+  function intersects(a, b, c, d) {
+    const abC = cross(a, b, c), abD = cross(a, b, d), cdA = cross(c, d, a), cdB = cross(c, d, b);
+    return (abC * abD < -1e-12 && cdA * cdB < -1e-12) ||
+      onSegment(a, b, c) || onSegment(a, b, d) || onSegment(c, d, a) || onSegment(c, d, b);
+  }
+  function ring(raw) {
+    if (!Array.isArray(raw) || raw.length < 3 || raw.length > 200) throw new Error('ขอบเขตต้องมี 3–200 จุด');
+    const p = raw.map(point);
+    if (p.length > 3 && p[0].x === p[p.length - 1].x && p[0].y === p[p.length - 1].y) p.pop();
+    let area = 0;
+    for (let i = 0; i < p.length; i++) {
+      const a = p[i], b = p[(i + 1) % p.length];
+      if (a.x === b.x && a.y === b.y) throw new Error('มีจุดซ้ำติดกัน');
+      area += a.x * b.y - b.x * a.y;
+      for (let j = i + 1; j < p.length; j++) {
+        if (j === i + 1 || (i === 0 && j === p.length - 1)) continue;
+        if (intersects(a, b, p[j], p[(j + 1) % p.length])) throw new Error('เส้นขอบเขตตัดหรือสัมผัสกันเอง');
+      }
+    }
+    if (Math.abs(area) < 0.00001) throw new Error('ขอบเขตไม่มีพื้นที่');
+    return p;
+  }
+  function polygons(raw) {
+    if (raw == null) return [];
+    if (!Array.isArray(raw) || raw.length > 30) throw new Error('ขอบเขตห้องต้องเป็นรายการ ไม่เกิน 30 ส่วน');
+    return raw.map(ring);
+  }
+  function bounds(parts) {
+    const pts = parts.reduce((all, p) => all.concat(p), []);
+    if (!pts.length) throw new Error('ไม่พบขอบเขตห้อง');
+    const xs = pts.map(p => p.x), ys = pts.map(p => p.y);
+    const x = Math.min.apply(null, xs), y = Math.min.apply(null, ys);
+    return { x, y, w: round(Math.max.apply(null, xs) - x), h: round(Math.max.apply(null, ys) - y) };
+  }
+  function parts(room) {
+    return room.polygons && room.polygons.length ? room.polygons : [[
+      { x: room.x, y: room.y }, { x: room.x + room.w, y: room.y },
+      { x: room.x + room.w, y: room.y + room.h }, { x: room.x, y: room.y + room.h }
+    ]];
+  }
+  function transform(partsList, from, to) {
+    if (!(from.w > 0 && from.h > 0 && to.w > 0 && to.h > 0)) throw new Error('ขนาดขอบเขตต้องมากกว่า 0');
+    return polygons(partsList.map(p => p.map(q => ({
+      x: round(to.x + (q.x - from.x) * to.w / from.w),
+      y: round(to.y + (q.y - from.y) * to.h / from.h)
+    }))));
+  }
+  function date(v) {
+    const s = text(v, 10);
+    if (!s) return '';
+    const parsed = new Date(s + 'T00:00:00Z');
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(s) || !Number.isFinite(parsed.getTime()) || parsed.toISOString().slice(0, 10) !== s) {
+      throw new Error('วันครบกำหนดไม่ถูกต้อง');
+    }
+    return s;
+  }
+  function items(raw) {
+    if (raw == null) return [];
+    if (!Array.isArray(raw) || raw.length > 200) throw new Error('รายการตรวจต้องไม่เกิน 200 ข้อ');
+    const used = {};
+    return raw.map((a, i) => {
+      if (!a || typeof a !== 'object') throw new Error('รายการตรวจไม่ถูกต้อง');
+      let id = text(a.id || ('check-' + i), 100);
+      while (used[id]) id += '-' + i;
+      used[id] = true;
+      const result = { id, text: text(a.text, 2000), status: ITEM_STATUSES.indexOf(a.status) >= 0 ? a.status : 'Pending',
+        assignee: text(a.assignee, 200), dueDate: date(a.dueDate), note: text(a.note, 4000),
+        evidence: text(a.evidence, 2000), updatedAt: text(a.updatedAt, 40) };
+      if ((result.status === 'Passed' || result.status === 'NA') && (!result.text.trim() || !(result.note.trim() || result.evidence.trim()))) {
+        throw new Error('รายการที่ผ่านหรือไม่เกี่ยวข้องต้องมีหัวข้อและผลตรวจหรือหลักฐาน');
+      }
+      return result;
+    });
+  }
+  function review(raw) {
+    const r = raw && typeof raw === 'object' ? raw : {};
+    return { source: r.source === 'ai' ? 'ai' : 'manual',
+      status: REVIEW_STATUSES.indexOf(r.status) >= 0 ? r.status : 'unreviewed',
+      evidence: text(r.evidence, 4000), confidence: num(r.confidence) ? Math.max(0, Math.min(1, r.confidence)) : null,
+      labelPoint: r.labelPoint ? point(r.labelPoint) : null, leaderPoint: r.leaderPoint ? point(r.leaderPoint) : null,
+      reviewedAt: text(r.reviewedAt, 40) };
+  }
+  function schedule(raw) {
+    const s = raw && typeof raw === 'object' ? raw : {};
+    const startDate = date(s.startDate);
+    let dueDate = date(s.dueDate);
+    if (startDate && dueDate && dueDate < startDate) dueDate = startDate;
+    let progress = null;
+    if ((typeof s.progress === 'number' || (typeof s.progress === 'string' && s.progress.trim() !== '')) && num(Number(s.progress))) {
+      progress = Math.max(0, Math.min(100, Math.round(Number(s.progress))));
+    }
+    return {
+      assignee: text(s.assignee, 200).trim(),
+      startDate: startDate,
+      dueDate: dueDate,
+      progress: progress,
+      discipline: text(s.discipline, 60).trim()
+    };
+  }
+  function extras(raw) {
+    const r = raw || {};
+    return { polygons: polygons(r.polygons || (r.points ? [r.points] : [])), checkItems: items(r.checkItems), review: review(r.review), schedule: schedule(r.schedule) };
+  }
+  function canClear(room) {
+    const checks = room.checkItems || [];
+    return checks.length > 0 && checks.every(c => (c.status === 'Passed' || c.status === 'NA') && !!c.text.trim() && !!(c.note.trim() || c.evidence.trim())) &&
+      !(room.review && room.review.source === 'ai' && room.review.status !== 'verified');
+  }
+  function status(room) {
+    const checks = room.checkItems || [];
+    if (checks.some(c => c.status === 'Issue')) return 'Hold';
+    if (canClear(room)) return 'Cleared';
+    return checks.some(c => c.status !== 'Pending' || c.note || c.evidence) ? 'In Progress' : 'Pending';
+  }
+  function summary(room) {
+    return (room.checkItems || []).map(c => '[' + c.status + '] ' + c.text +
+      (c.assignee ? ' | ผู้รับผิดชอบ: ' + c.assignee : '') + (c.dueDate ? ' | ครบกำหนด: ' + c.dueDate : '') +
+      (c.note ? ' | ผลตรวจ: ' + c.note : '') + (c.evidence ? ' | หลักฐาน: ' + c.evidence : '')).join('\n');
+  }
+  function safeUrl(s) { return /^https?:\/\//i.test(String(s || '').trim()) ? String(s).trim() : ''; }
+  function snapOrtho(anchor, target, aspect) {
+    const p0 = point(anchor), t = point(target);
+    const a = (num(aspect) && aspect > 0) ? aspect : 1;
+    return Math.abs((t.x - p0.x) * a) >= Math.abs(t.y - p0.y) ? { x: t.x, y: p0.y } : { x: p0.x, y: t.y };
+  }
+  function insertVertex(partsList, partIndex, edgeIndex, pt) {
+    if (!Array.isArray(partsList) || !partsList[partIndex]) throw new Error('ไม่พบส่วนขอบเขตที่ต้องการเพิ่มจุด');
+    const next = partsList.map(p => p.map(q => ({ x: q.x, y: q.y })));
+    const target = next[partIndex];
+    if (!Array.isArray(target) || edgeIndex < 0 || edgeIndex >= target.length) throw new Error('ตำแหน่งเส้นขอบเขตไม่ถูกต้อง');
+    target.splice(edgeIndex + 1, 0, point(pt));
+    return polygons(next);
+  }
+  function removeVertex(partsList, partIndex, vertexIndex) {
+    if (!Array.isArray(partsList) || !partsList[partIndex]) throw new Error('ไม่พบส่วนขอบเขตที่ต้องการลบจุด');
+    const next = partsList.map(p => p.map(q => ({ x: q.x, y: q.y })));
+    const target = next[partIndex];
+    if (!Array.isArray(target) || vertexIndex < 0 || vertexIndex >= target.length) throw new Error('ตำแหน่งจุดขอบเขตไม่ถูกต้อง');
+    if (target.length <= 3) throw new Error('ขอบเขตต้องมีอย่างน้อย 3 จุด');
+    target.splice(vertexIndex, 1);
+    return polygons(next);
+  }
+  function makeEllipseRing(cx, cy, rx, ry, segments) {
+    if (!num(cx) || !num(cy) || !num(rx) || !num(ry) || rx < 0.25 || ry < 0.25) {
+      throw new Error('ขนาดวงกลม/วงรีเล็กเกินไป (ขั้นต่ำ 0.5%)');
+    }
+    const n = Math.max(8, Math.min(64, Math.round(num(segments) ? segments : 24)));
+    const pts = [];
+    for (let i = 0; i < n; i++) {
+      const ang = (Math.PI * 2 * i) / n;
+      pts.push({
+        x: Math.max(0, Math.min(100, round(cx + rx * Math.cos(ang)))),
+        y: Math.max(0, Math.min(100, round(cy + ry * Math.sin(ang))))
+      });
+    }
+    return ring(pts);
+  }
+  function pack(raw) {
+    const e = extras(raw);
+    const values = [JSON.stringify(e.polygons), JSON.stringify(e.checkItems), JSON.stringify(e.review), JSON.stringify(e.schedule)];
+    if (values.some(v => v.length > 45000)) throw new Error('ข้อมูลขอบเขตหรือรายการตรวจยาวเกินพื้นที่เซลล์ กรุณาลดรายละเอียด');
+    return values;
+  }
+  function unpack(row) {
+    const parse = (v, fallback) => v === '' || v == null ? fallback : JSON.parse(String(v));
+    return extras({ polygons: parse(row[21], []), checkItems: parse(row[22], []), review: parse(row[23], {}), schedule: parse(row[24], {}) });
+  }
+  return { ITEM_STATUSES, REVIEW_STATUSES, ring, polygons, bounds, parts, transform, extras, items, review, schedule,
+    canClear, status, summary, safeUrl, snapOrtho, insertVertex, removeVertex, makeEllipseRing, pack, unpack };
+})();
+if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
+</script>
+<!-- ROOM_CORE_END -->
+  <script>
+    const APP_VERSION = 'v3.2.0';
+    const PASSCODE_SESSION_KEY = 'bim_editor_passcode_v2';
+    const IS_GAS_ENV = typeof google !== 'undefined' && google.script && google.script.run;
+
+    const DISCIPLINE_ORDER = ['CORE', 'CIRC', 'MEP', 'WET', 'SVC', 'PROD', 'LAB', 'STOR', 'OFF', 'PARK', 'ROOF', 'EXT'];
+    const ZONE_COLORS = {
+      CORE: '#0891b2',
+      CIRC: '#0284c7',
+      MEP:  '#2563eb',
+      WET:  '#059669',
+      SVC:  '#0d9488',
+      PROD: '#d97706',
+      LAB:  '#9333ea',
+      STOR: '#ea580c',
+      OFF:  '#4f46e5',
+      PARK: '#475569',
+      ROOF: '#b45309',
+      EXT:  '#16a34a',
+      ARCH: '#6366f1',
+      STR:  '#334155',
+      UNASSIGNED: '#64748b'
+    };
+
+    const STATUS_META = {
+      Pending:       { label: 'รอเริ่ม (Pending)', dot: '#94a3b8', bg: '#f1f5f9', text: '#475569' },
+      'In Progress': { label: 'กำลังปั้นโมเดล', dot: '#f59e0b', bg: '#fef3c7', text: '#b45309' },
+      Cleared:       { label: 'เสร็จแล้ว (Cleared)', dot: '#10b981', bg: '#d1fae5', text: '#047857' },
+      Hold:          { label: 'ติดประเด็นแบบ (Hold)', dot: '#f43f5e', bg: '#ffe4e6', text: '#be123c' }
+    };
+
+    let initParams = {};
+    let webAppBaseUrl = '';
+    let catalogProjects = [];
+    let activeProjectId = '';
+    let activeBuildingId = '';
+    let activeBuildingUpdatedAt = '';
+    let activeProject = null;
+    let activeBuilding = null;
+    let floors = [];
+    let floorImageCache = {};
+
+    let serverRequiresEditorPasscode = false;
+    let editorPasscode = '';
+    let passcodeModalResolver = null;
+    let actionModalResolver = null;
+    let toastTimer = null;
+
+    const state = {
+      floorId: 'ALL',
+      zoneKey: 'ALL',
+      assignee: 'ALL',
+      status: 'ALL',
+      search: '',
+      scale: 'day',
+      collapsed: {},
+      selectedRoomId: '',
+      selectedZoneGroup: '',
+      showPlan: true,
+      exportTab: 'xml',
+      exportScope: 'building'
+    };
+
+    let dirtyRoomIds = new Set();
+
+    function readInitParams() {
+      try {
+        const el = document.querySelector('#gasInitParamsMeta');
+        const raw = el ? (el.getAttribute('content') || '').trim() : '';
+        return raw ? JSON.parse(raw) : {};
+      } catch (_) {
+        return {};
+      }
+    }
+
+    function buildGasPageUrl(page, extra) {
+      const p = Object.assign({ page: page || 'hub' }, extra || {});
+      Object.keys(p).forEach(k => { if (!p[k]) delete p[k]; });
+      const qs = new URLSearchParams(p).toString();
+      if (webAppBaseUrl) {
+        try {
+          const u = new URL(webAppBaseUrl);
+          Object.keys(p).forEach(k => u.searchParams.set(k, p[k]));
+          return u.toString();
+        } catch (_) {}
+      }
+      return '?' + qs;
+    }
+
+    function escapeHtml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function escapeXml(str) {
+      return String(str == null ? '' : str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&apos;');
+    }
+
+    function hexToRgba(hex, alpha) {
+      const m = String(hex || '#2563eb').replace('#', '');
+      const full = m.length === 3 ? (m[0] + m[0] + m[1] + m[1] + m[2] + m[2]) : m;
+      const r = parseInt(full.slice(0, 2), 16);
+      const g = parseInt(full.slice(2, 4), 16);
+      const b = parseInt(full.slice(4, 6), 16);
+      const rr = Number.isFinite(r) ? r : 37;
+      const gg = Number.isFinite(g) ? g : 99;
+      const bb = Number.isFinite(b) ? b : 235;
+      return 'rgba(' + rr + ',' + gg + ',' + bb + ',' + alpha + ')';
+    }
+
+    function runGas(fnName) {
+      const args = Array.prototype.slice.call(arguments, 1);
+      return new Promise((resolve, reject) => {
+        if (!IS_GAS_ENV) return reject(new Error('GAS runtime unavailable'));
+        google.script.run
+          .withSuccessHandler(resolve)
+          .withFailureHandler(err => reject(new Error(err && err.message ? err.message : String(err))))
+          [fnName].apply(google.script.run, args);
+      });
+    }
+
+    function showToast(msg, ms) {
+      const el = document.getElementById('schToast');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), ms || 2800);
+    }
+
+    function closeModalById(id) {
+      const m = document.getElementById(id);
+      if (!m) return;
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function resolveActionModal(val) {
+      closeModalById('actionModal');
+      if (actionModalResolver) {
+        const res = actionModalResolver;
+        actionModalResolver = null;
+        res(val);
+      }
+    }
+
+    function showActionModal(opts) {
+      const o = opts || {};
+      const modal = document.getElementById('actionModal');
+      if (!modal) return Promise.resolve('cancel');
+      if (actionModalResolver) {
+        const prev = actionModalResolver;
+        actionModalResolver = null;
+        prev('cancel');
+      }
+      document.getElementById('actionModalTitle').textContent = o.title || 'ยืนยันการดำเนินการ';
+      document.getElementById('actionModalSubtitle').textContent = o.subtitle || '';
+      document.getElementById('actionModalMessage').textContent = o.message || '';
+      const detailEl = document.getElementById('actionModalDetail');
+      if (o.detailHtml) {
+        detailEl.innerHTML = o.detailHtml;
+        detailEl.classList.remove('hidden');
+      } else {
+        detailEl.innerHTML = '';
+        detailEl.classList.add('hidden');
+      }
+      const clsMap = {
+        primary: 'px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold transition',
+        warning: 'px-3.5 py-1.5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold transition',
+        neutral: 'px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium transition'
+      };
+      const actEl = document.getElementById('actionModalActions');
+      actEl.innerHTML = '';
+      (o.actions || []).forEach(a => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = clsMap[a.variant || 'neutral'] || clsMap.neutral;
+        b.textContent = a.label;
+        b.addEventListener('click', () => resolveActionModal(a.value));
+        actEl.appendChild(b);
+      });
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      return new Promise(resolve => { actionModalResolver = resolve; });
+    }
+
+    function renderEditorAuthBadge() {
+      const btn = document.getElementById('btnEditorAuth');
+      if (!btn) return;
+      if (!serverRequiresEditorPasscode) {
+        btn.classList.add('hidden');
+        return;
+      }
+      btn.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-700', 'bg-amber-50', 'border-amber-200', 'text-amber-800');
+      if (editorPasscode) {
+        btn.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-700');
+        btn.textContent = '🔓 ปลดล็อกแก้ไขแล้ว';
+      } else {
+        btn.classList.add('bg-amber-50', 'border-amber-200', 'text-amber-800');
+        btn.textContent = '🔒 ล็อกสิทธิ์แก้ไข';
+      }
+    }
+
+    function openPasscodeModal() {
+      const errBox = document.getElementById('passcodeErrorBox');
+      const input = document.getElementById('editorPasscodeInput');
+      if (errBox) { errBox.textContent = ''; errBox.classList.add('hidden'); }
+      if (input) input.value = '';
+      const modal = document.getElementById('passcodeModal');
+      if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
+      setTimeout(() => { if (input) input.focus(); }, 30);
+    }
+
+    function cancelPasscodeModal() {
+      closeModalById('passcodeModal');
+      if (passcodeModalResolver) {
+        const r = passcodeModalResolver;
+        passcodeModalResolver = null;
+        r.reject(new Error('ยกเลิกการกรอกรหัสผ่าน'));
+      }
+    }
+
+    async function submitPasscodeModal() {
+      const input = document.getElementById('editorPasscodeInput');
+      const errBox = document.getElementById('passcodeErrorBox');
+      const btn = document.getElementById('btnSubmitPasscode');
+      const code = input ? input.value.trim() : '';
+      if (!code) {
+        if (errBox) { errBox.textContent = 'กรุณากรอกรหัสผ่านผู้แก้ไข'; errBox.classList.remove('hidden'); }
+        return;
+      }
+      if (btn) { btn.disabled = true; btn.textContent = 'กำลังตรวจสอบ...'; }
+      try {
+        await runGas('verifyEditorPasscode', code);
+        editorPasscode = code;
+        try { sessionStorage.setItem(PASSCODE_SESSION_KEY, code); } catch (_) {}
+        renderEditorAuthBadge();
+        closeModalById('passcodeModal');
+        showToast('ยืนยันรหัสผ่านสำเร็จ');
+        if (passcodeModalResolver) {
+          const r = passcodeModalResolver;
+          passcodeModalResolver = null;
+          r.resolve(true);
+        }
+      } catch (err) {
+        if (errBox) { errBox.textContent = err && err.message ? err.message : 'รหัสผ่านไม่ถูกต้อง'; errBox.classList.remove('hidden'); }
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = 'ยืนยันรหัสผ่าน'; }
+      }
+    }
+
+    function ensureEditorPasscodeIfNeeded() {
+      if (!serverRequiresEditorPasscode || editorPasscode) return Promise.resolve(true);
+      return new Promise((resolve, reject) => {
+        if (passcodeModalResolver) passcodeModalResolver.reject(new Error('ยกเลิกหน้าต่างรหัสผ่านเดิม'));
+        passcodeModalResolver = { resolve, reject };
+        openPasscodeModal();
+      });
+    }
+
+    function onEditorAuthClick() {
+      if (!serverRequiresEditorPasscode) return;
+      if (editorPasscode) {
+        editorPasscode = '';
+        try { sessionStorage.removeItem(PASSCODE_SESSION_KEY); } catch (_) {}
+        renderEditorAuthBadge();
+        showToast('ล็อกสิทธิ์แก้ไขแล้ว');
+        return;
+      }
+      ensureEditorPasscodeIfNeeded().catch(() => {});
+    }
+
+    /* ---------- UTC-safe YYYY-MM-DD Date Helpers ---------- */
+    function getLocalTodayIso() {
+      const d = new Date();
+      return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+    }
+
+    function isoToUtcMs(iso) {
+      if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return NaN;
+      const parts = iso.split('-');
+      return Date.UTC(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    }
+
+    function utcMsToIso(ms) {
+      const d = new Date(ms);
+      return d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0') + '-' + String(d.getUTCDate()).padStart(2, '0');
+    }
+
+    function addDaysIso(iso, deltaDays) {
+      const ms = isoToUtcMs(iso);
+      if (!Number.isFinite(ms)) return iso;
+      return utcMsToIso(ms + deltaDays * 86400000);
+    }
+
+    function diffDaysIso(aIso, bIso) {
+      const a = isoToUtcMs(aIso);
+      const b = isoToUtcMs(bIso);
+      if (!Number.isFinite(a) || !Number.isFinite(b)) return 0;
+      return Math.round((b - a) / 86400000);
+    }
+
+    function formatShortDate(iso) {
+      if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return '-';
+      const parts = iso.split('-');
+      return parts[2] + '/' + parts[1];
+    }
+
+    /* ---------- Room & Zone Projection Helpers ---------- */
+    function getZoneKeyForRoom(room) {
+      const rawZone = String((room && room.zone) || '').trim();
+      const badge = (typeof getShortZoneBadge === 'function' ? getShortZoneBadge(rawZone) : '');
+      const fallback = (room && room.schedule && room.schedule.discipline) || '';
+      const key = (badge || fallback || '').trim().toUpperCase();
+      return key || 'UNASSIGNED';
+    }
+
+    function getBaseDiscipline(zoneKey) {
+      return String(zoneKey || 'UNASSIGNED').split('-')[0].toUpperCase();
+    }
+
+    function getZoneColor(zoneKey, sampleRoom) {
+      const base = getBaseDiscipline(zoneKey);
+      if (ZONE_COLORS[base]) return ZONE_COLORS[base];
+      if (sampleRoom && sampleRoom.color) return sampleRoom.color;
+      return '#475569';
+    }
+
+    function getZoneLabelTitle(zoneKey, items) {
+      if (zoneKey === 'UNASSIGNED') return 'ยังไม่ระบุหมวดโซน';
+      const firstFull = (items || []).map(r => String(r.zone || '').trim()).find(Boolean);
+      if (firstFull) return firstFull;
+      return zoneKey;
+    }
+
+    function getEffectiveAssignee(room) {
+      const s = room && room.schedule && String(room.schedule.assignee || '').trim();
+      if (s) return s;
+      const items = (room && room.checkItems) || [];
+      for (let i = 0; i < items.length; i++) {
+        const a = String(items[i].assignee || '').trim();
+        if (a) return a;
+      }
+      return '';
+    }
+
+    function getEffectiveProgress(room) {
+      if (room && room.schedule && room.schedule.progress !== null && room.schedule.progress !== undefined) {
+        return Math.max(0, Math.min(100, Math.round(Number(room.schedule.progress))));
+      }
+      if (room && room.status === 'Cleared') return 100;
+      const items = (room && room.checkItems) || [];
+      if (items.length > 0) {
+        const done = items.filter(c => c.status === 'Passed' || c.status === 'NA').length;
+        if (done > 0) return Math.round((done / items.length) * 100);
+      }
+      if (room && room.status === 'In Progress') return 50;
+      if (room && room.status === 'Hold') return 25;
+      return 0;
+    }
+
+    function isRoomOverdue(room, todayIso) {
+      const due = room && room.schedule && room.schedule.dueDate;
+      return Boolean(due && room.status !== 'Cleared' && due < todayIso);
+    }
+
+    function getAllRoomEntries() {
+      const list = [];
+      floors.forEach((fl, fIdx) => {
+        (fl.rooms || []).forEach((rm, rIdx) => {
+          list.push({ floor: fl, floorIndex: fIdx, room: rm, roomIndex: rIdx });
+        });
+      });
+      return list;
+    }
+
+    function getFilteredEntries() {
+      const todayIso = getLocalTodayIso();
+      const q = String(state.search || '').trim().toLowerCase();
+      return getAllRoomEntries().filter(ent => {
+        const rm = ent.room;
+        const fl = ent.floor;
+        if (state.floorId !== 'ALL' && fl.id !== state.floorId) return false;
+        const zKey = getZoneKeyForRoom(rm);
+        if (state.zoneKey !== 'ALL' && zKey !== state.zoneKey) return false;
+        const assignee = getEffectiveAssignee(rm);
+        if (state.assignee === '__UNASSIGNED__') {
+          if (assignee) return false;
+        } else if (state.assignee !== 'ALL' && assignee !== state.assignee) {
+          return false;
+        }
+        const sch = rm.schedule || {};
+        if (state.status === 'OVERDUE') {
+          if (!isRoomOverdue(rm, todayIso)) return false;
+        } else if (state.status === 'UNSCHEDULED') {
+          if (sch.startDate || sch.dueDate) return false;
+        } else if (state.status !== 'ALL' && rm.status !== state.status) {
+          return false;
+        }
+        if (q) {
+          const hay = [rm.code, rm.name, rm.zone, rm.grid, rm.phase, assignee, fl.name].join(' ').toLowerCase();
+          if (hay.indexOf(q) === -1) return false;
+        }
+        return true;
+      });
+    }
+
+    function markRoomDirty(roomId) {
+      if (!roomId) return;
+      dirtyRoomIds.add(roomId);
+      updateUnsavedBadge();
+    }
+
+    function updateUnsavedBadge() {
+      const el = document.getElementById('schUnsavedBadge');
+      if (!el) return;
+      if (dirtyRoomIds.size > 0) {
+        el.textContent = '● ยังไม่บันทึก (' + dirtyRoomIds.size + ' ห้อง)';
+        el.classList.remove('hidden');
+        el.classList.add('inline-flex');
+      } else {
+        el.classList.add('hidden');
+        el.classList.remove('inline-flex');
+      }
+    }
+
+    function updateHeaderLinks() {
+      const homeEl = document.getElementById('btnScheduleHome');
+      const wsEl = document.getElementById('btnScheduleWorkspace');
+      if (homeEl) homeEl.href = buildGasPageUrl('hub', {});
+      if (wsEl) {
+        const flId = state.floorId !== 'ALL' ? state.floorId : (floors[0] ? floors[0].id : '');
+        wsEl.href = buildGasPageUrl('workspace', { project: activeProjectId, building: activeBuildingId, floor: flId });
+      }
+    }
+
+    /* ---------- Renderers ---------- */
+    function renderFilterOptions() {
+      const flSel = document.getElementById('schFloorFilter');
+      if (flSel) {
+        const cur = state.floorId;
+        flSel.innerHTML = '<option value="ALL">ทุกชั้น (' + floors.length + ' ชั้น)</option>' +
+          floors.map(f => '<option value="' + escapeHtml(f.id) + '">' + escapeHtml(f.name) + '</option>').join('');
+        flSel.value = floors.some(f => f.id === cur) ? cur : 'ALL';
+        state.floorId = flSel.value;
+      }
+
+      const entries = getAllRoomEntries();
+      const assignees = new Set();
+      entries.forEach(e => {
+        const a = getEffectiveAssignee(e.room);
+        if (a) assignees.add(a);
+      });
+      const asgList = Array.from(assignees).sort();
+
+      const asgSel = document.getElementById('schAssigneeFilter');
+      if (asgSel) {
+        const cur = state.assignee;
+        asgSel.innerHTML =
+          '<option value="ALL">ผู้ปั้น: ทุกคน</option>' +
+          '<option value="__UNASSIGNED__">ยังไม่ระบุผู้ปั้น</option>' +
+          asgList.map(a => '<option value="' + escapeHtml(a) + '">' + escapeHtml(a) + '</option>').join('');
+        if (cur === 'ALL' || cur === '__UNASSIGNED__' || asgList.indexOf(cur) >= 0) {
+          asgSel.value = cur;
+        } else {
+          asgSel.value = 'ALL';
+          state.assignee = 'ALL';
+        }
+      }
+
+      const dl = document.getElementById('schAssigneeList');
+      if (dl) {
+        dl.innerHTML = asgList.map(a => '<option value="' + escapeHtml(a) + '"></option>').join('');
+      }
+    }
+
+    function renderZoneChips() {
+      const wrap = document.getElementById('schZoneChips');
+      if (!wrap) return;
+      const all = getAllRoomEntries();
+      const presentKeys = [];
+      const seen = new Set();
+      all.forEach(e => {
+        const k = getZoneKeyForRoom(e.room);
+        if (!seen.has(k)) { seen.add(k); presentKeys.push(k); }
+      });
+
+      presentKeys.sort((a, b) => {
+        const ba = getBaseDiscipline(a), bb = getBaseDiscipline(b);
+        const ia = DISCIPLINE_ORDER.indexOf(ba), ib = DISCIPLINE_ORDER.indexOf(bb);
+        if (ia >= 0 && ib >= 0) return ia !== ib ? ia - ib : a.localeCompare(b);
+        if (ia >= 0) return -1;
+        if (ib >= 0) return 1;
+        if (a === 'UNASSIGNED') return 1;
+        if (b === 'UNASSIGNED') return -1;
+        return a.localeCompare(b);
+      });
+
+      const chips = ['<button type="button" data-zchip="ALL" class="px-2 py-0.5 rounded-md border text-[11px] font-semibold transition ' +
+        (state.zoneKey === 'ALL' ? 'bg-slate-900 border-slate-900 text-white' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100') +
+        '">ทุกหมวด (' + all.length + ')</button>'];
+
+      presentKeys.forEach(k => {
+        const col = getZoneColor(k);
+        const active = state.zoneKey === k;
+        const cnt = all.filter(e => getZoneKeyForRoom(e.room) === k).length;
+        const label = k === 'UNASSIGNED' ? 'ยังไม่ระบุ' : k;
+        chips.push(
+          '<button type="button" data-zchip="' + escapeHtml(k) + '" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-semibold transition ' +
+          (active ? 'bg-slate-900 border-slate-900 text-white' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100') +
+          '">' +
+          '<span class="w-1.5 h-1.5 rounded-full shrink-0" style="background-color:' + col + ';"></span>' +
+          '<span>' + escapeHtml(label) + ' (' + cnt + ')</span>' +
+          '</button>'
+        );
+      });
+      wrap.innerHTML = chips.join('');
+    }
+
+    function renderKpis(entries) {
+      const wrap = document.getElementById('schKpiStrip');
+      if (!wrap) return;
+      const todayIso = getLocalTodayIso();
+      const total = entries.length;
+      const sumPct = entries.reduce((acc, e) => acc + getEffectiveProgress(e.room), 0);
+      const avgPct = total ? Math.round(sumPct / total) : 0;
+      const cleared = entries.filter(e => e.room.status === 'Cleared').length;
+      const inProg = entries.filter(e => e.room.status === 'In Progress').length;
+      const hold = entries.filter(e => e.room.status === 'Hold').length;
+      const overdue = entries.filter(e => isRoomOverdue(e.room, todayIso)).length;
+
+      const starts = [];
+      const dues = [];
+      let unscheduled = 0;
+      entries.forEach(e => {
+        const s = e.room.schedule || {};
+        if (s.startDate) starts.push(s.startDate);
+        if (s.dueDate) dues.push(s.dueDate);
+        if (!s.startDate && !s.dueDate) unscheduled += 1;
+      });
+      starts.sort();
+      dues.sort();
+      const spanVal = starts.length && dues.length ? (formatShortDate(starts[0]) + ' – ' + formatShortDate(dues[dues.length - 1])) : 'ยังไม่กำหนด';
+      const spanSub = unscheduled > 0 ? ('รอลงวันที่ ' + unscheduled + ' ห้อง') : (total + ' ห้องลงวันครบ');
+
+      const card = (lbl, val, sub, color) =>
+        '<div class="bg-white border border-slate-200 rounded-xl px-3 py-2 flex flex-col gap-0.5">' +
+        '  <span class="text-[11px] font-semibold text-slate-500">' + lbl + '</span>' +
+        '  <span class="text-lg font-extrabold tabular-nums leading-tight" style="color:' + color + ';">' + val + '</span>' +
+        '  <span class="text-[10.5px] text-slate-500 truncate">' + sub + '</span>' +
+        '</div>';
+
+      wrap.innerHTML = [
+        card('ความคืบหน้าโมเดล', avgPct + '%', cleared + '/' + total + ' ห้องเสร็จสิ้น', '#4f46e5'),
+        card('เสร็จสิ้นแล้ว (Cleared)', String(cleared), 'พร้อมส่งต่อ/ตรวจแบบ', '#059669'),
+        card('กำลังปั้นโมเดล', String(inProg), 'กำลังดำเนินการ', '#d97706'),
+        card('ติดประเด็นแบบ (Hold)', String(hold), 'รอข้อมูล/ขยายแบบ', '#e11d48'),
+        card('เลยกำหนด (Overdue)', String(overdue), 'เทียบวันนี้ (' + formatShortDate(todayIso) + ')', overdue > 0 ? '#be123c' : '#64748b'),
+        card('กรอบแผนงานทั้งหมด', spanVal, spanSub, '#0f172a')
+      ].join('');
+    }
+
+    function computeTimelineWindow(entries) {
+      const todayIso = getLocalTodayIso();
+      const dates = [];
+      entries.forEach(e => {
+        const s = e.room.schedule || {};
+        if (s.startDate) dates.push(s.startDate);
+        if (s.dueDate) dates.push(s.dueDate);
+      });
+      dates.sort();
+
+      let rangeStart = dates.length ? addDaysIso(dates[0], -1) : addDaysIso(todayIso, -1);
+      let rangeEnd = dates.length ? addDaysIso(dates[dates.length - 1], 1) : addDaysIso(rangeStart, 13);
+      let totalDays = diffDaysIso(rangeStart, rangeEnd) + 1;
+      if (totalDays < 14) {
+        rangeEnd = addDaysIso(rangeStart, 13);
+        totalDays = 14;
+      }
+      if (totalDays > 120) {
+        rangeEnd = addDaysIso(rangeStart, 119);
+        totalDays = 120;
+      }
+
+      const ticks = [];
+      if (state.scale === 'week') {
+        for (let offset = 0; offset < totalDays; offset += 7) {
+          const wStart = addDaysIso(rangeStart, offset);
+          const wEnd = addDaysIso(wStart, Math.min(6, totalDays - offset - 1));
+          const containsToday = todayIso >= wStart && todayIso <= wEnd;
+          ticks.push({ label: formatShortDate(wStart), isToday: containsToday, isWeekend: false, spanDays: Math.min(7, totalDays - offset) });
+        }
+      } else {
+        for (let i = 0; i < totalDays; i++) {
+          const dIso = addDaysIso(rangeStart, i);
+          const dt = new Date(isoToUtcMs(dIso));
+          const dow = dt.getUTCDay();
+          ticks.push({
+            label: dIso.slice(8, 10) + '/' + dIso.slice(5, 7),
+            isToday: dIso === todayIso,
+            isWeekend: dow === 0 || dow === 6
+          });
+        }
+      }
+
+      const todayOffset = diffDaysIso(rangeStart, todayIso);
+      const todayPct = (todayOffset >= 0 && todayOffset < totalDays)
+        ? (((todayOffset + 0.5) / totalDays) * 100).toFixed(2) + '%'
+        : '';
+
+      return { rangeStart: rangeStart, rangeEnd: rangeEnd, totalDays: totalDays, ticks: ticks, todayIso: todayIso, todayPct: todayPct };
+    }
+
+    function calcBarStyle(startIso, dueIso, win) {
+      if (!startIso && !dueIso) return '';
+      const sIso = startIso || dueIso;
+      const dIso = dueIso || startIso;
+      const startOff = Math.max(0, Math.min(win.totalDays - 1, diffDaysIso(win.rangeStart, sIso)));
+      const endOff = Math.max(startOff, Math.min(win.totalDays - 1, diffDaysIso(win.rangeStart, dIso)));
+      const leftPct = (startOff / win.totalDays) * 100;
+      const widthPct = ((endOff - startOff + 1) / win.totalDays) * 100;
+      return 'left:' + leftPct.toFixed(2) + '%;width:' + widthPct.toFixed(2) + '%;';
+    }
+
+    function renderGantt(entries) {
+      const table = document.getElementById('ganttTable');
+      if (!table) return;
+      const win = computeTimelineWindow(entries);
+
+      document.getElementById('ganttPanelTitle').textContent =
+        'ไทม์ไลน์ขึ้นโมเดล Revit (' + formatShortDate(win.rangeStart) + ' – ' + formatShortDate(win.rangeEnd) + ' · วันนี้ ' + formatShortDate(win.todayIso) + ')';
+
+      const minLanePx = state.scale === 'week' ? Math.max(360, win.ticks.length * 64) : Math.max(360, win.totalDays * 34);
+      table.style.minWidth = (245 + 108 + 54 + minLanePx) + 'px';
+
+      const tickTemplate = state.scale === 'week'
+        ? win.ticks.map(t => t.spanDays + 'fr').join(' ')
+        : ('repeat(' + win.ticks.length + ', minmax(0, 1fr))');
+
+      const headHtml =
+        '<div class="gantt-row gantt-header-row">' +
+        '  <div class="gantt-cell">หมวดโซน / ห้อง (WBS)</div>' +
+        '  <div class="gantt-cell">ผู้ปั้นโมเดล</div>' +
+        '  <div class="gantt-cell" style="justify-content:center;">%</div>' +
+        '  <div class="gantt-cell" style="padding:0;">' +
+        '    <div class="tl-head-grid" style="grid-template-columns:' + tickTemplate + ';">' +
+        win.ticks.map(t =>
+          '<div class="tl-tick ' + (t.isToday ? 'today' : (t.isWeekend ? 'weekend' : '')) + '">' + escapeHtml(t.label) + '</div>'
+        ).join('') +
+        '    </div>' +
+        '  </div>' +
+        '</div>';
+
+      const grouped = {};
+      entries.forEach(e => {
+        const k = getZoneKeyForRoom(e.room);
+        if (!grouped[k]) grouped[k] = [];
+        grouped[k].push(e);
+      });
+
+      const orderedKeys = Object.keys(grouped).sort((a, b) => {
+        const ba = getBaseDiscipline(a), bb = getBaseDiscipline(b);
+        const ia = DISCIPLINE_ORDER.indexOf(ba), ib = DISCIPLINE_ORDER.indexOf(bb);
+        if (ia >= 0 && ib >= 0) return ia !== ib ? ia - ib : a.localeCompare(b);
+        if (ia >= 0) return -1;
+        if (ib >= 0) return 1;
+        if (a === 'UNASSIGNED') return 1;
+        if (b === 'UNASSIGNED') return -1;
+        return a.localeCompare(b);
+      });
+
+      const rows = [headHtml];
+      const bgStep = (100 / Math.max(1, win.ticks.length)).toFixed(4) + '%';
+      const laneGridStyle = 'background-image:linear-gradient(to right, rgba(226,232,240,0.55) 1px, transparent 1px);background-size:' + bgStep + ' 100%;';
+
+      orderedKeys.forEach(zKey => {
+        const list = grouped[zKey];
+        const color = getZoneColor(zKey, list[0].room);
+        const zTitle = getZoneLabelTitle(zKey, list.map(x => x.room));
+        const avgPct = Math.round(list.reduce((s, e) => s + getEffectiveProgress(e.room), 0) / list.length);
+        const grpStarts = list.map(e => (e.room.schedule && e.room.schedule.startDate) || '').filter(Boolean).sort();
+        const grpDues = list.map(e => (e.room.schedule && e.room.schedule.dueDate) || '').filter(Boolean).sort();
+        const grpBarStyle = grpStarts.length && grpDues.length ? calcBarStyle(grpStarts[0], grpDues[grpDues.length - 1], win) : '';
+        const collapsed = Boolean(state.collapsed[zKey]);
+        const isGrpSel = state.selectedZoneGroup === zKey;
+
+        rows.push(
+          '<div class="gantt-row gantt-row-group ' + (isGrpSel ? 'selected' : '') + '" data-group-toggle="' + escapeHtml(zKey) + '">' +
+          '  <div class="gantt-cell">' +
+          '    <span class="mr-1.5 text-[11px] text-slate-500 shrink-0">' + (collapsed ? '▸' : '▾') + '</span>' +
+          '    <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold text-white mr-1.5 shrink-0" style="background-color:' + color + ';">' + escapeHtml(zKey === 'UNASSIGNED' ? 'NONE' : zKey) + '</span>' +
+          '    <span class="text-xs font-bold text-slate-900 truncate">' + escapeHtml(zTitle.replace(zKey + ' - ', '')) + ' (' + list.length + ')</span>' +
+          '  </div>' +
+          '  <div class="gantt-cell text-[11px] text-slate-500">รวมหมวด</div>' +
+          '  <div class="gantt-cell text-xs font-extrabold tabular-nums" style="justify-content:center;color:' + color + ';">' + avgPct + '%</div>' +
+          '  <div class="gantt-cell" style="padding:0 4px;">' +
+          '    <div class="tl-lane" style="' + laneGridStyle + '">' +
+          (win.todayPct ? '<div class="tl-today-line" style="left:' + win.todayPct + ';"></div>' : '') +
+          (grpBarStyle
+            ? ('<div class="gantt-bar group-bar" style="' + grpBarStyle + 'background:' + hexToRgba(color, 0.25) + ';">' +
+               '  <div class="gantt-bar-fill" style="width:' + avgPct + '%;background:' + color + ';"></div>' +
+               '</div>')
+            : '<span class="text-[10px] text-slate-400 italic pl-2">ยังไม่มีกำหนดวันในหมวดนี้</span>') +
+          '    </div>' +
+          '  </div>' +
+          '</div>'
+        );
+
+        if (!collapsed) {
+          list.forEach(ent => {
+            const rm = ent.room;
+            const sch = rm.schedule || {};
+            const st = STATUS_META[rm.status] || STATUS_META.Pending;
+            const pct = getEffectiveProgress(rm);
+            const ov = isRoomOverdue(rm, win.todayIso);
+            const isSel = state.selectedRoomId === rm.id;
+            const asg = getEffectiveAssignee(rm) || '-';
+            const cleanCode = typeof getCleanRoomCode === 'function' ? getCleanRoomCode(rm) : (rm.code || '');
+            const rBarStyle = calcBarStyle(sch.startDate, sch.dueDate, win);
+            const dateLabel = (sch.startDate || sch.dueDate)
+              ? (formatShortDate(sch.startDate) + '–' + formatShortDate(sch.dueDate))
+              : 'ยังไม่กำหนดวัน';
+
+            rows.push(
+              '<div class="gantt-row gantt-row-room ' + (isSel ? 'selected' : '') + '" data-room-id="' + escapeHtml(rm.id) + '">' +
+              '  <div class="gantt-cell" style="padding-left:22px;">' +
+              '    <span class="w-2 h-2 rounded-full mr-1.5 shrink-0" style="background-color:' + st.dot + ';"></span>' +
+              '    <div class="flex flex-col min-w-0 flex-1">' +
+              '      <div class="flex items-center gap-1 min-w-0">' +
+              '        <span class="text-xs font-bold text-slate-900 truncate">' + escapeHtml(cleanCode + ': ' + (rm.name || '')) + '</span>' +
+              (ov ? '<span class="px-1.5 py-0 rounded-full bg-rose-100 text-rose-700 text-[9.5px] font-extrabold shrink-0">เลยกำหนด</span>' : '') +
+              '      </div>' +
+              '      <span class="text-[10.5px] text-slate-500 truncate">' + escapeHtml(ent.floor.name + ' · ' + dateLabel) + '</span>' +
+              '    </div>' +
+              '  </div>' +
+              '  <div class="gantt-cell text-[11px] text-slate-700 truncate">' + escapeHtml(asg) + '</div>' +
+              '  <div class="gantt-cell text-xs font-bold tabular-nums text-slate-800" style="justify-content:center;">' + pct + '%</div>' +
+              '  <div class="gantt-cell" style="padding:0 4px;">' +
+              '    <div class="tl-lane" style="' + laneGridStyle + '">' +
+              (win.todayPct ? '<div class="tl-today-line" style="left:' + win.todayPct + ';"></div>' : '') +
+              (rBarStyle
+                ? ('<div class="gantt-bar ' + (ov ? 'overdue' : '') + '" style="' + rBarStyle + 'background:' + hexToRgba(color, 0.35) + ';">' +
+                   '  <div class="gantt-bar-fill" style="width:' + pct + '%;background:' + (ov ? '#e11d48' : color) + ';"></div>' +
+                   '  <span class="gantt-bar-txt">' + escapeHtml(cleanCode) + ' · ' + pct + '%</span>' +
+                   '</div>')
+                : '<span class="px-2 py-0.5 rounded border border-dashed border-slate-300 text-[10px] text-slate-400 bg-slate-50 ml-2">คลิกเพื่อกำหนดวัน</span>') +
+              '    </div>' +
+              '  </div>' +
+              '</div>'
+            );
+          });
+        }
+      });
+
+      if (rows.length === 1) {
+        rows.push('<div class="p-8 text-center text-xs text-slate-500">ไม่พบห้องหรือรายการแผนงานที่ตรงกับตัวกรอง</div>');
+      }
+      table.innerHTML = rows.join('');
+    }
+
+    function findEntryByRoomId(roomId) {
+      return getAllRoomEntries().find(e => e.room.id === roomId) || null;
+    }
+
+    function renderQuickEdit() {
+      const bar = document.getElementById('quickEditBar');
+      if (!bar) return;
+
+      if (state.selectedZoneGroup) {
+        const zKey = state.selectedZoneGroup;
+        const matched = getFilteredEntries().filter(e => getZoneKeyForRoom(e.room) === zKey);
+        bar.innerHTML =
+          '<div class="text-xs font-extrabold text-indigo-800 mr-1">แก้ไขทั้งหมวด ' + escapeHtml(zKey) + ' (' + matched.length + ' ห้อง):</div>' +
+          '<label class="flex flex-col gap-0.5 text-[10.5px] font-bold text-slate-600">ผู้ปั้นโมเดล' +
+          '  <input id="bzAssignee" type="text" list="schAssigneeList" placeholder="เช่น บี (MEP)" class="px-2 py-1 text-xs border border-slate-300 rounded-md bg-white w-36" />' +
+          '</label>' +
+          '<label class="flex flex-col gap-0.5 text-[10.5px] font-bold text-slate-600">วันเริ่ม' +
+          '  <input id="bzStart" type="date" class="px-2 py-1 text-xs border border-slate-300 rounded-md bg-white" />' +
+          '</label>' +
+          '<label class="flex flex-col gap-0.5 text-[10.5px] font-bold text-slate-600">กำหนดส่ง' +
+          '  <input id="bzDue" type="date" class="px-2 py-1 text-xs border border-slate-300 rounded-md bg-white" />' +
+          '</label>' +
+          '<button id="btnApplyBatchZone" type="button" class="mt-3 px-3 py-1 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition">นำไปใช้ทั้งหมวด</button>';
+
+        document.getElementById('btnApplyBatchZone').addEventListener('click', () => {
+          const asg = document.getElementById('bzAssignee').value.trim();
+          const stDate = document.getElementById('bzStart').value;
+          const dueDate = document.getElementById('bzDue').value;
+          if (!asg && !stDate && !dueDate) {
+            showToast('กรุณากรอกผู้ปั้นโมเดลหรือวันที่อย่างน้อย 1 ช่อง');
+            return;
+          }
+          matched.forEach(e => {
+            if (!e.room.schedule) e.room.schedule = RoomCore.schedule({});
+            if (asg) e.room.schedule.assignee = asg;
+            if (stDate) e.room.schedule.startDate = stDate;
+            if (dueDate) e.room.schedule.dueDate = dueDate;
+            e.room.schedule = RoomCore.schedule(e.room.schedule);
+            markRoomDirty(e.room.id);
+          });
+          showToast('อัปเดตทั้งหมวด ' + zKey + ' (' + matched.length + ' ห้อง) แล้ว');
+          renderAll();
+        });
+        return;
+      }
+
+      const ent = findEntryByRoomId(state.selectedRoomId);
+      if (!ent) {
+        bar.innerHTML = '<span class="text-xs text-slate-500">คลิกเลือกห้องหรือหัวหมวดโซนในตารางเพื่อแก้ไขผู้ปั้นโมเดล วันเริ่ม-ส่ง และความคืบหน้า</span>';
+        return;
+      }
+
+      const rm = ent.room;
+      const sch = rm.schedule || {};
+      const cleanCode = typeof getCleanRoomCode === 'function' ? getCleanRoomCode(rm) : (rm.code || '');
+      const effAsg = sch.assignee || getEffectiveAssignee(rm);
+      const effPct = getEffectiveProgress(rm);
+
+      bar.innerHTML =
+        '<div class="text-xs font-extrabold text-slate-900 mr-1">แก้ไข: ' + escapeHtml(ent.floor.name + ' · ' + cleanCode + ' ' + (rm.name || '')) + '</div>' +
+        '<label class="flex flex-col gap-0.5 text-[10.5px] font-bold text-slate-600">ผู้ปั้นโมเดล' +
+        '  <input id="qeAssignee" type="text" list="schAssigneeList" value="' + escapeHtml(effAsg) + '" placeholder="ระบุชื่อ/ทีม" class="px-2 py-1 text-xs border border-slate-300 rounded-md bg-white w-36" />' +
+        '</label>' +
+        '<label class="flex flex-col gap-0.5 text-[10.5px] font-bold text-slate-600">สถานะ' +
+        '  <select id="qeStatus" class="px-2 py-1 text-xs border border-slate-300 rounded-md bg-white">' +
+        ['Pending', 'In Progress', 'Cleared', 'Hold'].map(s => '<option value="' + s + '"' + (rm.status === s ? ' selected' : '') + '>' + STATUS_META[s].label + '</option>').join('') +
+        '  </select>' +
+        '</label>' +
+        '<label class="flex flex-col gap-0.5 text-[10.5px] font-bold text-slate-600">วันเริ่ม' +
+        '  <input id="qeStart" type="date" value="' + escapeHtml(sch.startDate || '') + '" class="px-2 py-1 text-xs border border-slate-300 rounded-md bg-white" />' +
+        '</label>' +
+        '<label class="flex flex-col gap-0.5 text-[10.5px] font-bold text-slate-600">กำหนดส่ง' +
+        '  <input id="qeDue" type="date" value="' + escapeHtml(sch.dueDate || '') + '" class="px-2 py-1 text-xs border border-slate-300 rounded-md bg-white" />' +
+        '</label>' +
+        '<label class="flex flex-col gap-0.5 text-[10.5px] font-bold text-slate-600">% คืบหน้า' +
+        '  <input id="qePct" type="number" min="0" max="100" step="5" value="' + effPct + '" class="px-2 py-1 text-xs border border-slate-300 rounded-md bg-white w-20" />' +
+        '</label>';
+
+      document.getElementById('qeAssignee').addEventListener('change', e => {
+        if (!rm.schedule) rm.schedule = RoomCore.schedule({});
+        rm.schedule.assignee = e.target.value.trim();
+        markRoomDirty(rm.id);
+        renderAll();
+      });
+      document.getElementById('qeStatus').addEventListener('change', e => {
+        const nextSt = e.target.value;
+        if (nextSt === 'Cleared' && (rm.checkItems || []).length > 0 && !RoomCore.canClear(RoomCore.extras(rm))) {
+          showToast('ห้องนี้ยังมีเช็กลิสต์ที่ไม่ผ่าน/ไม่มีหลักฐานใน Workspace — ไม่สามารถตั้ง Cleared ได้', 4000);
+          e.target.value = rm.status;
+          return;
+        }
+        rm.status = nextSt;
+        if (!rm.schedule) rm.schedule = RoomCore.schedule({});
+        if (nextSt === 'Cleared') rm.schedule.progress = 100;
+        else if (nextSt === 'Pending') rm.schedule.progress = 0;
+        markRoomDirty(rm.id);
+        renderAll();
+      });
+      document.getElementById('qeStart').addEventListener('change', e => {
+        if (!rm.schedule) rm.schedule = RoomCore.schedule({});
+        rm.schedule.startDate = e.target.value;
+        rm.schedule = RoomCore.schedule(rm.schedule);
+        markRoomDirty(rm.id);
+        renderAll();
+      });
+      document.getElementById('qeDue').addEventListener('change', e => {
+        if (!rm.schedule) rm.schedule = RoomCore.schedule({});
+        rm.schedule.dueDate = e.target.value;
+        rm.schedule = RoomCore.schedule(rm.schedule);
+        markRoomDirty(rm.id);
+        renderAll();
+      });
+      document.getElementById('qePct').addEventListener('change', e => {
+        const v = Math.max(0, Math.min(100, parseInt(e.target.value, 10) || 0));
+        if (!rm.schedule) rm.schedule = RoomCore.schedule({});
+        rm.schedule.progress = v;
+        if (v === 100) {
+          if ((rm.checkItems || []).length === 0 || RoomCore.canClear(RoomCore.extras(rm))) {
+            rm.status = 'Cleared';
+          }
+        } else if (v > 0 && rm.status === 'Pending') {
+          rm.status = 'In Progress';
+        }
+        markRoomDirty(rm.id);
+        renderAll();
+      });
+    }
+
+    async function ensureFloorImageLoaded(fl) {
+      if (!fl || fl.imageData || !fl.driveFileId || !IS_GAS_ENV) return;
+      if (floorImageCache[fl.driveFileId]) {
+        fl.imageData = floorImageCache[fl.driveFileId];
+        return;
+      }
+      if (fl._imgLoading) return;
+      fl._imgLoading = true;
+      const hint = document.getElementById('planLoadingHint');
+      if (hint) hint.classList.remove('hidden');
+      try {
+        const res = await runGas('getDriveImageBase64', fl.driveFileId);
+        if (res && res.dataUrl) {
+          floorImageCache[fl.driveFileId] = res.dataUrl;
+          fl.imageData = res.dataUrl;
+        }
+      } catch (_) {
+      } finally {
+        fl._imgLoading = false;
+        if (hint) hint.classList.add('hidden');
+        renderLinkedPlan(getFilteredEntries());
+      }
+    }
+
+    function selectRoomFromPlan(roomId) {
+      const ent = findEntryByRoomId(roomId);
+      if (ent) {
+        const zKey = getZoneKeyForRoom(ent.room);
+        state.collapsed[zKey] = false;
+      }
+      state.selectedRoomId = roomId;
+      state.selectedZoneGroup = '';
+      renderAll();
+      const row = document.querySelector('#ganttTable [data-room-id="' + roomId.replace(/"/g, '') + '"]');
+      if (row && typeof row.scrollIntoView === 'function') {
+        row.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+      }
+    }
+
+    function renderLinkedPlan(filteredEntries) {
+      if (!state.showPlan) return;
+      const selEnt = findEntryByRoomId(state.selectedRoomId);
+      const activeFloor = (state.floorId !== 'ALL' ? floors.find(f => f.id === state.floorId) : null)
+        || (selEnt ? selEnt.floor : null)
+        || floors[0]
+        || null;
+
+      const titleEl = document.getElementById('planPanelTitle');
+      const stageEl = document.getElementById('planStage');
+      const imgEl = document.getElementById('planImageEl');
+      const layer = document.getElementById('planOverlayLayer');
+      const hintEl = document.getElementById('planHintTxt');
+      if (!stageEl || !layer) return;
+
+      if (!activeFloor) {
+        if (titleEl) titleEl.textContent = 'แปลน 2D เชื่อมแผนงาน';
+        if (imgEl) imgEl.classList.add('hidden');
+        stageEl.style.aspectRatio = '4 / 3';
+        layer.innerHTML = '<div class="h-full flex items-center justify-center text-xs text-slate-400">ยังไม่มีข้อมูลชั้น</div>';
+        return;
+      }
+
+      if (titleEl) titleEl.textContent = 'แปลน 2D เชื่อมแผนงาน (' + activeFloor.name + ')';
+
+      if (activeFloor.imageData) {
+        if (imgEl.src !== activeFloor.imageData) {
+          imgEl.onload = () => {
+            if (imgEl.naturalWidth && imgEl.naturalHeight) {
+              stageEl.style.aspectRatio = imgEl.naturalWidth + ' / ' + imgEl.naturalHeight;
+            }
+          };
+          imgEl.src = activeFloor.imageData;
+        }
+        imgEl.classList.remove('hidden');
+      } else {
+        imgEl.classList.add('hidden');
+        stageEl.style.aspectRatio = '4 / 3';
+        if (activeFloor.driveFileId) ensureFloorImageLoaded(activeFloor);
+      }
+
+      layer.innerHTML = '';
+      const visibleIds = new Set(filteredEntries.map(e => e.room.id));
+      (activeFloor.rooms || []).forEach(rm => {
+        const zKey = getZoneKeyForRoom(rm);
+        const col = getZoneColor(zKey, rm);
+        const renderRoom = Object.assign({}, rm, { color: rm.color || col });
+        const isSel = state.selectedRoomId === rm.id || (state.selectedZoneGroup && zKey === state.selectedZoneGroup);
+        const isDim = !visibleIds.has(rm.id);
+        const alpha = isSel ? 0.3 : 0.14;
+
+        if (renderRoom.polygons && renderRoom.polygons.length > 0 && typeof renderPolygonRooms === 'function') {
+          const prevCount = layer.children.length;
+          renderPolygonRooms(layer, renderRoom, isSel, alpha, true, id => selectRoomFromPlan(id), null, { density: 'compact', showZone: true });
+          for (let i = prevCount; i < layer.children.length; i++) {
+            if (isDim) layer.children[i].classList.add('dimmed');
+          }
+        } else {
+          const box = document.createElement('div');
+          box.className = 'room-box' + (isSel ? ' selected' : '') + (isDim ? ' dimmed' : '');
+          box.style.left = renderRoom.x + '%';
+          box.style.top = renderRoom.y + '%';
+          box.style.width = renderRoom.w + '%';
+          box.style.height = renderRoom.h + '%';
+          box.style.borderColor = renderRoom.color;
+          box.style.backgroundColor = hexToRgba(renderRoom.color, alpha);
+          box.title = (renderRoom.zone ? renderRoom.zone + ' · ' : '') + (renderRoom.code || '') + ': ' + (renderRoom.name || '');
+          if (typeof createRoomLabelEl === 'function') {
+            box.appendChild(createRoomLabelEl(renderRoom, { density: 'compact', showZone: true }));
+          }
+          box.addEventListener('click', () => selectRoomFromPlan(rm.id));
+          layer.appendChild(box);
+        }
+      });
+
+      if (hintEl) {
+        if (selEnt) {
+          const asg = getEffectiveAssignee(selEnt.room) || 'ยังไม่ระบุผู้ปั้น';
+          hintEl.textContent = 'เลือกอยู่: ' + (selEnt.room.code || '') + ' · ' + asg;
+        } else if (state.selectedZoneGroup) {
+          hintEl.textContent = 'โฟกัสหมวด: ' + state.selectedZoneGroup;
+        } else {
+          hintEl.textContent = '';
+        }
+      }
+    }
+
+    function renderAll() {
+      const filtered = getFilteredEntries();
+      renderKpis(filtered);
+      renderZoneChips();
+      renderGantt(filtered);
+      renderQuickEdit();
+      renderLinkedPlan(filtered);
+      updateHeaderLinks();
+      updateUnsavedBadge();
+    }
+
+    /* ---------- Controls & Auto-Schedule ---------- */
+    function onFilterChanged() {
+      state.floorId = document.getElementById('schFloorFilter').value;
+      state.assignee = document.getElementById('schAssigneeFilter').value;
+      state.status = document.getElementById('schStatusFilter').value;
+      state.search = document.getElementById('schSearchInput').value;
+      renderAll();
+    }
+
+    function setTimelineScale(scale) {
+      state.scale = scale === 'week' ? 'week' : 'day';
+      const dBtn = document.getElementById('btnScaleDay');
+      const wBtn = document.getElementById('btnScaleWeek');
+      if (dBtn && wBtn) {
+        dBtn.className = 'px-2.5 py-1 transition ' + (state.scale === 'day' ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-50');
+        wBtn.className = 'px-2.5 py-1 transition ' + (state.scale === 'week' ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-50');
+      }
+      renderGantt(getFilteredEntries());
+    }
+
+    function setAllZonesCollapsed(flag) {
+      getAllRoomEntries().forEach(e => {
+        state.collapsed[getZoneKeyForRoom(e.room)] = Boolean(flag);
+      });
+      const expBtn = document.getElementById('btnExpandAll');
+      const colBtn = document.getElementById('btnCollapseAll');
+      if (expBtn && colBtn) {
+        expBtn.className = 'px-2 py-1 rounded-lg border border-slate-300 text-[11px] font-semibold transition whitespace-nowrap ' + (!flag ? 'bg-slate-900 text-white' : 'bg-white hover:bg-slate-50 text-slate-700');
+        colBtn.className = 'px-2 py-1 rounded-lg border border-slate-300 text-[11px] font-semibold transition whitespace-nowrap ' + (flag ? 'bg-slate-900 text-white' : 'bg-white hover:bg-slate-50 text-slate-700');
+      }
+      renderGantt(getFilteredEntries());
+    }
+
+    function toggleLinkedPlan() {
+      state.showPlan = !state.showPlan;
+      const panel = document.getElementById('planPanel');
+      const split = document.getElementById('schMainSplit');
+      const btn = document.getElementById('btnTogglePlan');
+      if (panel) panel.classList.toggle('hidden', !state.showPlan);
+      if (split) {
+        split.classList.toggle('xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)]', state.showPlan);
+      }
+      if (btn) btn.textContent = state.showPlan ? '🗺 ซ่อนแปลน 2D' : '🗺 แสดงแปลน 2D';
+      if (state.showPlan) renderLinkedPlan(getFilteredEntries());
+    }
+
+    async function promptAutoSchedule() {
+      const unscheduled = getAllRoomEntries().filter(e => !e.room.schedule || (!e.room.schedule.startDate && !e.room.schedule.dueDate));
+      if (!unscheduled.length) {
+        showToast('ทุกห้องในอาคารนี้มีการกำหนดวันที่ไว้แล้ว');
+        return;
+      }
+      const choice = await showActionModal({
+        title: '✨ จัดวันเริ่มต้นอัตโนมัติตามลำดับ Revit',
+        subtitle: 'กำหนดวันเริ่ม-ส่งให้เฉพาะ ' + unscheduled.length + ' ห้องที่ยังว่าง (ไม่ทับห้องที่ตั้งวันแล้ว)',
+        message: 'ระบบจะจัดลำดับ: ลำดับ 1 (CORE/MEP/ROOF: วันที่ 1–4), ลำดับ 2 (WET/PROD/LAB/STOR/PARK: วันที่ 4–8), ลำดับ 3 (CIRC/SVC/OFF/EXT: วันที่ 8–12)',
+        actions: [
+          { label: 'ยกเลิก', value: 'cancel', variant: 'neutral' },
+          { label: 'จัดวันให้ ' + unscheduled.length + ' ห้องที่ยังว่าง', value: 'apply', variant: 'primary' }
+        ]
+      });
+      if (choice !== 'apply') return;
+
+      const todayIso = getLocalTodayIso();
+      unscheduled.forEach(e => {
+        const zBase = getBaseDiscipline(getZoneKeyForRoom(e.room));
+        let off = 7, dur = 4;
+        if (zBase === 'CORE' || zBase === 'MEP' || zBase === 'ROOF') { off = 0; dur = 3; }
+        else if (zBase === 'WET' || zBase === 'PROD' || zBase === 'LAB' || zBase === 'STOR' || zBase === 'PARK') { off = 3; dur = 4; }
+        const sDate = addDaysIso(todayIso, off);
+        const dDate = addDaysIso(sDate, dur);
+        e.room.schedule = RoomCore.schedule(Object.assign({}, e.room.schedule || {}, {
+          startDate: sDate,
+          dueDate: dDate,
+          discipline: zBase
+        }));
+        markRoomDirty(e.room.id);
+      });
+      showToast('จัดวันอัตโนมัติให้ ' + unscheduled.length + ' ห้องแล้ว (อย่าลืมกดบันทึกแผนงาน)');
+      renderAll();
+    }
+
+    /* ---------- Export to AI-Planner-studio (XML & CSV) ---------- */
+    function getExportEntries() {
+      return state.exportScope === 'filtered' ? getFilteredEntries() : getAllRoomEntries();
+    }
+
+    function generateMsProjectXml() {
+      const entries = getExportEntries();
+      const projName = (activeProject && activeProject.name) || 'BIM Project';
+      const bldCode = (activeBuilding && activeBuilding.code) || 'BLD';
+      const bldName = (activeBuilding && activeBuilding.name) || 'อาคาร';
+      const todayIso = getLocalTodayIso();
+
+      const lines = [
+        '<?xml version="1.0" encoding="UTF-8"?>',
+        '<Project xmlns="http://schemas.microsoft.com/project">',
+        '  <Name>' + escapeXml(bldCode + '_Revit_Modeling_Schedule.xml') + '</Name>',
+        '  <Title>' + escapeXml(projName + ' - ' + bldName) + '</Title>',
+        '  <CalendarUID>1</CalendarUID>',
+        '  <Tasks>',
+        '    <Task><UID>0</UID><ID>0</ID><Name>' + escapeXml(bldCode + ' - ' + bldName + ' (Revit Modeling Plan)') + '</Name><OutlineLevel>0</OutlineLevel><Summary>1</Summary></Task>'
+      ];
+
+      let uid = 1;
+      const resourceIdByName = {};
+      const resources = [];
+      const assignments = [];
+      let assignUid = 1;
+
+      const byFloor = new Map();
+      entries.forEach(e => {
+        if (!byFloor.has(e.floor.id)) byFloor.set(e.floor.id, { floor: e.floor, entries: [] });
+        byFloor.get(e.floor.id).entries.push(e);
+      });
+
+      byFloor.forEach(flGrp => {
+        const flUid = uid++;
+        lines.push('    <Task><UID>' + flUid + '</UID><ID>' + flUid + '</ID><Name>' + escapeXml(flGrp.floor.name) + '</Name><OutlineLevel>1</OutlineLevel><Summary>1</Summary></Task>');
+
+        const byZone = new Map();
+        flGrp.entries.forEach(e => {
+          const zk = getZoneKeyForRoom(e.room);
+          if (!byZone.has(zk)) byZone.set(zk, []);
+          byZone.get(zk).push(e);
+        });
+
+        byZone.forEach((zList, zk) => {
+          const zTitle = getZoneLabelTitle(zk, zList.map(x => x.room));
+          const zUid = uid++;
+          lines.push('    <Task><UID>' + zUid + '</UID><ID>' + zUid + '</ID><Name>' + escapeXml(zTitle) + '</Name><OutlineLevel>2</OutlineLevel><Summary>1</Summary></Task>');
+
+          zList.forEach(ent => {
+            const rm = ent.room;
+            const sch = rm.schedule || {};
+            const sDate = sch.startDate || todayIso;
+            const dDate = sch.dueDate || sDate;
+            const days = Math.max(1, diffDaysIso(sDate, dDate) + 1);
+            const pct = getEffectiveProgress(rm);
+            const tUid = uid++;
+            const note = [rm.grid ? 'Grid: ' + rm.grid : '', rm.phase || ''].filter(Boolean).join(' | ');
+            lines.push(
+              '    <Task><UID>' + tUid + '</UID><ID>' + tUid + '</ID><Name>' + escapeXml('[' + zk + '] ' + (rm.code || '') + ' ' + (rm.name || '')) + '</Name>' +
+              '<OutlineLevel>3</OutlineLevel>' +
+              '<Start>' + sDate + 'T08:00:00</Start>' +
+              '<Finish>' + dDate + 'T17:00:00</Finish>' +
+              '<Duration>PT' + (days * 8) + 'H0M0S</Duration>' +
+              '<PercentComplete>' + pct + '</PercentComplete>' +
+              (note ? '<Notes>' + escapeXml(note) + '</Notes>' : '') +
+              '</Task>'
+            );
+
+            const asg = getEffectiveAssignee(rm);
+            if (asg) {
+              if (!resourceIdByName[asg]) {
+                const rUid = resources.length + 1;
+                resourceIdByName[asg] = rUid;
+                resources.push('    <Resource><UID>' + rUid + '</UID><ID>' + rUid + '</ID><Name>' + escapeXml(asg) + '</Name></Resource>');
+              }
+              assignments.push('    <Assignment><UID>' + (assignUid++) + '</UID><TaskUID>' + tUid + '</TaskUID><ResourceUID>' + resourceIdByName[asg] + '</ResourceUID></Assignment>');
+            }
+          });
+        });
+      });
+
+      lines.push('  </Tasks>');
+      lines.push('  <Resources>');
+      resources.forEach(r => lines.push(r));
+      lines.push('  </Resources>');
+      lines.push('  <Assignments>');
+      assignments.forEach(a => lines.push(a));
+      lines.push('  </Assignments>');
+      lines.push('</Project>');
+      return lines.join('\n');
+    }
+
+    function csvCell(v) {
+      return '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
+    }
+
+    function generateWbsCsv() {
+      const entries = getExportEntries();
+      const projCode = (activeProject && activeProject.code) || 'PRJ';
+      const bldCode = (activeBuilding && activeBuilding.code) || 'BLD';
+      const header = ['WBS', 'ProjectCode', 'BuildingCode', 'Floor', 'ZoneCode', 'ZoneName', 'RoomCode', 'RoomName', 'GridLine', 'Phase', 'Assignee', 'StartDate', 'DueDate', 'DurationDays', 'ProgressPct', 'Status'];
+      const rows = [header.join(',')];
+
+      entries.forEach((ent, idx) => {
+        const rm = ent.room;
+        const sch = rm.schedule || {};
+        const zk = getZoneKeyForRoom(rm);
+        const days = sch.startDate && sch.dueDate ? Math.max(1, diffDaysIso(sch.startDate, sch.dueDate) + 1) : '';
+        rows.push([
+          '1.' + (ent.floorIndex + 1) + '.' + (idx + 1),
+          projCode,
+          bldCode,
+          ent.floor.name,
+          zk,
+          rm.zone || '',
+          rm.code || '',
+          rm.name || '',
+          rm.grid || '',
+          rm.phase || '',
+          getEffectiveAssignee(rm),
+          sch.startDate || '',
+          sch.dueDate || '',
+          days,
+          getEffectiveProgress(rm),
+          rm.status || 'Pending'
+        ].map(csvCell).join(','));
+      });
+      return rows.join('\n');
+    }
+
+    function renderExportPreview() {
+      const xmlBtn = document.getElementById('tabExportXml');
+      const csvBtn = document.getElementById('tabExportCsv');
+      const sbBtn = document.getElementById('btnScopeBuilding');
+      const sfBtn = document.getElementById('btnScopeFiltered');
+      if (xmlBtn) xmlBtn.className = 'px-2.5 py-1 rounded-lg border text-xs font-semibold transition ' + (state.exportTab === 'xml' ? 'bg-slate-900 border-slate-900 text-white' : 'bg-white border-slate-300 text-slate-700');
+      if (csvBtn) csvBtn.className = 'px-2.5 py-1 rounded-lg border text-xs font-semibold transition ' + (state.exportTab === 'csv' ? 'bg-slate-900 border-slate-900 text-white' : 'bg-white border-slate-300 text-slate-700');
+      if (sbBtn) sbBtn.className = 'px-2.5 py-1 transition ' + (state.exportScope === 'building' ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-50');
+      if (sfBtn) sfBtn.className = 'px-2.5 py-1 transition ' + (state.exportScope === 'filtered' ? 'bg-slate-900 text-white' : 'bg-white text-slate-700 hover:bg-slate-50');
+      document.getElementById('exportCodePreview').textContent = state.exportTab === 'xml' ? generateMsProjectXml() : generateWbsCsv();
+    }
+
+    function openExportModal() {
+      document.getElementById('exportCopyStatus').textContent = '';
+      renderExportPreview();
+      const modal = document.getElementById('exportModal');
+      if (modal) { modal.classList.remove('hidden'); modal.classList.add('flex'); }
+    }
+
+    function setExportTab(tab) { state.exportTab = tab === 'csv' ? 'csv' : 'xml'; renderExportPreview(); }
+    function setExportScope(scope) { state.exportScope = scope === 'filtered' ? 'filtered' : 'building'; renderExportPreview(); }
+
+    async function copyExportOutput() {
+      const text = document.getElementById('exportCodePreview').textContent;
+      try {
+        await navigator.clipboard.writeText(text);
+        document.getElementById('exportCopyStatus').textContent = '✓ คัดลอก ' + state.exportTab.toUpperCase() + ' แล้ว';
+      } catch (_) {
+        document.getElementById('exportCopyStatus').textContent = 'กรุณากดปุ่มดาวน์โหลดไฟล์แทน';
+      }
+    }
+
+    function downloadExportFile() {
+      const isXml = state.exportTab === 'xml';
+      const content = isXml ? generateMsProjectXml() : ('\uFEFF' + generateWbsCsv());
+      const mime = isXml ? 'application/xml;charset=utf-8;' : 'text/csv;charset=utf-8;';
+      const bCode = (activeBuilding && activeBuilding.code) || 'BIM';
+      const fileName = bCode + '_Revit_Schedule_' + getLocalTodayIso() + (isXml ? '.xml' : '.csv');
+      const blob = new Blob([content], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = fileName;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      document.getElementById('exportCopyStatus').textContent = '⬇ ดาวน์โหลด ' + fileName + ' แล้ว';
+    }
+
+    /* ---------- Cloud Load & Save ---------- */
+    async function confirmDiscardUnsavedIfNeeded() {
+      if (dirtyRoomIds.size === 0) return true;
+      const choice = await showActionModal({
+        title: 'มีการแก้ไขแผนงานที่ยังไม่บันทึก',
+        subtitle: 'มีข้อมูลค้างบันทึกอยู่ ' + dirtyRoomIds.size + ' ห้อง',
+        message: 'ต้องการบันทึกก่อนเปลี่ยนอาคาร/โครงการหรือไม่?',
+        actions: [
+          { label: 'ยกเลิก', value: 'cancel', variant: 'neutral' },
+          { label: 'ไม่บันทึก (โหลดข้อมูลใหม่)', value: 'discard', variant: 'warning' },
+          { label: 'บันทึกก่อนเปลี่ยน', value: 'save', variant: 'primary' }
+        ]
+      });
+      if (choice === 'cancel') return false;
+      if (choice === 'save') return await saveScheduleChanges(false);
+      return true;
+    }
+
+    async function saveScheduleChanges(forceOverwrite) {
+      if (dirtyRoomIds.size === 0) {
+        showToast('ยังไม่มีรายการที่แก้ไข');
+        return true;
+      }
+      if (!IS_GAS_ENV) {
+        dirtyRoomIds.clear();
+        updateUnsavedBadge();
+        showToast('บันทึกจำลองในโหมดพรีวิวแล้ว');
+        return true;
+      }
+
+      try {
+        await ensureEditorPasscodeIfNeeded();
+      } catch (_) {
+        return false;
+      }
+
+      const btn = document.getElementById('btnSaveSchedule');
+      if (btn) { btn.disabled = true; btn.textContent = 'กำลังบันทึก...'; }
+
+      try {
+        const updates = [];
+        getAllRoomEntries().forEach(ent => {
+          const rm = ent.room;
+          if (!dirtyRoomIds.has(rm.id)) return;
+          updates.push({
+            roomId: rm.id,
+            status: rm.status,
+            schedule: RoomCore.schedule(rm.schedule)
+          });
+        });
+
+        const res = await runGas('saveBuildingSchedule', {
+          projectId: activeProjectId,
+          buildingId: activeBuildingId,
+          expectedUpdatedAt: activeBuildingUpdatedAt,
+          forceOverwrite: Boolean(forceOverwrite),
+          editorPasscode: editorPasscode,
+          updates: updates
+        });
+
+        if (res && res.conflict) {
+          const choice = await showActionModal({
+            title: 'พบการแก้ไขใหม่กว่าบน Google Sheets (Conflict)',
+            subtitle: 'อัปเดตล่าสุดโดย ' + (res.serverUpdatedBy || 'สมาชิกอื่น') + ' เมื่อ ' + (res.serverUpdatedAt || '-'),
+            message: 'มีสมาชิกอื่นบันทึกข้อมูลอาคารนี้ไปก่อนหน้าคุณ ต้องการดำเนินการอย่างไร?',
+            actions: [
+              { label: 'ยกเลิก', value: 'cancel', variant: 'neutral' },
+              { label: 'โหลดข้อมูลล่าสุดทับ', value: 'reload', variant: 'primary' },
+              { label: 'เขียนทับด้วยแผนงานของฉัน', value: 'overwrite', variant: 'warning' }
+            ]
+          });
+          if (choice === 'overwrite') return await saveScheduleChanges(true);
+          if (choice === 'reload') {
+            dirtyRoomIds.clear();
+            await loadBuildingScheduleData(activeProjectId, activeBuildingId);
+            return false;
+          }
+          return false;
+        }
+
+        if (res && res.savedAt) activeBuildingUpdatedAt = res.savedAt;
+        dirtyRoomIds.clear();
+        updateUnsavedBadge();
+        showToast('บันทึกแผนงานขึ้น Google Sheets แล้ว (' + (res && res.updatedCount ? res.updatedCount : updates.length) + ' ห้อง)');
+        return true;
+      } catch (err) {
+        const msg = err && err.message ? err.message : String(err || '');
+        if (msg.indexOf('AUTH_REQUIRED') !== -1 && serverRequiresEditorPasscode) {
+          editorPasscode = '';
+          try { sessionStorage.removeItem(PASSCODE_SESSION_KEY); } catch (_) {}
+          renderEditorAuthBadge();
+          showToast('รหัสผ่านหมดอายุหรือไม่ถูกต้อง กรุณากรอกใหม่');
+          try {
+            await ensureEditorPasscodeIfNeeded();
+            return await saveScheduleChanges(forceOverwrite);
+          } catch (_) {
+            return false;
+          }
+        }
+        showToast(msg || 'บันทึกแผนงานไม่สำเร็จ', 4200);
+        return false;
+      } finally {
+        if (btn) { btn.disabled = false; btn.textContent = '💾 บันทึกแผนงาน'; }
+      }
+    }
+
+    function populateProjectAndBuildingSelects() {
+      const pSel = document.getElementById('schProjectSelect');
+      const bSel = document.getElementById('schBuildingSelect');
+      if (pSel) {
+        pSel.innerHTML = catalogProjects.map(p =>
+          '<option value="' + escapeHtml(p.id) + '">' + escapeHtml(p.code + ' — ' + p.name) + '</option>'
+        ).join('');
+        pSel.value = activeProjectId;
+      }
+      if (bSel) {
+        const proj = catalogProjects.find(p => p.id === activeProjectId) || catalogProjects[0];
+        const blds = (proj && proj.buildings) || [];
+        bSel.innerHTML = blds.map(b =>
+          '<option value="' + escapeHtml(b.id) + '">' + escapeHtml(b.code + ' — ' + b.name) + '</option>'
+        ).join('');
+        bSel.value = activeBuildingId;
+      }
+    }
+
+    async function loadBuildingScheduleData(projectId, buildingId) {
+      const statusEl = document.getElementById('schLoadStatus');
+      if (statusEl) statusEl.textContent = 'กำลังโหลดข้อมูลอาคาร...';
+
+      const ws = await runGas('loadBuildingWorkspace', projectId, buildingId, initParams.floor || '');
+      if (ws && ws.project) {
+        activeProject = ws.project;
+        activeProjectId = ws.project.id;
+      }
+      if (ws && ws.building) {
+        activeBuilding = ws.building;
+        activeBuildingId = ws.building.id;
+        activeBuildingUpdatedAt = ws.building.updatedAt || '';
+      }
+      floors = (ws && Array.isArray(ws.floors)) ? ws.floors : [];
+      floors.forEach(fl => {
+        fl.rooms = (fl.rooms || []).map(r => {
+          const extra = RoomCore.extras(r);
+          return Object.assign({}, r, extra);
+        });
+      });
+      dirtyRoomIds.clear();
+      populateProjectAndBuildingSelects();
+      renderFilterOptions();
+      const firstEnt = getAllRoomEntries()[0];
+      state.selectedRoomId = firstEnt ? firstEnt.room.id : '';
+      state.selectedZoneGroup = '';
+      renderAll();
+      if (statusEl) statusEl.textContent = 'พร้อมใช้งาน (' + getAllRoomEntries().length + ' ห้อง)';
+    }
+
+    async function onScheduleProjectChange(nextProjId) {
+      if (nextProjId === activeProjectId) return;
+      if (!(await confirmDiscardUnsavedIfNeeded())) {
+        populateProjectAndBuildingSelects();
+        return;
+      }
+      const proj = catalogProjects.find(p => p.id === nextProjId);
+      const nextBldId = proj && proj.buildings && proj.buildings[0] ? proj.buildings[0].id : '';
+      await loadBuildingScheduleData(nextProjId, nextBldId);
+    }
+
+    async function onScheduleBuildingChange(nextBldId) {
+      if (nextBldId === activeBuildingId) return;
+      if (!(await confirmDiscardUnsavedIfNeeded())) {
+        populateProjectAndBuildingSelects();
+        return;
+      }
+      await loadBuildingScheduleData(activeProjectId, nextBldId);
+    }
+
+    function loadSamplePreviewData() {
+      const todayIso = getLocalTodayIso();
+      activeProject = { id: 'prj_demo', code: 'PRJ-01', name: 'อาคารโรงงานตัวอย่าง (Preview)' };
+      activeBuilding = { id: 'bld_demo', code: 'BLD-01', name: 'อาคารหลัก 1' };
+      activeProjectId = activeProject.id;
+      activeBuildingId = activeBuilding.id;
+      catalogProjects = [Object.assign({}, activeProject, { buildings: [activeBuilding] })];
+      floors = [
+        {
+          id: 'fl_01', code: 'FL01', name: 'ชั้น 1 (1st Floor)', sortOrder: 1, imageData: '',
+          rooms: [
+            { id: 'r1', zone: 'CORE - แกนตั้งและระบบขนส่งแนวตั้ง', code: 'R1', name: 'บันได ST1 & โถงลิฟต์', status: 'Cleared', x: 6, y: 10, w: 16, h: 22, polygons: [], checkItems: [], schedule: RoomCore.schedule({ assignee: 'ซี (Str)', startDate: addDaysIso(todayIso, -4), dueDate: addDaysIso(todayIso, -1), progress: 100 }) },
+            { id: 'r2', zone: 'CIRC - ทางสัญจรแนวราบ', code: 'R2', name: 'โถงทางเดินกลาง Corridor', status: 'In Progress', x: 24, y: 10, w: 28, h: 14, polygons: [], checkItems: [], schedule: RoomCore.schedule({ assignee: 'เอ (Arch)', startDate: addDaysIso(todayIso, -2), dueDate: addDaysIso(todayIso, 2), progress: 65 }) },
+            { id: 'r3', zone: 'MEP - ห้องเครื่องและระบบหลัก', code: 'R3', name: 'ห้องไฟฟ้าหลัก MDB 101', status: 'Hold', x: 55, y: 10, w: 20, h: 22, polygons: [], checkItems: [], schedule: RoomCore.schedule({ assignee: 'บี (MEP)', startDate: addDaysIso(todayIso, -3), dueDate: addDaysIso(todayIso, -1), progress: 40 }) },
+            { id: 'r4', zone: 'WET - พื้นที่เปียกและสุขาภิบาล', code: 'R4', name: 'กลุ่มห้องน้ำพนักงาน', status: 'In Progress', x: 6, y: 36, w: 18, h: 24, polygons: [], checkItems: [], schedule: RoomCore.schedule({ assignee: 'เอ (Arch)', startDate: todayIso, dueDate: addDaysIso(todayIso, 3), progress: 50 }) },
+            { id: 'r5', zone: 'SVC - พื้นที่บริการและสวัสดิการ', code: 'R5', name: 'โรงอาหารและ Pantry', status: 'Pending', x: 78, y: 10, w: 17, h: 24, polygons: [], checkItems: [], schedule: RoomCore.schedule({ assignee: 'เอ (Arch)', startDate: addDaysIso(todayIso, 3), dueDate: addDaysIso(todayIso, 7), progress: 0 }) },
+            { id: 'r6', zone: 'PROD - พื้นที่ผลิต / ปฏิบัติการหลัก', code: 'R6', name: 'โถงผลิตหลักไลน์ A', status: 'In Progress', x: 27, y: 30, w: 46, h: 38, polygons: [], checkItems: [], schedule: RoomCore.schedule({ assignee: 'เอ (Arch)', startDate: todayIso, dueDate: addDaysIso(todayIso, 5), progress: 45 }) },
+            { id: 'r7', zone: 'LAB - ห้องปฏิบัติการ / ควบคุมคุณภาพ', code: 'R7', name: 'ห้องแล็บ QC/QA', status: 'Pending', x: 76, y: 38, w: 19, h: 26, polygons: [], checkItems: [], schedule: RoomCore.schedule({ assignee: 'เอ (Arch)', startDate: addDaysIso(todayIso, 2), dueDate: addDaysIso(todayIso, 6), progress: 0 }) },
+            { id: 'r8', zone: 'STOR - คลังสินค้า / จัดเก็บและขนถ่าย', code: 'R8', name: 'คลังสินค้าและจุดโหลด', status: 'Pending', x: 27, y: 72, w: 46, h: 20, polygons: [], checkItems: [], schedule: RoomCore.schedule({ assignee: 'ซี (Str)', startDate: addDaysIso(todayIso, 4), dueDate: addDaysIso(todayIso, 8), progress: 0 }) },
+            { id: 'r9', zone: 'OFF - สำนักงาน / ห้องทั่วไป', code: 'R9', name: 'สำนักงานและห้องประชุม', status: 'Pending', x: 6, y: 64, w: 18, h: 28, polygons: [], checkItems: [], schedule: RoomCore.schedule({ assignee: 'เอ (Arch)', startDate: addDaysIso(todayIso, 6), dueDate: addDaysIso(todayIso, 10), progress: 0 }) },
+            { id: 'r10', zone: 'EXT - พื้นที่และอาคารประกอบภายนอก', code: 'R10', name: 'ป้อม รปภ. และลานภายนอก', status: 'Pending', x: 76, y: 68, w: 19, h: 24, polygons: [], checkItems: [], schedule: RoomCore.schedule({ assignee: 'ซี (Str)', startDate: addDaysIso(todayIso, 7), dueDate: addDaysIso(todayIso, 11), progress: 0 }) }
+          ]
+        }
+      ];
+      populateProjectAndBuildingSelects();
+      renderFilterOptions();
+      state.selectedRoomId = 'r2';
+      renderAll();
+      document.getElementById('schLoadStatus').textContent = 'โหมดพรีวิวตัวอย่าง (' + getAllRoomEntries().length + ' ห้อง)';
+    }
+
+    function bindStaticEvents() {
+      document.getElementById('schZoneChips').addEventListener('click', e => {
+        const b = e.target.closest('[data-zchip]');
+        if (b) { state.zoneKey = b.dataset.zchip; renderAll(); }
+      });
+
+      document.getElementById('ganttTable').addEventListener('click', e => {
+        const grp = e.target.closest('[data-group-toggle]');
+        if (grp) {
+          const zk = grp.dataset.groupToggle;
+          state.collapsed[zk] = !state.collapsed[zk];
+          state.selectedZoneGroup = zk;
+          state.selectedRoomId = '';
+          renderAll();
+          return;
+        }
+        const row = e.target.closest('[data-room-id]');
+        if (row) {
+          state.selectedRoomId = row.dataset.roomId;
+          state.selectedZoneGroup = '';
+          renderAll();
+        }
+      });
+
+      const passInput = document.getElementById('editorPasscodeInput');
+      if (passInput) {
+        passInput.addEventListener('keydown', e => {
+          if (e.key === 'Enter') { e.preventDefault(); submitPasscodeModal(); }
+        });
+      }
+    }
+
+    async function bootstrapSchedule() {
+      initParams = readInitParams();
+      if (initParams.webAppUrl) webAppBaseUrl = initParams.webAppUrl;
+      document.getElementById('appVersionBadge').textContent = APP_VERSION;
+      bindStaticEvents();
+      updateHeaderLinks();
+
+      if (!IS_GAS_ENV) {
+        loadSamplePreviewData();
+        return;
+      }
+
+      try {
+        const status = await runGas('getServerStatus');
+        if (status && status.appVersion) document.getElementById('appVersionBadge').textContent = status.appVersion;
+        if (status && status.webAppUrl) webAppBaseUrl = status.webAppUrl;
+        if (status) {
+          serverRequiresEditorPasscode = Boolean(status.requiresEditorPasscode);
+          if (serverRequiresEditorPasscode) {
+            try { editorPasscode = sessionStorage.getItem(PASSCODE_SESSION_KEY) || ''; } catch (_) {}
+          }
+          renderEditorAuthBadge();
+        }
+      } catch (_) {}
+
+      try {
+        const cat = await runGas('loadCatalog');
+        catalogProjects = (cat && Array.isArray(cat.projects)) ? cat.projects : [];
+        const targetProj = (initParams.project && catalogProjects.find(p => p.id === initParams.project)) || catalogProjects[0];
+        if (!targetProj) {
+          document.getElementById('schLoadStatus').textContent = 'ยังไม่มีโครงการในฐานข้อมูล';
+          return;
+        }
+        activeProjectId = targetProj.id;
+        const blds = targetProj.buildings || [];
+        const targetBld = (initParams.building && blds.find(b => b.id === initParams.building)) || blds[0];
+        activeBuildingId = targetBld ? targetBld.id : '';
+        await loadBuildingScheduleData(activeProjectId, activeBuildingId);
+      } catch (err) {
+        document.getElementById('schLoadStatus').textContent = 'โหลดแผนงานไม่สำเร็จ: ' + err.message;
+        showToast('โหลดแผนงานไม่สำเร็จ: ' + err.message, 4000);
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', bootstrapSchedule);
+  </script>
+</body>
+</html>

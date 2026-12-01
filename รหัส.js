@@ -10,7 +10,7 @@
  * ============================================================================
  */
 
-const APP_VERSION = 'v3.1.0';
+const APP_VERSION = 'v3.2.0';
 const SHEET_NAME_PROJECTS = 'Projects';
 const SHEET_NAME_BUILDINGS = 'Buildings';
 const SHEET_NAME_FLOORS = 'Floors';
@@ -38,7 +38,7 @@ const HEADERS_ROOMS = [
   'RoomID', 'ProjectID', 'BuildingID', 'FloorID', 'ProjectCode', 'BuildingCode',
   'FloorName', 'Code', 'RoomName', 'Color', 'X', 'Y', 'W', 'H',
   'GridLine', 'Phase', 'Status', 'Checklist', 'UpdatedAt', 'UpdatedBy', 'Zone',
-  'PolygonsJSON', 'CheckItemsJSON', 'ReviewJSON'
+  'PolygonsJSON', 'CheckItemsJSON', 'ReviewJSON', 'ScheduleJSON'
 ];
 
 const PROVIDER_KEY_MAP = {
@@ -59,7 +59,7 @@ function getSafeWebAppUrl_() {
 }
 
 /**
- * จุดเริ่มต้นของ Web App — แยกเสิร์ฟหน้าแบบ Multi-Page (default page_hub | ?page=workspace index | ?page=viewer | ?page=report)
+ * จุดเริ่มต้นของ Web App — แยกเสิร์ฟหน้าแบบ Multi-Page (default page_hub | ?page=workspace index | ?page=viewer | ?page=report | ?page=schedule)
  * และฉีดพารามิเตอร์ Deep-Link (?project=&building=&floor=&mode=) ลงใน <meta id="gasInitParamsMeta">
  */
 function doGet(e) {
@@ -81,6 +81,10 @@ function doGet(e) {
     targetFile = 'page_report';
     pageTitle = 'BIM Clash Detection Report';
     resolvedPage = 'report';
+  } else if (rawPage === 'schedule') {
+    targetFile = 'page_schedule';
+    pageTitle = 'BIM Revit Modeling Schedule & Timeline';
+    resolvedPage = 'schedule';
   } else if (rawPage === 'workspace' || ((projParam || bldParam) && rawPage !== 'hub')) {
     targetFile = 'index';
     pageTitle = 'BIM Room Highlighter & Clash Sequence Planner';
@@ -1205,6 +1209,136 @@ function saveBuildingWorkspace(req) {
       userEmail: userEmail,
       spreadsheetUrl: ss.getUrl(),
       folderUrl: rootFolder.getUrl()
+    };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+/**
+ * บันทึกเฉพาะแผนงานและสถานะรายห้องของอาคาร (ScheduleJSON & Status) โดยไม่แตะต้องพิกัดรูปทรง แผนผังชั้น หรือรูปใน Drive
+ */
+function saveBuildingSchedule(req) {
+  if (!req || !req.projectId || !req.buildingId || !Array.isArray(req.updates)) {
+    throw new Error('ข้อมูลที่จะบันทึกแผนงานไม่ครบถ้วน (ต้องระบุ projectId, buildingId และ updates)');
+  }
+  assertEditorAccess_(req.editorPasscode);
+
+  const ALLOWED_STATUSES = { Pending: true, 'In Progress': true, Cleared: true, Hold: true };
+  const updatesByRoomId = {};
+  req.updates.forEach(u => {
+    const roomId = String((u && u.roomId) || '').trim();
+    if (!roomId) throw new Error('พบรายการอัปเดตแผนงานที่ไม่ได้ระบุ roomId');
+    const normalizedSchedule = RoomCore.schedule(u.schedule);
+    if (JSON.stringify(normalizedSchedule).length > 45000) {
+      throw new Error('ข้อมูลแผนงานของห้อง ' + roomId + ' ยาวเกินพื้นที่เซลล์');
+    }
+    const nextStatus = u.status != null && String(u.status).trim() !== '' ? String(u.status).trim() : '';
+    if (nextStatus && !ALLOWED_STATUSES[nextStatus]) {
+      throw new Error('สถานะห้องไม่ถูกต้อง: ' + nextStatus);
+    }
+    updatesByRoomId[roomId] = {
+      roomId: roomId,
+      status: nextStatus,
+      normalizedSchedule: normalizedSchedule
+    };
+  });
+
+  const projectId = String(req.projectId).trim();
+  const buildingId = String(req.buildingId).trim();
+
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(15000)) {
+    throw new Error('มีสมาชิกคนอื่นกำลังบันทึกข้อมูลอยู่ กรุณาลองใหม่อีกครั้งในอีกสักครู่');
+  }
+
+  try {
+    const ss = getTargetSpreadsheet_();
+    const { projectsSheet, buildingsSheet, roomsSheet } = ensureDatabaseSheets_(ss, true);
+    const nowIso = new Date().toISOString();
+    const userEmail = getSafeUserEmail_();
+
+    const pLast = projectsSheet.getLastRow();
+    const pRows = pLast >= 2 ? projectsSheet.getRange(2, 1, pLast - 1, HEADERS_PROJECTS.length).getValues() : [];
+    let pRowIndex = -1;
+    let pRow = null;
+    for (let i = 0; i < pRows.length; i++) {
+      if (String(pRows[i][0] || '').trim() === projectId) {
+        pRowIndex = i + 2;
+        pRow = pRows[i];
+        break;
+      }
+    }
+    if (!pRow) throw new Error('ไม่พบโครงการที่ต้องการบันทึก: ' + projectId);
+
+    const bLast = buildingsSheet.getLastRow();
+    const bRows = bLast >= 2 ? buildingsSheet.getRange(2, 1, bLast - 1, HEADERS_BUILDINGS.length).getValues() : [];
+    let bRowIndex = -1;
+    let bRow = null;
+    for (let j = 0; j < bRows.length; j++) {
+      if (String(bRows[j][0] || '').trim() === buildingId &&
+          String(bRows[j][1] || '').trim() === projectId) {
+        bRowIndex = j + 2;
+        bRow = bRows[j];
+        break;
+      }
+    }
+    if (!bRow) throw new Error('ไม่พบอาคารที่ต้องการบันทึก: ' + buildingId);
+
+    const serverUpdatedAt = String(bRow[6] || '').trim();
+    const serverUpdatedBy = String(bRow[7] || '').trim();
+    if (req.expectedUpdatedAt && serverUpdatedAt &&
+        String(req.expectedUpdatedAt).trim() !== serverUpdatedAt &&
+        !req.forceOverwrite) {
+      return {
+        ok: false,
+        conflict: true,
+        serverUpdatedAt: serverUpdatedAt,
+        serverUpdatedBy: serverUpdatedBy
+      };
+    }
+
+    const rLast = roomsSheet.getLastRow();
+    let updatedCount = 0;
+    if (rLast >= 2) {
+      const rRows = roomsSheet.getRange(2, 1, rLast - 1, HEADERS_ROOMS.length).getValues();
+      for (let k = 0; k < rRows.length; k++) {
+        const row = rRows[k];
+        if (String(row[2] || '').trim() !== buildingId) continue;
+        const rid = String(row[0] || '').trim();
+        const upd = updatesByRoomId[rid];
+        if (!upd) continue;
+        while (row.length < HEADERS_ROOMS.length) row.push('');
+        if (upd.status === 'Cleared') {
+          const unpacked = RoomCore.unpack(row);
+          if ((unpacked.checkItems || []).length > 0 && !RoomCore.canClear(unpacked)) {
+            throw new Error('ห้อง ' + String(row[7] || rid) + ' ยังมีรายการตรวจที่ไม่ผ่านหรือไม่มีหลักฐาน (ตรวจสอบได้ในหน้า Workspace)');
+          }
+        }
+        if (upd.status) row[16] = upd.status;
+        row[18] = nowIso;
+        row[19] = userEmail;
+        row[24] = JSON.stringify(upd.normalizedSchedule);
+        updatedCount += 1;
+      }
+      if (updatedCount > 0) {
+        roomsSheet.getRange(2, 1, rRows.length, HEADERS_ROOMS.length).setValues(rRows);
+      }
+    }
+
+    const newRev = (Number(bRow[8]) || 1) + 1;
+    buildingsSheet.getRange(bRowIndex, 7, 1, 3).setValues([[nowIso, userEmail, newRev]]);
+    const newProjRev = (Number(pRow[9]) || 1) + 1;
+    projectsSheet.getRange(pRowIndex, 8, 1, 3).setValues([[nowIso, userEmail, newProjRev]]);
+
+    SpreadsheetApp.flush();
+
+    return {
+      ok: true,
+      savedAt: nowIso,
+      revision: newRev,
+      updatedCount: updatedCount,
+      userEmail: userEmail
     };
   } finally {
     lock.releaseLock();

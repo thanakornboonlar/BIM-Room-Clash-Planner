@@ -212,6 +212,9 @@
         <span id="unsavedBadge" class="hidden items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium bg-amber-50 border border-amber-200 text-amber-700 whitespace-nowrap">
           ● ยังไม่บันทึก
         </span>
+        <button id="btnOpenSchedule" type="button" onclick="openStandaloneSchedulePage()" class="hidden px-2.5 py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-semibold transition whitespace-nowrap" title="เปิดหน้าแผนงานและไทม์ไลน์ปั้นโมเดล Revit">
+          📅 แผนงาน
+        </button>
         <button id="btnOpenAi" type="button" onclick="openAiModal()" class="hidden px-2.5 py-1 rounded-md bg-violet-600 hover:bg-violet-700 text-white text-xs font-medium transition whitespace-nowrap">
           ✨ AI วิเคราะห์
         </button>
@@ -1908,9 +1911,26 @@ var RoomCore = (function () {
       labelPoint: r.labelPoint ? point(r.labelPoint) : null, leaderPoint: r.leaderPoint ? point(r.leaderPoint) : null,
       reviewedAt: text(r.reviewedAt, 40) };
   }
+  function schedule(raw) {
+    const s = raw && typeof raw === 'object' ? raw : {};
+    const startDate = date(s.startDate);
+    let dueDate = date(s.dueDate);
+    if (startDate && dueDate && dueDate < startDate) dueDate = startDate;
+    let progress = null;
+    if ((typeof s.progress === 'number' || (typeof s.progress === 'string' && s.progress.trim() !== '')) && num(Number(s.progress))) {
+      progress = Math.max(0, Math.min(100, Math.round(Number(s.progress))));
+    }
+    return {
+      assignee: text(s.assignee, 200).trim(),
+      startDate: startDate,
+      dueDate: dueDate,
+      progress: progress,
+      discipline: text(s.discipline, 60).trim()
+    };
+  }
   function extras(raw) {
     const r = raw || {};
-    return { polygons: polygons(r.polygons || (r.points ? [r.points] : [])), checkItems: items(r.checkItems), review: review(r.review) };
+    return { polygons: polygons(r.polygons || (r.points ? [r.points] : [])), checkItems: items(r.checkItems), review: review(r.review), schedule: schedule(r.schedule) };
   }
   function canClear(room) {
     const checks = room.checkItems || [];
@@ -1968,15 +1988,15 @@ var RoomCore = (function () {
   }
   function pack(raw) {
     const e = extras(raw);
-    const values = [JSON.stringify(e.polygons), JSON.stringify(e.checkItems), JSON.stringify(e.review)];
+    const values = [JSON.stringify(e.polygons), JSON.stringify(e.checkItems), JSON.stringify(e.review), JSON.stringify(e.schedule)];
     if (values.some(v => v.length > 45000)) throw new Error('ข้อมูลขอบเขตหรือรายการตรวจยาวเกินพื้นที่เซลล์ กรุณาลดรายละเอียด');
     return values;
   }
   function unpack(row) {
     const parse = (v, fallback) => v === '' || v == null ? fallback : JSON.parse(String(v));
-    return extras({ polygons: parse(row[21], []), checkItems: parse(row[22], []), review: parse(row[23], {}) });
+    return extras({ polygons: parse(row[21], []), checkItems: parse(row[22], []), review: parse(row[23], {}), schedule: parse(row[24], {}) });
   }
-  return { ITEM_STATUSES, REVIEW_STATUSES, ring, polygons, bounds, parts, transform, extras, items, review,
+  return { ITEM_STATUSES, REVIEW_STATUSES, ring, polygons, bounds, parts, transform, extras, items, review, schedule,
     canClear, status, summary, safeUrl, snapOrtho, insertVertex, removeVertex, makeEllipseRing, pack, unpack };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
@@ -2009,7 +2029,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
     const GAS_INITIAL_PARAMS = readJsonFromAttribute('#gasInitParamsMeta', 'content');
     const EMBEDDED_WORKSPACE_DATA = readJsonFromTextContent('#embeddedWorkspaceData');
 
-    const APP_VERSION = 'v3.1.0';
+    const APP_VERSION = 'v3.2.0';
     const IS_GAS_ENV = typeof google !== 'undefined' && google.script && google.script.run;
     const IDB_NAME = 'BimRoomHighlighterDB_v2';
     const IDB_STORE = 'workspace';
@@ -3012,6 +3032,19 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       window.open(url, '_blank', 'noopener');
     }
 
+    function openStandaloneSchedulePage(projectId, buildingId, floorId) {
+      const url = buildGasPageUrl('schedule', {
+        project: projectId || activeProjectId,
+        building: buildingId || activeBuildingId,
+        floor: floorId || activeFloorId || ''
+      });
+      if (!IS_GAS_ENV && !webAppBaseUrl) {
+        showToast('หน้าแผนงานโมเดล Revit (?page=schedule) พร้อมใช้งานเมื่อ Deploy บน Google Apps Script');
+        return;
+      }
+      window.open(url, '_blank', 'noopener');
+    }
+
     /* =========================================================
        LOCAL AUTO-SAVE (SCOPED PER BUILDING)
        ========================================================= */
@@ -3111,10 +3144,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       updateHubWorkspaceReturnButton();
 
       const aiBtn = document.getElementById('btnOpenAi');
+      const scheduleBtn = document.getElementById('btnOpenSchedule');
       const exportWrap = document.getElementById('btnExportMenuWrap');
       const gasSaveBtn = document.getElementById('btnGasSave');
       const unsavedEl = document.getElementById('unsavedBadge');
       if (aiBtn) aiBtn.classList.toggle('hidden', view !== 'workspace' || isViewerMode);
+      if (scheduleBtn) scheduleBtn.classList.toggle('hidden', view !== 'workspace');
       if (exportWrap) {
         exportWrap.classList.toggle('hidden', view !== 'workspace');
         exportWrap.classList.toggle('inline-flex', view === 'workspace');

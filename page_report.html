@@ -288,9 +288,26 @@ var RoomCore = (function () {
       labelPoint: r.labelPoint ? point(r.labelPoint) : null, leaderPoint: r.leaderPoint ? point(r.leaderPoint) : null,
       reviewedAt: text(r.reviewedAt, 40) };
   }
+  function schedule(raw) {
+    const s = raw && typeof raw === 'object' ? raw : {};
+    const startDate = date(s.startDate);
+    let dueDate = date(s.dueDate);
+    if (startDate && dueDate && dueDate < startDate) dueDate = startDate;
+    let progress = null;
+    if ((typeof s.progress === 'number' || (typeof s.progress === 'string' && s.progress.trim() !== '')) && num(Number(s.progress))) {
+      progress = Math.max(0, Math.min(100, Math.round(Number(s.progress))));
+    }
+    return {
+      assignee: text(s.assignee, 200).trim(),
+      startDate: startDate,
+      dueDate: dueDate,
+      progress: progress,
+      discipline: text(s.discipline, 60).trim()
+    };
+  }
   function extras(raw) {
     const r = raw || {};
-    return { polygons: polygons(r.polygons || (r.points ? [r.points] : [])), checkItems: items(r.checkItems), review: review(r.review) };
+    return { polygons: polygons(r.polygons || (r.points ? [r.points] : [])), checkItems: items(r.checkItems), review: review(r.review), schedule: schedule(r.schedule) };
   }
   function canClear(room) {
     const checks = room.checkItems || [];
@@ -348,15 +365,15 @@ var RoomCore = (function () {
   }
   function pack(raw) {
     const e = extras(raw);
-    const values = [JSON.stringify(e.polygons), JSON.stringify(e.checkItems), JSON.stringify(e.review)];
+    const values = [JSON.stringify(e.polygons), JSON.stringify(e.checkItems), JSON.stringify(e.review), JSON.stringify(e.schedule)];
     if (values.some(v => v.length > 45000)) throw new Error('ข้อมูลขอบเขตหรือรายการตรวจยาวเกินพื้นที่เซลล์ กรุณาลดรายละเอียด');
     return values;
   }
   function unpack(row) {
     const parse = (v, fallback) => v === '' || v == null ? fallback : JSON.parse(String(v));
-    return extras({ polygons: parse(row[21], []), checkItems: parse(row[22], []), review: parse(row[23], {}) });
+    return extras({ polygons: parse(row[21], []), checkItems: parse(row[22], []), review: parse(row[23], {}), schedule: parse(row[24], {}) });
   }
-  return { ITEM_STATUSES, REVIEW_STATUSES, ring, polygons, bounds, parts, transform, extras, items, review,
+  return { ITEM_STATUSES, REVIEW_STATUSES, ring, polygons, bounds, parts, transform, extras, items, review, schedule,
     canClear, status, summary, safeUrl, snapOrtho, insertVertex, removeVertex, makeEllipseRing, pack, unpack };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
