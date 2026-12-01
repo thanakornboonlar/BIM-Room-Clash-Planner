@@ -4,6 +4,8 @@
   .shape-box polygon { pointer-events:visiblePainted; cursor:move; }
   .shape-box .room-label { pointer-events:auto; position:relative; width:max-content; max-width:220px; }
   .vertex-handle { position:absolute; width:12px; height:12px; border:2px solid white; border-radius:50%; background:#4338ca; transform:translate(-50%,-50%); pointer-events:auto; cursor:crosshair; touch-action:none; }
+  .edge-midpoint-handle { position:absolute; width:10px; height:10px; border:1.5px solid #4f46e5; border-radius:50%; background:rgba(255,255,255,0.92); transform:translate(-50%,-50%); pointer-events:auto; cursor:copy; touch-action:none; transition:transform .12s ease, background-color .12s ease; }
+  .edge-midpoint-handle:hover { transform:translate(-50%,-50%) scale(1.25); background:#eef2ff; }
 </style>
 <script>
   function createRoomShape(room, points, selected, alpha) {
@@ -36,12 +38,35 @@
       if (readOnly) box.addEventListener('click',()=>select(room.id,true));
       else {
         box.addEventListener('pointerdown',e=>{ if(e.button===0 && !canvasPanTool && !canvasSpaceHeld && !polygonDraft) drag(e,room.id,'move'); });
-        if(isSel) points.forEach((p,vertexIndex)=>{
-          const h=document.createElement('div'); h.className='vertex-handle'; h.title='ลากจุดขอบเขต';
-          h.style.left=(p.x-b.x)/b.w*100+'%'; h.style.top=(p.y-b.y)/b.h*100+'%';
-          h.addEventListener('pointerdown',e=>{if(e.button===0 && !canvasPanTool && !canvasSpaceHeld && !polygonDraft) drag(e,room.id,'vertex',{partIndex,vertexIndex});});
-          box.appendChild(h);
-        });
+        if(isSel) {
+          if (points.length <= 24) {
+            points.forEach((p1, edgeIndex) => {
+              const p2 = points[(edgeIndex + 1) % points.length];
+              if (Math.hypot(p2.x - p1.x, p2.y - p1.y) < 1.5) return;
+              const mid = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+              const mh = document.createElement('div');
+              mh.className = 'edge-midpoint-handle';
+              mh.title = 'คลิกหรือลากเพื่อเพิ่มจุดมุมบนเส้นนี้';
+              mh.style.left = (mid.x - b.x) / b.w * 100 + '%';
+              mh.style.top = (mid.y - b.y) / b.h * 100 + '%';
+              mh.addEventListener('pointerdown', e => {
+                if (e.button === 0 && !canvasPanTool && !canvasSpaceHeld && !polygonDraft && typeof insertPolygonVertex === 'function') {
+                  e.preventDefault(); e.stopPropagation();
+                  insertPolygonVertex(e, room.id, partIndex, edgeIndex, mid);
+                }
+              });
+              box.appendChild(mh);
+            });
+          }
+          points.forEach((p,vertexIndex)=>{
+            const h=document.createElement('div'); h.className='vertex-handle'; h.title='ลากเพื่อปรับมุม (กด Shift ล็อก 90°) · ดับเบิลคลิกหรือคลิกขวาเพื่อลบจุด';
+            h.style.left=(p.x-b.x)/b.w*100+'%'; h.style.top=(p.y-b.y)/b.h*100+'%';
+            h.addEventListener('pointerdown',e=>{if(e.button===0 && !canvasPanTool && !canvasSpaceHeld && !polygonDraft) drag(e,room.id,'vertex',{partIndex,vertexIndex});});
+            h.addEventListener('dblclick',e=>{if(!polygonDraft && typeof deletePolygonVertex==='function'){e.preventDefault();e.stopPropagation();deletePolygonVertex(room.id,partIndex,vertexIndex);}});
+            h.addEventListener('contextmenu',e=>{if(!polygonDraft && typeof deletePolygonVertex==='function'){e.preventDefault();e.stopPropagation();deletePolygonVertex(room.id,partIndex,vertexIndex);}});
+            box.appendChild(h);
+          });
+        }
       }
       layer.appendChild(box);
     });

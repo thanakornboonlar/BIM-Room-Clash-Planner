@@ -121,6 +121,43 @@ var RoomCore = (function () {
       (c.note ? ' | ผลตรวจ: ' + c.note : '') + (c.evidence ? ' | หลักฐาน: ' + c.evidence : '')).join('\n');
   }
   function safeUrl(s) { return /^https?:\/\//i.test(String(s || '').trim()) ? String(s).trim() : ''; }
+  function snapOrtho(anchor, target, aspect) {
+    const p0 = point(anchor), t = point(target);
+    const a = (num(aspect) && aspect > 0) ? aspect : 1;
+    return Math.abs((t.x - p0.x) * a) >= Math.abs(t.y - p0.y) ? { x: t.x, y: p0.y } : { x: p0.x, y: t.y };
+  }
+  function insertVertex(partsList, partIndex, edgeIndex, pt) {
+    if (!Array.isArray(partsList) || !partsList[partIndex]) throw new Error('ไม่พบส่วนขอบเขตที่ต้องการเพิ่มจุด');
+    const next = partsList.map(p => p.map(q => ({ x: q.x, y: q.y })));
+    const target = next[partIndex];
+    if (!Array.isArray(target) || edgeIndex < 0 || edgeIndex >= target.length) throw new Error('ตำแหน่งเส้นขอบเขตไม่ถูกต้อง');
+    target.splice(edgeIndex + 1, 0, point(pt));
+    return polygons(next);
+  }
+  function removeVertex(partsList, partIndex, vertexIndex) {
+    if (!Array.isArray(partsList) || !partsList[partIndex]) throw new Error('ไม่พบส่วนขอบเขตที่ต้องการลบจุด');
+    const next = partsList.map(p => p.map(q => ({ x: q.x, y: q.y })));
+    const target = next[partIndex];
+    if (!Array.isArray(target) || vertexIndex < 0 || vertexIndex >= target.length) throw new Error('ตำแหน่งจุดขอบเขตไม่ถูกต้อง');
+    if (target.length <= 3) throw new Error('ขอบเขตต้องมีอย่างน้อย 3 จุด');
+    target.splice(vertexIndex, 1);
+    return polygons(next);
+  }
+  function makeEllipseRing(cx, cy, rx, ry, segments) {
+    if (!num(cx) || !num(cy) || !num(rx) || !num(ry) || rx < 0.25 || ry < 0.25) {
+      throw new Error('ขนาดวงกลม/วงรีเล็กเกินไป (ขั้นต่ำ 0.5%)');
+    }
+    const n = Math.max(8, Math.min(64, Math.round(num(segments) ? segments : 24)));
+    const pts = [];
+    for (let i = 0; i < n; i++) {
+      const ang = (Math.PI * 2 * i) / n;
+      pts.push({
+        x: Math.max(0, Math.min(100, round(cx + rx * Math.cos(ang)))),
+        y: Math.max(0, Math.min(100, round(cy + ry * Math.sin(ang))))
+      });
+    }
+    return ring(pts);
+  }
   function pack(raw) {
     const e = extras(raw);
     const values = [JSON.stringify(e.polygons), JSON.stringify(e.checkItems), JSON.stringify(e.review)];
@@ -132,6 +169,6 @@ var RoomCore = (function () {
     return extras({ polygons: parse(row[21], []), checkItems: parse(row[22], []), review: parse(row[23], {}) });
   }
   return { ITEM_STATUSES, REVIEW_STATUSES, ring, polygons, bounds, parts, transform, extras, items, review,
-    canClear, status, summary, safeUrl, pack, unpack };
+    canClear, status, summary, safeUrl, snapOrtho, insertVertex, removeVertex, makeEllipseRing, pack, unpack };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;

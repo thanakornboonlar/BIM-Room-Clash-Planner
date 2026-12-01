@@ -124,3 +124,25 @@ test('actual backend save/load/export preserves polygons, checks and other build
   const saved=JSON.stringify(ctx.sheets.floorsSheet.rows);ctx.payload.floors[0].rooms[0].polygons=[[{x:-1,y:0},{x:0,y:1},{x:2,y:2}]];
   assert.throws(()=>vm.runInContext('saveBuildingWorkspace(payload)',ctx));assert.equal(JSON.stringify(ctx.sheets.floorsSheet.rows),saved);
 });
+test('ortho snapping locks horizontal or vertical based on canvas aspect ratio',()=>{
+  assert.deepEqual(C.snapOrtho({x:20,y:20},{x:35,y:23},1.5),{x:35,y:20});
+  assert.deepEqual(C.snapOrtho({x:20,y:20},{x:22,y:35},1.5),{x:20,y:35});
+  assert.throws(()=>C.snapOrtho({x:20,y:20},{x:105,y:20},1));
+});
+test('vertex insertion and removal update polygons while guarding minimum 3 vertices',()=>{
+  const rect=[[{x:10,y:10},{x:30,y:10},{x:30,y:30},{x:10,y:30}]];
+  const added=C.insertVertex(rect,0,0,{x:20,y:8});
+  assert.equal(added[0].length,5);
+  assert.deepEqual(added[0][1],{x:20,y:8});
+  const trimmed=C.removeVertex(added,0,1);
+  assert.equal(trimmed[0].length,4);
+  const tri=[[{x:10,y:10},{x:30,y:10},{x:20,y:30}]];
+  assert.throws(()=>C.removeVertex(tri,0,0),/3/);
+});
+test('circle and ellipse generator creates valid non-intersecting closed polygon ring',()=>{
+  const ring=C.makeEllipseRing(50,50,10,8,24);
+  assert.equal(ring.length,24);
+  const b=C.bounds([ring]);
+  assert.equal(b.x,40);assert.equal(b.y,42);assert.equal(b.w,20);assert.equal(b.h,16);
+  assert.throws(()=>C.makeEllipseRing(50,50,0.1,0.1,24));
+});

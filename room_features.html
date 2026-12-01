@@ -4,9 +4,11 @@
   .shape-box polygon { pointer-events:visiblePainted; cursor:move; }
   .shape-box .room-label { pointer-events:auto; position:relative; width:max-content; max-width:220px; }
   .vertex-handle { position:absolute; width:12px; height:12px; border:2px solid white; border-radius:50%; background:#4338ca; transform:translate(-50%,-50%); pointer-events:auto; cursor:crosshair; touch-action:none; }
-  .feature-button { padding:5px 9px; border:1px solid #cbd5e1; border-radius:7px; background:white; font-size:12px; color:#334155; }
+  .feature-button { padding:5px 9px; border:1px solid #cbd5e1; border-radius:7px; background:white; font-size:12px; color:#334155; cursor:pointer; }
+  .feature-button:hover:not(:disabled) { background:#f8fafc; }
   .feature-button:disabled { opacity:.4; cursor:not-allowed; }
   .feature-button.primary { background:#4f46e5; border-color:#4f46e5; color:white; }
+  .feature-button.active-toggle { background:#059669; border-color:#059669; color:white; }
   #toast { z-index:100; }
   .feature-input { width:100%; min-width:0; border:1px solid #cbd5e1; border-radius:6px; padding:6px; font-size:12px; background:white; }
   .check-card { padding:9px; border:1px solid #e2e8f0; border-radius:8px; background:#f8fafc; display:grid; gap:7px; }
@@ -62,7 +64,8 @@
   function renderRoomFeatureInspector(room) {
     const host=document.getElementById('roomFeatureInspector'); if(!host) return;
     const parts=room.polygons || [];
-    host.innerHTML='<details open><summary class="font-semibold cursor-pointer">ขอบเขตห้อง · '+(parts.length ? parts.length+' ส่วน' : 'สี่เหลี่ยม')+'</summary><div class="flex flex-wrap gap-1 mt-2"><button type="button" class="feature-button" onclick="beginPolygonDrawing(false)">วาดขอบเขตใหม่</button><button type="button" class="feature-button" onclick="beginPolygonDrawing(true)">+ เพิ่มส่วนของห้องนี้</button></div><div class="text-[11px] text-slate-500 mt-1">ลากจุดสีม่วงเพื่อปรับผนัง · พิกัดด้านล่างปรับทั้งห้อง</div>'+parts.map((p,i)=>'<button type="button" class="feature-button mt-1" onclick="removePolygonPart('+i+')">ลบส่วน '+(i+1)+'</button>').join('')+'</details>'+
+    const convertBtn=!parts.length ? '<button type="button" class="feature-button" onclick="convertRectToPolygon()">แปลงเป็นหลายเหลี่ยม</button>' : '';
+    host.innerHTML='<details open><summary class="font-semibold cursor-pointer">ขอบเขตห้อง · '+(parts.length ? parts.length+' ส่วน' : 'สี่เหลี่ยม')+'</summary><div class="flex flex-wrap gap-1 mt-2"><button type="button" class="feature-button" onclick="beginPolygonDrawing(false)">วาดขอบเขตใหม่</button><button type="button" class="feature-button" onclick="beginPolygonDrawing(true)">+ เพิ่มส่วนของห้องนี้</button>'+convertBtn+'</div><div class="text-[11px] text-slate-500 mt-1">'+(parts.length ? 'ลากจุดสีม่วงปรับมุม (กด Shift ล็อก 90°) · คลิกจุดขาวกลางเส้นเพื่อเพิ่มมุม · ดับเบิลคลิกจุดม่วงเพื่อลบ' : 'ลากกรอบหรือมุมเพื่อย่อขยาย · กด "แปลงเป็นหลายเหลี่ยม" เพื่อปรับทีละมุม')+'</div>'+parts.map((p,i)=>'<button type="button" class="feature-button mt-1" onclick="removePolygonPart('+i+')">ลบส่วน '+(i+1)+'</button>').join('')+'</details>'+
       '<details open class="border-t pt-2"><summary class="font-semibold cursor-pointer">รายการตรวจ · '+(room.checkItems || []).filter(c=>c.status==='Passed'||c.status==='NA').length+'/'+(room.checkItems || []).length+'</summary><div id="roomCheckItems" class="grid gap-2 mt-2"></div><div class="flex flex-wrap gap-1 mt-2"><button type="button" class="feature-button" onclick="addRoomCheck()">+ เพิ่มข้อ</button><button type="button" class="feature-button" onclick="convertLegacyChecklist()">แปลงจากบันทึกเดิม</button></div><div class="text-[11px] text-slate-500 mt-1">ผ่าน/ไม่เกี่ยวข้องต้องมีผลตรวจหรือหลักฐาน จึงปิดห้องได้</div></details>';
     const reviewBar=document.createElement('div');reviewBar.className='flex flex-wrap items-center gap-2 text-xs text-slate-600';
     const state=RoomCore.review(room.review);reviewBar.textContent='ขอบเขต: '+(state.status==='verified'?'ยืนยันแล้ว':'รอตรวจยืนยัน');
@@ -125,33 +128,203 @@
     room.status=RoomCore.status(room);refreshRoomChecks();
   }
   function beginPolygonDrawing(append,newRoom) {
+    beginShapeDrawing('polygon',append,newRoom);
+  }
+  function beginShapeDrawing(mode,append,newRoom) {
     if(isViewerMode)return;const floor=getActiveFloor(),room=newRoom?null:getSelectedRoom();if(!floor)return;
     if(!newRoom&&!room){showToast('เลือกห้องก่อนวาดขอบเขต');return;}
-    polygonDraft={floorId:floor.id,roomId:room?room.id:null,append:!!append,points:[]};
+    polygonDraft={mode:mode||'polygon',floorId:floor.id,roomId:room?room.id:null,append:!!append,points:[],cursor:null,dragStart:null,dragCurrent:null,ortho:false,lockCircle:false,shiftHeld:false};
     showHighlights=true;setInspectorDrawerOpen(false);renderOverlayBoxes();renderPolygonDraft();
   }
-  function cancelPolygonDrawing() {polygonDraft=null;renderOverlayBoxes();renderPolygonDraft();}
-  function undoPolygonPoint() {if(polygonDraft){polygonDraft.points.pop();renderPolygonDraft();}}
-  function renderPolygonDraft() {
-    const bar=document.getElementById('polygonDraftBar');if(!bar)return;bar.hidden=!polygonDraft;
-    const old=document.getElementById('polygonDraftSvg');if(old)old.remove();
+  function setDraftDrawMode(mode) {
     if(!polygonDraft)return;
-    bar.querySelector('span').textContent='คลิกตามแนวผนัง '+polygonDraft.points.length+' จุด · อย่างน้อย 3 จุด';
+    polygonDraft.mode=mode||'polygon';
+    polygonDraft.points=[];polygonDraft.dragStart=null;polygonDraft.dragCurrent=null;
+    renderPolygonDraft();
+  }
+  function toggleDraftOrtho() {if(polygonDraft){polygonDraft.ortho=!polygonDraft.ortho;renderPolygonDraft();}}
+  function toggleDraftLockCircle() {if(polygonDraft){polygonDraft.lockCircle=!polygonDraft.lockCircle;renderPolygonDraft();}}
+  function cancelPolygonDrawing() {polygonDraft=null;renderOverlayBoxes();renderPolygonDraft();}
+  function undoPolygonPoint() {if(polygonDraft&&polygonDraft.points.length){polygonDraft.points.pop();renderPolygonDraft();}}
+  function stagePointFromEvent(canvas,e) {
+    const r=canvas.getBoundingClientRect();
+    const x=Math.max(0,Math.min(100,(e.clientX-r.left)/(r.width||1)*100));
+    const y=Math.max(0,Math.min(100,(e.clientY-r.top)/(r.height||1)*100));
+    return {x:Math.round(x*1000)/1000,y:Math.round(y*1000)/1000,rect:r};
+  }
+  function computeDraftDragShape(d) {
+    if(!d||!d.dragStart||!d.dragCurrent)return null;
+    const canvas=document.getElementById('planStage');
+    const r=canvas?canvas.getBoundingClientRect():{width:1200,height:800};
+    const wPx=r.width||1200,hPx=r.height||800;
+    const s=d.dragStart,c=d.dragCurrent;
+    if(d.mode==='circle'&&(d.lockCircle||d.shiftHeld)) {
+      const dx=c.x-s.x,dy=c.y-s.y,sx=dx>=0?1:-1,sy=dy>=0?1:-1;
+      const maxDx=sx>0?(100-s.x):s.x,maxDy=sy>0?(100-s.y):s.y;
+      const maxSide=Math.min(maxDx/100*wPx,maxDy/100*hPx);
+      const side=Math.min(maxSide,Math.max(Math.abs(dx)/100*wPx,Math.abs(dy)/100*hPx));
+      const wPct=side/wPx*100,hPct=side/hPx*100;
+      const x1=sx>0?s.x:s.x-wPct,y1=sy>0?s.y:s.y-hPct;
+      return {x:Math.max(0,Math.round(x1*10)/10),y:Math.max(0,Math.round(y1*10)/10),w:Math.round(wPct*10)/10,h:Math.round(hPct*10)/10};
+    }
+    const x1=Math.min(s.x,c.x),y1=Math.min(s.y,c.y),x2=Math.max(s.x,c.x),y2=Math.max(s.y,c.y);
+    return {x:Math.round(x1*10)/10,y:Math.round(y1*10)/10,w:Math.round((x2-x1)*10)/10,h:Math.round((y2-y1)*10)/10};
+  }
+  function getDraftPolygonCursor(d,canvas) {
+    if(!d||!d.cursor)return null;
+    if(d.points.length>0&&(d.ortho||d.shiftHeld)) {
+      const r=canvas?canvas.getBoundingClientRect():{width:1200,height:800};
+      return RoomCore.snapOrtho(d.points[d.points.length-1],d.cursor,(r.width||1)/(r.height||1));
+    }
+    return {x:d.cursor.x,y:d.cursor.y};
+  }
+  function isNearFirstDraftPoint(d,raw,canvas) {
+    if(!d||d.points.length<3||!raw)return false;
+    const r=canvas?canvas.getBoundingClientRect():{width:1200,height:800};
+    return Math.hypot((raw.x-d.points[0].x)/100*(r.width||1),(raw.y-d.points[0].y)/100*(r.height||1))<=10;
+  }
+  function commitDraftToRoom(polygonsList,rectBounds) {
+    const floor=getActiveFloor();if(!floor||String(floor.id)!==String(polygonDraft.floorId))throw new Error('ชั้นที่กำลังวาดเปลี่ยนแล้ว');
+    let room=floor.rooms.find(r=>String(r.id)===String(polygonDraft.roomId));
+    if(!room){if(polygonDraft.roomId)throw new Error('ห้องที่กำลังวาดถูกลบแล้ว');addNewRoom();room=getSelectedRoom();room.polygons=[];}
+    if(polygonsList) {
+      room.polygons=RoomCore.polygons(polygonsList);
+      Object.assign(room,RoomCore.bounds(room.polygons));
+    } else if(rectBounds) {
+      room.polygons=[];
+      Object.assign(room,rectBounds);
+    }
+    invalidateRoomReview(room);
+    selectedRoomId=room.id;polygonDraft=null;renderAll();renderPolygonDraft();setInspectorDrawerOpen(true);scheduleAutoSave();
+  }
+  function renderPolygonDraft(svgOnly) {
+    const bar=document.getElementById('polygonDraftBar'),canvas=document.getElementById('planStage');
+    if(canvas)canvas.style.cursor=polygonDraft?'crosshair':'';
+    const old=document.getElementById('polygonDraftSvg');if(old)old.remove();
+    if(bar)bar.hidden=!polygonDraft;
+    if(!polygonDraft)return;
+    const d=polygonDraft,mode=d.mode||'polygon',orthoOn=!!(d.ortho||d.shiftHeld),circleOn=!!(d.lockCircle||d.shiftHeld);
+    if(!svgOnly&&bar) {
+      ['polygon','rect','circle'].forEach(m=>{
+        const tb=bar.querySelector('[data-draft-mode="'+m+'"]');
+        if(tb)tb.className='feature-button'+(mode===m?' primary':'');
+      });
+      const bOrtho=document.getElementById('btnDraftOrtho'),bCircle=document.getElementById('btnDraftCircle'),
+        bUndo=document.getElementById('btnDraftUndo'),bFinish=document.getElementById('btnDraftFinish');
+      if(bOrtho){bOrtho.hidden=(mode!=='polygon');bOrtho.className='feature-button'+(orthoOn?' active-toggle':'');}
+      if(bCircle){bCircle.hidden=(mode!=='circle');bCircle.className='feature-button'+(circleOn?' active-toggle':'');}
+      if(bUndo)bUndo.hidden=(mode!=='polygon');
+      if(bFinish)bFinish.hidden=(mode!=='polygon');
+    }
+    const statusEl=document.getElementById('polygonDraftStatus');
+    const box=computeDraftDragShape(d);
+    if(statusEl) {
+      if(mode==='rect') {
+        statusEl.textContent=box?('กำลังลากสี่เหลี่ยม: '+box.w.toFixed(1)+'% × '+box.h.toFixed(1)+'%'):'คลิกลากบนแปลนเพื่อวาดสี่เหลี่ยม';
+      } else if(mode==='circle') {
+        statusEl.textContent=box?((circleOn?'[วงกลม] ':'[วงรี] ')+box.w.toFixed(1)+'% × '+box.h.toFixed(1)+'%'):'คลิกลากบนแปลนเพื่อวาดวงกลม/วงรี (กด Shift ให้กลมสมมาตร)';
+      } else {
+        statusEl.textContent='คลิกตามแนวผนัง '+d.points.length+' จุด (อย่างน้อย 3 จุด'+(orthoOn?' · ล็อก 90°':' · กด Shift ล็อก 90°')+')';
+      }
+    }
+    const layer=document.getElementById('overlayLayer');if(!layer)return;
     const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');svg.id='polygonDraftSvg';svg.setAttribute('viewBox','0 0 100 100');svg.setAttribute('preserveAspectRatio','none');
     Object.assign(svg.style,{position:'absolute',inset:'0',width:'100%',height:'100%',pointerEvents:'none',zIndex:'40'});
-    const line=document.createElementNS(svg.namespaceURI,'polyline');line.setAttribute('points',polygonDraft.points.map(p=>p.x+','+p.y).join(' '));line.setAttribute('fill','#4f46e522');line.setAttribute('stroke','#4f46e5');line.setAttribute('stroke-width','2');line.setAttribute('vector-effect','non-scaling-stroke');svg.appendChild(line);
-    polygonDraft.points.forEach(p=>{const c=document.createElementNS(svg.namespaceURI,'circle');c.setAttribute('cx',p.x);c.setAttribute('cy',p.y);c.setAttribute('r','.35');c.setAttribute('fill','#4338ca');svg.appendChild(c);});document.getElementById('overlayLayer').appendChild(svg);
+    if(mode==='rect'&&box) {
+      const rc=document.createElementNS(svg.namespaceURI,'rect');
+      rc.setAttribute('x',box.x);rc.setAttribute('y',box.y);rc.setAttribute('width',box.w);rc.setAttribute('height',box.h);
+      rc.setAttribute('fill','#4f46e522');rc.setAttribute('stroke','#4f46e5');rc.setAttribute('stroke-width','2');rc.setAttribute('vector-effect','non-scaling-stroke');
+      svg.appendChild(rc);
+    } else if(mode==='circle'&&box) {
+      const el=document.createElementNS(svg.namespaceURI,'ellipse');
+      el.setAttribute('cx',box.x+box.w/2);el.setAttribute('cy',box.y+box.h/2);el.setAttribute('rx',box.w/2);el.setAttribute('ry',box.h/2);
+      el.setAttribute('fill',circleOn?'#05966922':'#4f46e522');el.setAttribute('stroke',circleOn?'#059669':'#4f46e5');
+      el.setAttribute('stroke-width','2');el.setAttribute('vector-effect','non-scaling-stroke');
+      svg.appendChild(el);
+    } else if(mode==='polygon') {
+      const line=document.createElementNS(svg.namespaceURI,'polyline');line.setAttribute('points',d.points.map(p=>p.x+','+p.y).join(' '));
+      line.setAttribute('fill','#4f46e522');line.setAttribute('stroke','#4f46e5');line.setAttribute('stroke-width','2');line.setAttribute('vector-effect','non-scaling-stroke');svg.appendChild(line);
+      if(d.points.length&&d.cursor) {
+        const snapClose=isNearFirstDraftPoint(d,d.cursor,canvas);
+        const endPt=snapClose?d.points[0]:getDraftPolygonCursor(d,canvas);
+        const last=d.points[d.points.length-1];
+        const rb=document.createElementNS(svg.namespaceURI,'line');
+        rb.setAttribute('x1',last.x);rb.setAttribute('y1',last.y);rb.setAttribute('x2',endPt.x);rb.setAttribute('y2',endPt.y);
+        rb.setAttribute('stroke',snapClose?'#059669':orthoOn?'#059669':'#4f46e5');rb.setAttribute('stroke-width','2');
+        rb.setAttribute('stroke-dasharray','4,3');rb.setAttribute('vector-effect','non-scaling-stroke');svg.appendChild(rb);
+        if(snapClose) {
+          const ringEl=document.createElementNS(svg.namespaceURI,'circle');
+          ringEl.setAttribute('cx',d.points[0].x);ringEl.setAttribute('cy',d.points[0].y);ringEl.setAttribute('r','.85');
+          ringEl.setAttribute('fill','none');ringEl.setAttribute('stroke','#059669');ringEl.setAttribute('stroke-width','2.5');
+          ringEl.setAttribute('vector-effect','non-scaling-stroke');svg.appendChild(ringEl);
+        }
+      }
+      d.points.forEach((p,idx)=>{
+        const c=document.createElementNS(svg.namespaceURI,'circle');c.setAttribute('cx',p.x);c.setAttribute('cy',p.y);c.setAttribute('r',idx===0&&d.points.length>=3?'.5':'.35');
+        c.setAttribute('fill',idx===0&&d.points.length>=3?'#059669':'#4338ca');svg.appendChild(c);
+      });
+    }
+    layer.appendChild(svg);
   }
   function finishPolygonDrawing() {
     if(!polygonDraft || isViewerMode)return;
     try{
       const p=RoomCore.ring(polygonDraft.points),floor=getActiveFloor();if(String(floor.id)!==String(polygonDraft.floorId))throw new Error('ชั้นที่กำลังวาดเปลี่ยนแล้ว');
-      let room=floor.rooms.find(r=>String(r.id)===String(polygonDraft.roomId));
-      if(!room){if(polygonDraft.roomId)throw new Error('ห้องที่กำลังวาดถูกลบแล้ว');addNewRoom();room=getSelectedRoom();room.polygons=[];}
-      const prev=polygonDraft.append?RoomCore.parts(room):[];
-      room.polygons=RoomCore.polygons(prev.concat([p]));Object.assign(room,RoomCore.bounds(room.polygons));invalidateRoomReview(room);
-      selectedRoomId=room.id;polygonDraft=null;renderAll();renderPolygonDraft();setInspectorDrawerOpen(true);scheduleAutoSave();
+      const room=polygonDraft.roomId?floor.rooms.find(r=>String(r.id)===String(polygonDraft.roomId)):null;
+      const prev=(polygonDraft.append&&room)?RoomCore.parts(room):[];
+      commitDraftToRoom(prev.concat([p]),null);
     }catch(err){showToast(err.message,4000);}
+  }
+  function finishDragShapeDrawing() {
+    if(!polygonDraft || isViewerMode || !polygonDraft.dragStart || !polygonDraft.dragCurrent)return;
+    const d=polygonDraft,box=computeDraftDragShape(d);
+    d.dragStart=null;d.dragCurrent=null;
+    if(!box||box.w<0.5||box.h<0.5){renderPolygonDraft();showToast('ขนาดกรอบเล็กเกินไป (อย่างน้อย 0.5%)',2600);return;}
+    if(box.x+box.w>100)box.x=Math.max(0,Math.round((100-box.w)*10)/10);
+    if(box.y+box.h>100)box.y=Math.max(0,Math.round((100-box.h)*10)/10);
+    try {
+      const floor=getActiveFloor(),room=d.roomId?floor.rooms.find(r=>String(r.id)===String(d.roomId)):null;
+      const prev=(d.append&&room)?RoomCore.parts(room):[];
+      if(d.mode==='rect') {
+        if(d.append) {
+          const rectRing=[{x:box.x,y:box.y},{x:box.x+box.w,y:box.y},{x:box.x+box.w,y:box.y+box.h},{x:box.x,y:box.y+box.h}];
+          commitDraftToRoom(prev.concat([rectRing]),null);
+        } else {
+          commitDraftToRoom(null,box);
+        }
+      } else if(d.mode==='circle') {
+        const ringPts=RoomCore.makeEllipseRing(box.x+box.w/2,box.y+box.h/2,box.w/2,box.h/2,24);
+        commitDraftToRoom(prev.concat([ringPts]),null);
+      }
+    } catch(err){renderPolygonDraft();showToast(err.message,4000);}
+  }
+  function convertRectToPolygon() {
+    if(isViewerMode)return;const room=getSelectedRoom();if(!room||(room.polygons&&room.polygons.length))return;
+    try{
+      room.polygons=RoomCore.polygons(RoomCore.parts(room));Object.assign(room,RoomCore.bounds(room.polygons));
+      invalidateRoomReview(room);renderAll();scheduleAutoSave();
+      showToast('แปลงเป็นขอบเขตหลายเหลี่ยมแล้ว — ลากจุดม่วงหรือคลิกจุดขาวกลางเส้นเพื่อเพิ่มมุม');
+    }catch(err){showToast(err.message,3500);}
+  }
+  function insertPolygonVertex(e,roomId,partIndex,edgeIndex,pt) {
+    if(isViewerMode)return;
+    const floor=getActiveFloor(),room=floor&&floor.rooms.find(r=>String(r.id)===String(roomId));if(!room)return;
+    try{
+      room.polygons=RoomCore.insertVertex(room.polygons,partIndex,edgeIndex,pt);
+      selectedRoomId=String(roomId);
+      startDrag(e,roomId,'vertex',{partIndex:partIndex,vertexIndex:edgeIndex+1});
+      if(typeof dragState!=='undefined'&&dragState){dragState.moved=true;dragState.vertexInserted=true;}
+    }catch(err){showToast(err.message,3500);}
+  }
+  function deletePolygonVertex(roomId,partIndex,vertexIndex) {
+    if(isViewerMode)return;
+    const floor=getActiveFloor(),room=floor&&floor.rooms.find(r=>String(r.id)===String(roomId));if(!room)return;
+    try{
+      room.polygons=RoomCore.removeVertex(room.polygons,partIndex,vertexIndex);
+      Object.assign(room,RoomCore.bounds(room.polygons));
+      invalidateRoomReview(room);renderAll();scheduleAutoSave();
+      showToast('ลบจุดมุมแล้ว (เหลือ '+room.polygons[partIndex].length+' จุด)');
+    }catch(err){showToast(err.message,3500);}
   }
   async function removePolygonPart(index) {
     if(isViewerMode)return;const room=getSelectedRoom();if(!room)return;
@@ -160,17 +333,72 @@
   }
   function setupRoomFeatureUi() {
     const add=document.getElementById('btnAddRoom');
-    if(add&&!document.getElementById('btnDrawPolygon')){const b=document.createElement('button');b.id='btnDrawPolygon';b.className='feature-button';b.textContent='+ วาดขอบเขต';b.onclick=()=>beginPolygonDrawing(false,true);add.after(b);}
+    if(add&&!document.getElementById('btnDrawPolygon')){
+      const b=document.createElement('button');b.id='btnDrawPolygon';b.type='button';b.className='feature-button';b.textContent='+ วาดขอบเขต';b.onclick=()=>beginPolygonDrawing(false,true);
+      add.after(b);
+      const wrap=document.createElement('div');wrap.id='btnDrawShapeMenuWrap';wrap.className='header-dd-wrap relative inline-flex';
+      wrap.innerHTML='<button id="btnDrawShapeMenu" type="button" onclick="toggleHeaderMenu(\'menuDrawShapeDropdown\', event)" class="px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium transition whitespace-nowrap">รูปทรง ▾</button>'+
+        '<div id="menuDrawShapeDropdown" class="header-dd-menu hidden absolute right-0 top-full mt-1.5 w-52 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 z-50 flex-col gap-0.5 text-xs">'+
+        '  <div class="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">วาดห้องใหม่บนแปลน</div>'+
+        '  <button type="button" onclick="closeAllHeaderMenus(); beginShapeDrawing(\'rect\', false, true)" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 font-medium">▭ ลากวาดสี่เหลี่ยม</button>'+
+        '  <button type="button" onclick="closeAllHeaderMenus(); beginShapeDrawing(\'polygon\', false, true)" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 font-medium">⬠ วาดหลายเหลี่ยม / มุมเว้า</button>'+
+        '  <button type="button" onclick="closeAllHeaderMenus(); beginShapeDrawing(\'circle\', false, true)" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 font-medium">◯ ลากวาดวงกลม / วงรี</button>'+
+        '</div>';
+      b.after(wrap);
+    }
     const canvas=document.getElementById('planStage');
     if(canvas&&!canvas.dataset.polygonBound){
       canvas.dataset.polygonBound='1';const bar=document.createElement('div');bar.id='polygonDraftBar';bar.hidden=true;
-      bar.innerHTML='<span class="text-xs flex-1"></span><button class="feature-button" onclick="undoPolygonPoint()">ย้อนจุด</button><button class="feature-button" onclick="finishPolygonDrawing()">จบขอบเขต</button><button class="feature-button" onclick="cancelPolygonDrawing()">ยกเลิก</button>';
+      bar.innerHTML='<div class="flex flex-wrap items-center gap-1">' +
+        '<button type="button" data-draft-mode="polygon" class="feature-button primary" onclick="setDraftDrawMode(\'polygon\')">⬠ หลายเหลี่ยม</button>' +
+        '<button type="button" data-draft-mode="rect" class="feature-button" onclick="setDraftDrawMode(\'rect\')">▭ ลากสี่เหลี่ยม</button>' +
+        '<button type="button" data-draft-mode="circle" class="feature-button" onclick="setDraftDrawMode(\'circle\')">◯ ลากวงกลม</button>' +
+        '</div>' +
+        '<span id="polygonDraftStatus" class="text-xs flex-1 min-w-[180px]"></span>' +
+        '<div class="flex flex-wrap items-center gap-1">' +
+        '<button id="btnDraftOrtho" type="button" class="feature-button" onclick="toggleDraftOrtho()" title="ล็อกเส้นตั้งฉาก 90° (หรือกด Shift ค้าง)">Ortho 90°</button>' +
+        '<button id="btnDraftCircle" type="button" class="feature-button" onclick="toggleDraftLockCircle()" title="ล็อกสัดส่วนเป็นวงกลมสมมาตร (หรือกด Shift ค้าง)" hidden>วงกลมสมมาตร</button>' +
+        '<button id="btnDraftUndo" type="button" class="feature-button" onclick="undoPolygonPoint()">ย้อนจุด</button>' +
+        '<button id="btnDraftFinish" type="button" class="feature-button" onclick="finishPolygonDrawing()">จบขอบเขต</button>' +
+        '<button type="button" class="feature-button" onclick="cancelPolygonDrawing()">ยกเลิก</button>' +
+        '</div>';
       document.getElementById('cadViewport').before(bar);
       canvas.addEventListener('pointerdown',e=>{
         if(!polygonDraft||canvasPanTool||canvasSpaceHeld||e.button!==0)return;e.preventDefault();e.stopImmediatePropagation();
-        const r=canvas.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*100,y=(e.clientY-r.top)/r.height*100;
-        if(x>=0&&x<=100&&y>=0&&y<=100){polygonDraft.points.push({x:Math.round(x*1000)/1000,y:Math.round(y*1000)/1000});renderPolygonDraft();}
+        const raw=stagePointFromEvent(canvas,e);
+        if(polygonDraft.mode==='rect'||polygonDraft.mode==='circle'){
+          polygonDraft.shiftHeld=!!e.shiftKey;
+          polygonDraft.dragStart={x:raw.x,y:raw.y};polygonDraft.dragCurrent={x:raw.x,y:raw.y};
+          renderPolygonDraft(true);
+          return;
+        }
+        polygonDraft.shiftHeld=!!e.shiftKey;polygonDraft.cursor=raw;
+        if(isNearFirstDraftPoint(polygonDraft,raw,canvas)){finishPolygonDrawing();return;}
+        const snapped=getDraftPolygonCursor(polygonDraft,canvas);
+        const last=polygonDraft.points[polygonDraft.points.length-1];
+        if(last&&Math.hypot(snapped.x-last.x,snapped.y-last.y)<0.05)return;
+        polygonDraft.points.push({x:Math.round(snapped.x*1000)/1000,y:Math.round(snapped.y*1000)/1000});
+        renderPolygonDraft();
       },true);
+      window.addEventListener('pointermove',e=>{
+        if(!polygonDraft||canvasPanTool||canvasSpaceHeld)return;
+        const raw=stagePointFromEvent(canvas,e);
+        polygonDraft.shiftHeld=!!e.shiftKey;
+        if(polygonDraft.mode==='rect'||polygonDraft.mode==='circle'){
+          if(!polygonDraft.dragStart)return;
+          polygonDraft.dragCurrent={x:raw.x,y:raw.y};
+          renderPolygonDraft(true);
+          return;
+        }
+        polygonDraft.cursor={x:raw.x,y:raw.y};
+        renderPolygonDraft(true);
+      });
+      window.addEventListener('pointerup',e=>{
+        if(!polygonDraft||(polygonDraft.mode!=='rect'&&polygonDraft.mode!=='circle')||!polygonDraft.dragStart)return;
+        polygonDraft.shiftHeld=!!e.shiftKey;
+        polygonDraft.dragCurrent=stagePointFromEvent(canvas,e);
+        finishDragShapeDrawing();
+      });
     }
     const f=document.getElementById('inpChecklist');if(f&&!document.getElementById('roomFeatureInspector')){
       const host=document.createElement('div');host.id='roomFeatureInspector';host.className='grid gap-3 border-t border-slate-200 pt-3';f.parentElement.after(host);
@@ -250,7 +478,14 @@
     closeAiReview();renderAll();scheduleAutoSave();showToast('นำเข้าห้องที่ตรวจทานแล้ว '+accepted.length+' ห้อง');
   }
   document.addEventListener('keydown',e=>{
-    if(polygonDraft && e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();cancelPolygonDrawing();return;}
+    if(polygonDraft){
+      if(e.key==='Shift'&&!polygonDraft.shiftHeld){polygonDraft.shiftHeld=true;renderPolygonDraft();}
+      if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();cancelPolygonDrawing();return;}
+      if(polygonDraft.mode==='polygon'){
+        if(e.key==='Enter'&&polygonDraft.points.length>=3){e.preventDefault();e.stopImmediatePropagation();finishPolygonDrawing();return;}
+        if((e.key==='Backspace'||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'))&&polygonDraft.points.length){e.preventDefault();e.stopImmediatePropagation();undoPolygonPoint();return;}
+      }
+    }
     if(!aiReviewState)return;
     if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();closeAiReview();return;}
     if(e.key==='Tab'){
@@ -258,5 +493,8 @@
       if(!els.length)return;const first=els[0],last=els[els.length-1];
       if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
     }
+  },true);
+  document.addEventListener('keyup',e=>{
+    if(polygonDraft&&e.key==='Shift'&&polygonDraft.shiftHeld){polygonDraft.shiftHeld=false;renderPolygonDraft();}
   },true);
 </script>
