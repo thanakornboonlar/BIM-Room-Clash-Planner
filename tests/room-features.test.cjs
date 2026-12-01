@@ -116,13 +116,93 @@ test('actual backend save/load/export preserves polygons, checks and other build
   ctx.sheets={projectsSheet:new Sheet([headers.p,['p','P','Project','','Active','','','','',1]]),buildingsSheet:new Sheet([headers.b,['b','p','B','Building',1,'','','',1]]),floorsSheet:new Sheet([headers.f]),roomsSheet:new Sheet([headers.r,old])};
   vm.runInContext(`getTargetSpreadsheet_=()=>({getUrl:()=>''});getTargetDriveFolder_=()=>({getUrl:()=>''});ensureDatabaseSheets_=()=>sheets;assertEditorAccess_=()=>{};getSafeUserEmail_=()=>'';isEditorAuthConfigured_=()=>false;`,ctx);
   ctx.payload={projectId:'p',buildingId:'b',floors:[{id:'f',name:'ชั้น 2',rooms:[{id:'r',code:'R1',name:'ห้อง',x:10,y:10,w:35,h:20,polygons:[concave,second],checkItems:[check('Issue','แก้ Sleeve')],review:{source:'ai',status:'verified'},status:'Hold',checklist:'เดิม'}]}]};
+  ctx.payload.floors[0].scale = C.floorScale({widthM:40,aspect:2,p1:{x:0,y:0},p2:{x:25,y:0},refMeters:10,ortho:true});
+  ctx.payload.floors[0].rooms[0].area = {manualSqm:12.34};
   assert.equal(vm.runInContext('saveBuildingWorkspace(payload).ok',ctx),true);
   assert.equal(ctx.sheets.roomsSheet.rows[1][0],'other-room');
   const loaded=vm.runInContext("loadBuildingWorkspace('p','b').floors[0].rooms[0]",ctx);
   assert.equal(loaded.polygons.length,2);assert.equal(loaded.checkItems[0].assignee,'MEP');assert.equal(loaded.checklist,'เดิม');
   const exported=vm.runInContext("exportProjectRooms('p').rows.find(r=>r.code==='R1')",ctx);assert.equal(exported.checkItems[0].status,'Issue');assert.equal(exported.polygons.length,2);
+  assert.deepEqual(loaded.area,{manualSqm:12.34});
+  assert.deepEqual(exported.area,loaded.area);
+  assert.deepEqual(exported.scale,ctx.payload.floors[0].scale);
+  assert.deepEqual(vm.runInContext("loadBuildingWorkspace('p','b').floors[0].scale",ctx),exported.scale);
+  delete ctx.payload.floors[0].scale;
+  delete ctx.payload.floors[0].rooms[0].area;
+  assert.equal(vm.runInContext('saveBuildingWorkspace(payload).ok',ctx),true);
+  assert.equal(JSON.parse(ctx.sheets.roomsSheet.rows[2][25]).manualSqm,12.34);
+  assert.equal(JSON.parse(ctx.sheets.floorsSheet.rows[1][9]).widthM,40);
+  ctx.payload.floors[0].scale='';
+  ctx.payload.floors[0].rooms[0].area={};
+  assert.equal(vm.runInContext('saveBuildingWorkspace(payload).ok',ctx),true);
+  const reset=vm.runInContext("loadBuildingWorkspace('p','b').floors[0]",ctx);
+  assert.equal(reset.scale,null);
+  assert.equal(reset.rooms[0].area.manualSqm,null);
   const saved=JSON.stringify(ctx.sheets.floorsSheet.rows);ctx.payload.floors[0].rooms[0].polygons=[[{x:-1,y:0},{x:0,y:1},{x:2,y:2}]];
   assert.throws(()=>vm.runInContext('saveBuildingWorkspace(payload)',ctx));assert.equal(JSON.stringify(ctx.sheets.floorsSheet.rows),saved);
+});
+test('calibration uses the original image aspect on both axes and rejects invalid references',()=>{
+  const p={x:0,y:0};
+  for(const [q,ref] of [[{x:30,y:0},12],[{x:0,y:80},16],[{x:30,y:80},20]]) {
+    assert.equal(C.computeScaleFromPoints(p,q,ref,2),40);
+  }
+  assert.equal(C.floorScale(''),null);
+  for(const v of [NaN,Infinity,0,-1]) {
+    assert.throws(()=>C.computeScaleFromPoints(p,{x:1,y:1},v,2));
+    assert.throws(()=>C.floorScale({widthM:1,aspect:v}));
+  }
+  assert.throws(()=>C.computeScaleFromPoints(p,p,3,2));
+  assert.throws(()=>C.floorScale({widthM:1,aspect:1,p1:p,p2:{x:101,y:0},refMeters:1}));
+});
+test('floor column migration is idempotent and refuses to overwrite foreign headers',()=>{
+  const ctx=backendContext(), data=['f','p','b','F1','Floor',1,'drive','date','by'];
+  ctx.sheet=new Sheet([Array(9).fill('header'),data.slice()]);
+  for(let i=0;i<2;i++)vm.runInContext('ensureFloorScaleColumn_(sheet)',ctx);
+  assert.equal(ctx.sheet.rows[0][9],'ScaleJSON');
+  assert.deepEqual(ctx.sheet.rows[1],data);
+  ctx.sheet.rows[0][9]='Survey';
+  assert.throws(()=>vm.runInContext('ensureFloorScaleColumn_(sheet)',ctx));
+  ctx.sheet=new Sheet([Array(25).fill(''),['r','preserved']]);
+  vm.runInContext('ensureRoomFeatureColumns_(sheet)',ctx);
+  assert.equal(ctx.sheet.rows[0][25],'AreaJSON');
+  ctx.sheet.rows[0][25]='Custom';
+  assert.throws(()=>vm.runInContext('ensureRoomFeatureColumns_(sheet)',ctx));
+  for(let n=21;n<=25;n++)assert.deepEqual(C.unpack(Array(n).fill('')).area,{manualSqm:null});
+});
+test('real units, manual override, missing scales and malformed boundaries',()=>{
+  const room={x:15,y:25,w:20,h:30}, scale={widthM:40,aspect:2};
+  assert.deepEqual(C.roomMetrics(room,scale),{calcAreaSqm:48,areaSqm:48,perimeterM:28,widthM:8,heightM:6,isManual:false});
+  room.area={manualSqm:15.678};
+  assert.equal(C.roomMetrics(room,scale).areaSqm,15.68);
+  assert.equal(C.roomMetrics(room,scale).calcAreaSqm,48);
+  assert.equal(C.roomMetrics(room,null).areaSqm,15.68);
+  assert.equal(C.roomMetrics(room,null).perimeterM,null);
+  for(const bad of [[],[{}],[{x:1,y:1},{x:NaN,y:2},{x:3,y:3}]]) {
+    assert.equal(C.roomMetrics({polygons:[bad]},scale).areaSqm,null);
+  }
+  for(const v of [NaN,Infinity,-1,0])assert.equal(C.areaMeta({manualSqm:v}).manualSqm,null);
+  assert.equal(C.roomMetrics({polygons:[concave]},{widthM:100,aspect:1}).areaSqm,300);
+  const circle=C.roomMetrics({polygons:[C.makeEllipseRing(50,50,10,10,24)]},{widthM:100,aspect:1});
+  assert.ok(Math.abs(circle.calcAreaSqm-1200*Math.sin(Math.PI/12))<0.03);
+  assert.ok(Math.abs(circle.perimeterM-480*Math.sin(Math.PI/24))<0.02);
+});
+test('multipart union measures exposed exterior once for overlap, contact, duplicate, containment and enclosed void',()=>{
+  const rect=(x,y,w,h)=>C.parts({x,y,w,h})[0];
+  function measure(polygons,area,perimeter) {
+    const m=C.roomMetrics({polygons},{widthM:100,aspect:1});
+    assert.ok(Math.abs(m.calcAreaSqm-area)<1e-7);
+    assert.ok(Math.abs(m.perimeterM-perimeter)<1e-7);
+  }
+  const a=rect(0,0,10,10);
+  measure([a,rect(5,0,10,10)],150,50);
+  measure([a,rect(10,0,10,10)],200,60);
+  measure([a,rect(20,0,10,10)],200,80);
+  measure([a,a.slice().reverse(),rect(2,2,3,3)],100,40);
+  measure([a,rect(10,10,4,4)],116,56);
+  measure([rect(0,0,10,2),rect(0,8,10,2),rect(0,2,2,6),rect(8,2,2,6)],64,40);
+  const tri=[{x:0,y:0},{x:10,y:0},{x:0,y:10}];
+  // Walk (0,0) → (10,0) → (8,2) → (8,8) → (2,8) → (0,10) → (0,0).
+  measure([tri,rect(2,2,6,6)],68,10+6+6+10+2*Math.hypot(2,2));
 });
 test('ortho snapping locks horizontal or vertical based on canvas aspect ratio',()=>{
   assert.deepEqual(C.snapOrtho({x:20,y:20},{x:35,y:23},1.5),{x:35,y:20});
@@ -146,11 +226,14 @@ test('circle and ellipse generator creates valid non-intersecting closed polygon
   assert.equal(b.x,40);assert.equal(b.y,42);assert.equal(b.w,20);assert.equal(b.h,16);
   assert.throws(()=>C.makeEllipseRing(50,50,0.1,0.1,24));
 });
-test('schedule normalization clamps dueDate >= startDate, validates ISO dates, and packs 4 feature columns',()=>{
+test('schedule normalization clamps dueDate >= startDate, validates ISO dates, and preserves the four original feature columns before AreaJSON',()=>{
   const norm=C.schedule({assignee:' เอ ',startDate:'2026-12-10',dueDate:'2026-12-03',progress:150,discipline:' CORE '});
   assert.deepEqual(norm,{assignee:'เอ',startDate:'2026-12-10',dueDate:'2026-12-10',progress:100,discipline:'CORE'});
   assert.throws(()=>C.schedule({startDate:'2026-02-30'}));
-  assert.equal(C.pack({schedule:norm}).length,4);
+  const packed=C.pack({schedule:norm});
+  assert.deepEqual(JSON.parse(packed[3]),norm);
+  assert.deepEqual(JSON.parse(packed[4]),{manualSqm:null});
+  assert.equal(packed.length,5);
   assert.deepEqual(C.unpack(Array(24).fill('')).schedule,{assignee:'',startDate:'',dueDate:'',progress:null,discipline:''});
 });
 test('saveBuildingSchedule updates ScheduleJSON & status safely without altering geometry or other buildings',()=>{

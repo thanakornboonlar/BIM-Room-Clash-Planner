@@ -4,6 +4,7 @@
   .shape-box polygon { pointer-events:visiblePainted; cursor:move; }
   .shape-box .room-label { pointer-events:auto; position:relative; width:max-content; max-width:220px; }
   .vertex-handle { position:absolute; width:12px; height:12px; border:2px solid white; border-radius:50%; background:#4338ca; transform:translate(-50%,-50%); pointer-events:auto; cursor:crosshair; touch-action:none; }
+  #planStage.measuring-plan, #planStage.measuring-plan * { cursor:crosshair!important; touch-action:none; }
   .feature-button { padding:5px 9px; border:1px solid #cbd5e1; border-radius:7px; background:white; font-size:12px; color:#334155; cursor:pointer; }
   .feature-button:hover:not(:disabled) { background:#f8fafc; }
   .feature-button:disabled { opacity:.4; cursor:not-allowed; }
@@ -64,6 +65,115 @@
   let aiReviewReturnFocus = null;
   const CHECK_LABELS = { Pending:'รอตรวจ', Passed:'ผ่าน', Issue:'พบปัญหา', NA:'ไม่เกี่ยวข้อง' };
 
+  var scaleDraft = null;
+  function areaLabel(room) {
+    if (!document.getElementById('showRoomArea').checked) return '';
+    var value=RoomCore.areaCell(room,getActiveFloor().scale);
+    return value ? value+' ตร.ม.' : '';
+  }
+  function planAspect() {
+    var img=document.getElementById('planImg'), stage=document.getElementById('planStage');
+    if (img.complete && img.naturalWidth && img.naturalHeight) return img.naturalWidth/img.naturalHeight;
+    var rect=stage.getBoundingClientRect();
+    return rect.width/rect.height;
+  }
+  function startScaleTool() {
+    var floor=getActiveFloor();
+    if (isViewerMode || !floor) return;
+    if (floor.imageData && !document.getElementById('planImg').naturalWidth) { showToast('รอให้รูปแปลนโหลดก่อนตั้งสเกล'); return; }
+    if (polygonDraft) cancelPolygonDrawing();
+    setInspectorDrawerOpen(false);
+    scaleDraft={floor:floor, aspect:planAspect(), ortho:true, shift:false, first:null, cursor:null, second:null};
+    document.getElementById('scaleDistance').value='';
+    renderScaleTool();
+  }
+  function cancelScaleTool() {
+    scaleDraft=null;
+    renderScaleTool();
+  }
+  function toggleScaleOrtho() {
+    if (!scaleDraft || scaleDraft.second) return;
+    scaleDraft.ortho=!scaleDraft.ortho;
+    renderScaleTool();
+  }
+  function scaleEndpoint(d) {
+    return d.second || (d.ortho !== d.shift ? RoomCore.snapOrtho(d.first,d.cursor,d.aspect) : d.cursor);
+  }
+  function renderScaleTool() {
+    var floor=getActiveFloor(), d=scaleDraft, bar=document.getElementById('scaleTools');
+    if (!bar) return;
+    if (isViewerMode || !floor || (d && d.floor !== floor)) { scaleDraft=null; d=null; }
+    var s=floor && floor.scale, line=document.getElementById('scaleLine');
+    document.getElementById('scaleStatus').textContent=s ? '📐 สเกล: '+s.widthM.toFixed(2)+' × '+(s.widthM/s.aspect).toFixed(2)+' ม.' : 'ยังไม่ตั้งสเกล';
+    bar.hidden=!d;
+    line.style.display=d && d.first ? 'block' : 'none';
+    document.getElementById('planStage').classList.toggle('measuring-plan',!!d);
+    if (!d) return;
+    var hint='คลิกจุดเริ่มวัด';
+    if (d.first) {
+      var end=scaleEndpoint(d), dx=end.x-d.first.x, dy=(end.y-d.first.y)/d.aspect;
+      var angle=Math.atan2(Math.abs(dy),Math.abs(dx))*180/Math.PI;
+      hint=(!dx && !dy) ? 'คลิกจุดที่สอง' : (!dy ? '↔ แนวนอน 0°' : !dx ? '↕ แนวตั้ง 90°' : '⤢ เอียง '+angle.toFixed(1)+'°');
+      Array.prototype.forEach.call(line.children,function(el) {
+        el.setAttribute('x1',d.first.x); el.setAttribute('y1',d.first.y);
+        el.setAttribute('x2',end.x); el.setAttribute('y2',end.y);
+      });
+    }
+    document.getElementById('scaleHint').textContent=hint;
+    var ortho=document.getElementById('scaleOrtho');
+    ortho.setAttribute('aria-pressed',String(d.ortho !== d.shift));
+    ortho.classList.toggle('active-toggle',d.ortho !== d.shift);
+    ortho.disabled=!!d.second;
+    document.getElementById('scaleDistanceWrap').hidden=!d.second;
+    document.getElementById('scaleApply').hidden=!d.second;
+    document.getElementById('scaleClear').disabled=!s;
+  }
+  function commitPlanScale(scale) {
+    if (!scaleDraft || isViewerMode || scaleDraft.floor !== getActiveFloor()) return;
+    scaleDraft.floor.scale=scale;
+    cancelScaleTool(); renderOverlayBoxes(); renderInspector(); renderTable(); scheduleAutoSave();
+  }
+  function applyPlanScale() {
+    var d=scaleDraft;
+    if (!d || !d.second) return;
+    try {
+      var ref=Number(document.getElementById('scaleDistance').value);
+      var width=RoomCore.computeScaleFromPoints(d.first,d.second,ref,d.aspect);
+      commitPlanScale(RoomCore.floorScale({widthM:width,aspect:d.aspect,p1:d.first,p2:d.second,refMeters:ref,ortho:d.ortho !== d.shift}));
+    } catch (err) { showToast(err.message); }
+  }
+  function bindScaleTool(canvas) {
+    canvas.addEventListener('pointerdown',function(e) {
+      var d=scaleDraft;
+      if (!d || e.button !== 0 || !e.isPrimary) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (d.second) return;
+      d.cursor=stagePointFromEvent(canvas,e); d.shift=!!e.shiftKey;
+      if (!d.first) d.first=d.cursor;
+      else {
+        var end=scaleEndpoint(d);
+        if (end.x===d.first.x && end.y===d.first.y) { showToast('เลือกจุดวัดสองจุดที่ต่างกัน'); return; }
+        d.second=end;
+      }
+      renderScaleTool();
+      if (d.second) document.getElementById('scaleDistance').focus();
+    },true);
+    canvas.addEventListener('pointermove',function(e) {
+      if (!scaleDraft || !scaleDraft.first || scaleDraft.second) return;
+      scaleDraft.cursor=stagePointFromEvent(canvas,e);
+      scaleDraft.shift=!!e.shiftKey;
+      renderScaleTool();
+    });
+  }
+  function setManualArea(reset) {
+    var room=getSelectedRoom();
+    if (!room || isViewerMode) return;
+    var value=reset ? null : Number(document.getElementById('manualArea').value);
+    var area=RoomCore.areaMeta({manualSqm:value});
+    if (!reset && area.manualSqm === null) { showToast('กรอกพื้นที่มากกว่า 0 โดยใช้ทศนิยมได้ 2 ตำแหน่ง'); return; }
+    room.area=area;
+    renderInspector(); renderOverlayBoxes(); renderTable(); scheduleAutoSave();
+  }
   function roomInspectionHtml(room) {
     const s = RoomCore.summary(room);
     return s ? '<div class="inspection-readonly border-t border-slate-200 mt-2 pt-2">' + escapeHtml(s) + '</div>' : '';
@@ -91,6 +201,14 @@
     const verify=document.createElement('button');verify.type='button';verify.className='feature-button';verify.textContent='ยืนยันขอบเขตนี้';verify.onclick=()=>{
       if(isViewerMode)return;room.review=RoomCore.review(room.review);room.review.status='verified';room.review.reviewedAt=new Date().toISOString();refreshRoomChecks();
     };reviewBar.appendChild(verify);host.firstElementChild.appendChild(reviewBar);
+    var metrics=document.createElement('section');
+    metrics.className='border-t pt-2 grid gap-1 text-xs';
+    metrics.innerHTML='<strong>'+roomMeasurementText(room,getActiveFloor().scale)+'</strong>'+
+      '<label>กรอกพื้นที่ทับเอง (ตร.ม.) <input id="manualArea" type="number" min="0" step=".01" inputmode="decimal" class="feature-input"></label>'+
+      '<div><button type="button" class="feature-button" onclick="setManualArea(false)">ใช้พื้นที่นี้</button> <button type="button" class="feature-button" onclick="setManualArea(true)">ใช้ค่าคำนวณ</button></div>';
+    host.prepend(metrics);
+    var manual=RoomCore.areaMeta(room.area).manualSqm;
+    document.getElementById('manualArea').value=manual===null ? '' : manual;
     renderRoomChecks(room);
   }
   function renderRoomChecks(room) {
@@ -152,6 +270,7 @@
   function beginShapeDrawing(mode,append,newRoom) {
     if(isViewerMode)return;const floor=getActiveFloor(),room=newRoom?null:getSelectedRoom();if(!floor)return;
     if(!newRoom&&!room){showToast('เลือกห้องก่อนวาดขอบเขต');return;}
+    if (scaleDraft) cancelScaleTool();
     polygonDraft={mode:mode||'polygon',floorId:floor.id,roomId:room?room.id:null,append:!!append,points:[],cursor:null,dragStart:null,dragCurrent:null,ortho:false,lockCircle:false,shiftHeld:false};
     showHighlights=true;setInspectorDrawerOpen(false);renderOverlayBoxes();renderPolygonDraft();
   }
@@ -367,6 +486,7 @@
     }
     const canvas=document.getElementById('planStage');
     if(canvas&&!canvas.dataset.polygonBound){
+      bindScaleTool(canvas);
       canvas.dataset.polygonBound='1';const bar=document.createElement('div');bar.id='polygonDraftBar';bar.hidden=true;
       bar.innerHTML='<div class="flex flex-wrap items-center gap-1">' +
         '<button type="button" data-draft-mode="polygon" class="feature-button primary" onclick="setDraftDrawMode(\'polygon\')">⬠ หลายเหลี่ยม</button>' +
@@ -623,6 +743,14 @@
     closeAiReview();renderAll();scheduleAutoSave();showToast('นำเข้าห้องที่ตรวจทานแล้ว '+accepted.length+' ห้อง');
   }
   document.addEventListener('keydown',e=>{
+    if (scaleDraft) {
+      if (e.key==='Shift' && !scaleDraft.second) { scaleDraft.shift=true; renderScaleTool(); }
+      if (e.key==='Escape' || (e.key==='Enter' && scaleDraft.second && e.target===document.getElementById('scaleDistance'))) {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (e.key==='Escape') cancelScaleTool(); else applyPlanScale();
+        return;
+      }
+    }
     if(polygonDraft){
       if(e.key==='Shift'&&!polygonDraft.shiftHeld){polygonDraft.shiftHeld=true;renderPolygonDraft();}
       if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();cancelPolygonDrawing();return;}
@@ -640,6 +768,7 @@
     }
   },true);
   document.addEventListener('keyup',e=>{
+    if (scaleDraft && !scaleDraft.second && e.key==='Shift') { scaleDraft.shift=false; renderScaleTool(); }
     if(polygonDraft&&e.key==='Shift'&&polygonDraft.shiftHeld){polygonDraft.shiftHeld=false;renderPolygonDraft();}
   },true);
 </script>

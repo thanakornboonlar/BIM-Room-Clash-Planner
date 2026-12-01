@@ -142,6 +142,7 @@
             <button type="button" id="btnGrpNone" onclick="setGroupBy('none')" class="px-2.5 py-1 rounded-md border font-semibold transition">ไม่จัดกลุ่ม</button>
           </div>
         </div>
+        <details class="px-3 py-2 text-xs"><summary id="reportAreaTotal" class="cursor-pointer">พื้นที่รวมตามตัวกรอง</summary><div id="reportAreaZones" class="py-1 break-words"></div></details>
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse text-xs">
             <thead>
@@ -151,6 +152,7 @@
                 <th class="py-2 px-3 whitespace-nowrap">Zone</th>
                 <th class="py-2 px-3 whitespace-nowrap">รหัส</th>
                 <th class="py-2 px-3">ชื่อห้อง</th>
+                <th class="py-2 px-3">ตร.ม.</th>
                 <th class="py-2 px-3 whitespace-nowrap">แนวเสา</th>
                 <th class="py-2 px-3 whitespace-nowrap">เฟสงาน</th>
                 <th class="py-2 px-3 whitespace-nowrap">สถานะ</th>
@@ -307,7 +309,7 @@ var RoomCore = (function () {
   }
   function extras(raw) {
     const r = raw || {};
-    return { polygons: polygons(r.polygons || (r.points ? [r.points] : [])), checkItems: items(r.checkItems), review: review(r.review), schedule: schedule(r.schedule) };
+    return { polygons: polygons(r.polygons || (r.points ? [r.points] : [])), checkItems: items(r.checkItems), review: review(r.review), schedule: schedule(r.schedule), area: areaMeta(r.area) };
   }
   function canClear(room) {
     const checks = room.checkItems || [];
@@ -363,18 +365,178 @@ var RoomCore = (function () {
     }
     return ring(pts);
   }
+  function positive(value) {
+    return num(value) && value > 0;
+  }
+  function areaMeta(raw) {
+    var value = raw && raw.manualSqm;
+    var rounded = positive(value) ? Number(value.toFixed(2)) : null;
+    return { manualSqm: positive(rounded) ? rounded : null };
+  }
+  function computeScaleFromPoints(p1, p2, realMeters, aspect) {
+    var a = point(p1), b = point(p2);
+    if (!positive(realMeters) || !positive(aspect)) throw new Error('ระยะจริงและสัดส่วนภาพต้องมากกว่า 0');
+    var dx = (b.x - a.x) / 100, dy = (b.y - a.y) / 100 / aspect;
+    var width = realMeters / Math.sqrt(dx * dx + dy * dy);
+    if (!positive(width) || !positive(width / aspect)) throw new Error('เลือกจุดวัดสองจุดที่ต่างกัน');
+    return width;
+  }
+  function floorScale(raw) {
+    if (raw == null || raw === '') return null;
+    if (!positive(raw.widthM) || !positive(raw.aspect) || !positive(raw.widthM / raw.aspect)) throw new Error('สเกลแปลนไม่ถูกต้อง');
+    var a = raw.p1 == null ? null : point(raw.p1);
+    var b = raw.p2 == null ? null : point(raw.p2);
+    var ref = raw.refMeters == null ? null : raw.refMeters;
+    if (a || b || ref !== null) computeScaleFromPoints(a, b, ref, raw.aspect);
+    return {widthM:raw.widthM, aspect:raw.aspect, p1:a, p2:b, refMeters:ref, ortho:raw.ortho !== false};
+  }
+  function signedDoubleArea(vertices) {
+    return vertices.reduce(function(sum, a, i) {
+      var b = vertices[(i + 1) % vertices.length];
+      return sum + a.x * b.y - b.x * a.y;
+    }, 0);
+  }
+  function insideRing(p, vertices) {
+    var inside = false;
+    vertices.forEach(function(a, i) {
+      var b = vertices[(i + 1) % vertices.length];
+      if ((a.y > p.y) !== (b.y > p.y) && p.x < a.x + (p.y - a.y) * (b.x - a.x) / (b.y - a.y)) inside = !inside;
+    });
+    return inside;
+  }
+  // Split a directed edge at crossings and at the ends of collinear overlaps.
+  function edgeCuts(a, b, c, d, cuts) {
+    var dx = b.x-a.x, dy = b.y-a.y, ex = d.x-c.x, ey = d.y-c.y;
+    var denom = dx*ey-dy*ex, cx = c.x-a.x, cy = c.y-a.y;
+    function add(t) { if (t > 0 && t < 1) cuts.push(t); }
+    if (Math.abs(denom) > 1e-12) {
+      var u = (cx*dy-cy*dx)/denom;
+      if (u >= 0 && u <= 1) add((cx*ey-cy*ex)/denom);
+    } else if (Math.abs(cross(a,b,c)) < 1e-10) {
+      var len2 = dx*dx+dy*dy;
+      add((cx*dx+cy*dy)/len2);
+      add(((d.x-a.x)*dx+(d.y-a.y)*dy)/len2);
+    }
+  }
+  // All rings are filled. Walk the exposed directed edges with the solid on the left.
+  // Positive loops are exterior outlines. Negative loops subtract enclosed voids.
+  function unionOutlines(rings) {
+    if (rings.length === 1) return rings;
+    var edges = [], starts = Object.create(null);
+    function key(p) { return p.x.toFixed(8) + ',' + p.y.toFixed(8); }
+    rings.forEach(function(vertices, owner) {
+      vertices.forEach(function(a, i) {
+        var b = vertices[(i+1)%vertices.length], dx = b.x-a.x, dy = b.y-a.y;
+        function at(t) { return {x:a.x+t*dx,y:a.y+t*dy}; }
+        var cuts = [0,1];
+        rings.forEach(function(other,j) {
+          if (j !== owner) other.forEach(function(c,k) { edgeCuts(a,b,c,other[(k+1)%other.length],cuts); });
+        });
+        cuts.sort(function(x,y) { return x-y; });
+        cuts.forEach(function(t,k) {
+          if (!k || t-cuts[k-1] < 1e-10) return;
+          var mid = at((t+cuts[k-1])/2);
+          var hidden = rings.some(function(other,j) {
+            if (j === owner) return false;
+            for (var n=0; n<other.length; n++) {
+              var c=other[n], d=other[(n+1)%other.length];
+              if (onSegment(c,d,mid)) return (d.x-c.x)*dx+(d.y-c.y)*dy < 0 || j < owner;
+            }
+            return insideRing(mid,other);
+          });
+          if (hidden) return;
+          var start=at(cuts[k-1]), end=at(t), id=key(start);
+          var edge={a:start,b:end,angle:Math.atan2(dy,dx),end:key(end)};
+          if (!starts[id]) starts[id]=[];
+          starts[id].push(edge);
+          edges.push(edge);
+        });
+      });
+    });
+    var loops=[];
+    edges.forEach(function(first) {
+      if (first.used) return;
+      var loop=[], edge=first;
+      do {
+        if (!edge || edge.used) throw new Error('ปิดวงขอบเขตห้องไม่ได้');
+        edge.used=true;
+        loop.push(edge.a);
+        var reverse=edge.angle+Math.PI, best=Infinity, next=null;
+        (starts[edge.end] || []).forEach(function(candidate) {
+          var turn=(reverse-candidate.angle+2*Math.PI)%(2*Math.PI);
+          if (turn < best) { best=turn; next=candidate; }
+        });
+        edge=next;
+      } while (edge !== first);
+      loops.push(loop);
+    });
+    return loops;
+  }
+  function roomMetrics(room, scale) {
+    var manual=areaMeta(room && room.area).manualSqm;
+    var result={calcAreaSqm:null, areaSqm:manual, perimeterM:null, widthM:null, heightM:null, isManual:manual !== null};
+    try {
+      var s=floorScale(scale);
+      if (!room || !s) return result;
+      if (room.polygons != null && !Array.isArray(room.polygons)) return result;
+      if (!(room.polygons && room.polygons.length) && !(positive(room.w) && positive(room.h))) return result;
+      var rings=polygons(parts(room));
+      rings.forEach(function(r) { if (signedDoubleArea(r)<0) r.reverse(); });
+      var box=bounds(rings), mx=s.widthM/100, my=mx/s.aspect;
+      var area=0, perimeter=0;
+      unionOutlines(rings).forEach(function(loop) {
+        var meters=loop.map(function(p) { return {x:(p.x-box.x)*mx,y:(p.y-box.y)*my}; });
+        var signed=signedDoubleArea(meters)/2;
+        area+=signed;
+        if (signed>0) meters.forEach(function(a,i) {
+          var b=meters[(i+1)%meters.length], dx=b.x-a.x, dy=b.y-a.y;
+          perimeter+=Math.sqrt(dx*dx+dy*dy);
+        });
+      });
+      if (!positive(area) || !positive(perimeter)) return result;
+      result.calcAreaSqm=area;
+      result.areaSqm=manual === null ? area : manual;
+      result.perimeterM=perimeter;
+      result.widthM=box.w*mx;
+      result.heightM=box.h*my;
+    } catch (err) { return result; }
+    return result;
+  }
+  function areaCell(room, scale) {
+    var value=roomMetrics(room,scale).areaSqm;
+    return value === null ? '' : value.toFixed(2);
+  }
+  function areaSummary(rooms, scale) {
+    var groups=Object.create(null), total=0, counted=0;
+    rooms.forEach(function(room) {
+      var value=roomMetrics(room,scale || room.scale).areaSqm;
+      if (value === null) return;
+      var zone=String(room.zone || '').trim();
+      var match=/^(CORE|CIRC|MEP|WET|SVC|PROD|LAB|STOR|OFF|PARK|ROOF|EXT)\b/i.exec(zone);
+      var label=match ? match[1].toUpperCase() : zone || 'ไม่ระบุโซน';
+      groups[label]=(groups[label] || 0)+value;
+      total+=value;
+      counted++;
+    });
+    return {total:counted ? total : null, counted:counted, groups:groups};
+  }
+  function areaSummaryText(rooms, scale) {
+    var s=areaSummary(rooms,scale);
+    return {total:(s.total===null ? '—' : s.total.toFixed(2))+' ตร.ม. ('+s.counted+'/'+rooms.length+' ห้อง)',
+      zones:Object.keys(s.groups).sort().map(function(z){return z+' '+s.groups[z].toFixed(2)+' ตร.ม.';}).join(' · ')};
+  }
   function pack(raw) {
     const e = extras(raw);
-    const values = [JSON.stringify(e.polygons), JSON.stringify(e.checkItems), JSON.stringify(e.review), JSON.stringify(e.schedule)];
+    const values = [JSON.stringify(e.polygons), JSON.stringify(e.checkItems), JSON.stringify(e.review), JSON.stringify(e.schedule), JSON.stringify(e.area)];
     if (values.some(v => v.length > 45000)) throw new Error('ข้อมูลขอบเขตหรือรายการตรวจยาวเกินพื้นที่เซลล์ กรุณาลดรายละเอียด');
     return values;
   }
   function unpack(row) {
     const parse = (v, fallback) => v === '' || v == null ? fallback : JSON.parse(String(v));
-    return extras({ polygons: parse(row[21], []), checkItems: parse(row[22], []), review: parse(row[23], {}), schedule: parse(row[24], {}) });
+    return extras({ polygons: parse(row[21], []), checkItems: parse(row[22], []), review: parse(row[23], {}), schedule: parse(row[24], {}), area: parse(row[25], {}) });
   }
   return { ITEM_STATUSES, REVIEW_STATUSES, ring, polygons, bounds, parts, transform, extras, items, review, schedule,
-    canClear, status, summary, safeUrl, snapOrtho, insertVertex, removeVertex, makeEllipseRing, pack, unpack };
+    canClear, status, summary, safeUrl, snapOrtho, insertVertex, removeVertex, makeEllipseRing, floorScale, computeScaleFromPoints, areaMeta, roomMetrics, areaCell, areaSummaryText, pack, unpack };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
 </script>
@@ -657,6 +819,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
         '  <td class="py-2 px-3 whitespace-nowrap text-slate-700">' + escapeHtml(r.zone || '-') + '</td>',
         '  <td class="py-2 px-3 font-semibold whitespace-nowrap text-slate-900">' + escapeHtml(r.code) + '</td>',
         '  <td class="py-2 px-3 font-medium text-slate-900">' + escapeHtml(r.name) + '</td>',
+        '  <td class="py-2 px-3 tabular-nums">' + (RoomCore.areaCell(r,r.scale) || '—') + '</td>',
         '  <td class="py-2 px-3 text-slate-600 whitespace-nowrap">' + escapeHtml(r.grid || '-') + '</td>',
         '  <td class="py-2 px-3 text-slate-600">' + escapeHtml(r.phase || '-') + '</td>',
         '  <td class="py-2 px-3 whitespace-nowrap"><span class="px-2 py-0.5 rounded-full border text-[11px] font-semibold ' + stCls + '">' + escapeHtml(st) + '</span></td>',
@@ -675,6 +838,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       const baseRows = getBaseBuildingRows();
       const scopedRows = getFloorScopedRows();
       const filtered = getFilteredRows();
+      const measured = RoomCore.areaSummaryText(filtered);
+      document.getElementById('reportAreaTotal').textContent='พื้นที่รวมตามตัวกรอง '+measured.total;
+      document.getElementById('reportAreaZones').textContent=measured.zones;
       const stBase = calcStats(baseRows);
 
       // Accurate building & floor counts (fixes 0 อาคาร bug)
@@ -760,7 +926,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       document.getElementById('repRowCount').textContent = filtered.length + ' รายการ';
       const allBody = document.getElementById('repAllBody');
       if (filtered.length === 0) {
-        allBody.innerHTML = '<tr><td colspan="9" class="py-8 text-center text-slate-400">ไม่พบรายการห้องตามตัวกรอง</td></tr>';
+        allBody.innerHTML = '<tr><td colspan="10" class="py-8 text-center text-slate-400">ไม่พบรายการห้องตามตัวกรอง</td></tr>';
         return;
       }
 
@@ -778,7 +944,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
         allBody.innerHTML = Object.keys(groups).map(gk => {
           const list = groups[gk];
           const gs = calcStats(list);
-          const groupHdr = '<tr class="bg-slate-100 border-y border-slate-200"><td colspan="9" class="py-1.5 px-3 font-bold text-slate-800 text-[11.5px]">' +
+          const groupHdr = '<tr class="bg-slate-100 border-y border-slate-200"><td colspan="10" class="py-1.5 px-3 font-bold text-slate-800 text-[11.5px]">' +
             escapeHtml(gk) + ' — <span class="text-emerald-700">' + gs.cleared + '/' + gs.total + ' Cleared (' + gs.pct + '%)</span></td></tr>';
           return groupHdr + list.map(renderRoomRowHtml).join('');
         }).join('');
@@ -787,13 +953,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
 
     function exportReportCsv() {
       const rows = getFilteredRows();
-      const headers = ['Project', 'BuildingCode', 'BuildingName', 'Floor', 'Zone', 'Code', 'RoomName', 'GridLine', 'Phase', 'Status', 'Checklist', 'PolygonsJSON', 'CheckItemsJSON', 'ReviewStatus'];
+      const headers = ['Project', 'BuildingCode', 'BuildingName', 'Floor', 'Zone', 'Code', 'RoomName', 'GridLine', 'Phase', 'Status', 'Checklist', 'PolygonsJSON', 'CheckItemsJSON', 'ReviewStatus', 'AreaSqm'];
       const esc = v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"';
       const lines = [headers.map(esc).join(',')];
       rows.forEach(r => {
         lines.push([
           r.projectCode, r.buildingCode, r.buildingName, r.floorName, r.zone || '',
-          r.code, r.name, r.grid || '', r.phase || '', r.status || 'Pending', [r.checklist,RoomCore.summary(r)].filter(Boolean).join('\n'), JSON.stringify(r.polygons || []), JSON.stringify(r.checkItems || []), (r.review || {}).status || 'unreviewed'
+          r.code, r.name, r.grid || '', r.phase || '', r.status || 'Pending', [r.checklist,RoomCore.summary(r)].filter(Boolean).join('\n'), JSON.stringify(r.polygons || []), JSON.stringify(r.checkItems || []), (r.review || {}).status || 'unreviewed', RoomCore.areaCell(r,r.scale)
         ].map(esc).join(','));
       });
       const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });

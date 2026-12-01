@@ -31,14 +31,14 @@ const HEADERS_BUILDINGS = [
 
 const HEADERS_FLOORS = [
   'FloorID', 'ProjectID', 'BuildingID', 'FloorCode', 'FloorName',
-  'SortOrder', 'DriveFileId', 'UpdatedAt', 'UpdatedBy'
+  'SortOrder', 'DriveFileId', 'UpdatedAt', 'UpdatedBy', 'ScaleJSON'
 ];
 
 const HEADERS_ROOMS = [
   'RoomID', 'ProjectID', 'BuildingID', 'FloorID', 'ProjectCode', 'BuildingCode',
   'FloorName', 'Code', 'RoomName', 'Color', 'X', 'Y', 'W', 'H',
   'GridLine', 'Phase', 'Status', 'Checklist', 'UpdatedAt', 'UpdatedBy', 'Zone',
-  'PolygonsJSON', 'CheckItemsJSON', 'ReviewJSON', 'ScheduleJSON'
+  'PolygonsJSON', 'CheckItemsJSON', 'ReviewJSON', 'ScheduleJSON', 'AreaJSON'
 ];
 
 const PROVIDER_KEY_MAP = {
@@ -458,7 +458,7 @@ function runV1ToV2Migration_(projectsSheet, buildingsSheet, floorsSheet, roomsSh
         idx + 1,
         String(row[2] || '').trim(),
         String(row[3] || nowIso),
-        String(row[4] || userEmail)
+        String(row[4] || userEmail), ''
       ]);
     });
 
@@ -509,7 +509,7 @@ function runV1ToV2Migration_(projectsSheet, buildingsSheet, floorsSheet, roomsSh
         String(row[12] || ''),
         String(row[13] || nowIso),
         userEmail,
-        '', '', '', ''
+        '', '', '', '', '', ''
       ]);
     });
 
@@ -547,14 +547,20 @@ function ensureRoomsZoneColumn_(roomsSheet) {
 }
 
 function ensureRoomFeatureColumns_(sheet) {
-  const count = HEADERS_ROOMS.length;
+  ensureFeatureColumns_(sheet, HEADERS_ROOMS, 21, '#312e81');
+}
+function ensureFloorScaleColumn_(sheet) {
+  ensureFeatureColumns_(sheet, HEADERS_FLOORS, 9, '#1e293b');
+}
+function ensureFeatureColumns_(sheet, expected, start, color) {
+  const count = expected.length;
   if (sheet.getMaxColumns() < count) sheet.insertColumnsAfter(sheet.getMaxColumns(), count - sheet.getMaxColumns());
   const headers = sheet.getRange(1, 1, 1, count).getValues()[0];
-  for (let i = 21; i < count; i++) {
-    if (headers[i] && String(headers[i]) !== HEADERS_ROOMS[i]) throw new Error('คอลัมน์ Rooms_Schedule ไม่ตรงกับระบบ: ' + (i + 1));
+  for (let i = start; i < count; i++) {
+    if (headers[i] && String(headers[i]) !== expected[i]) throw new Error('ชื่อคอลัมน์ไม่ตรงกับ ' + expected[i] + ' ที่ตำแหน่ง ' + (i + 1));
   }
-  for (let i = 21; i < count; i++) {
-    if (!headers[i]) sheet.getRange(1, i + 1).setValue(HEADERS_ROOMS[i]).setFontWeight('bold').setBackground('#312e81').setFontColor('#ffffff');
+  for (let i = start; i < count; i++) {
+    if (!headers[i]) sheet.getRange(1, i + 1).setValue(expected[i]).setFontWeight('bold').setBackground(color).setFontColor('#ffffff');
   }
 }
 
@@ -611,6 +617,7 @@ function ensureDatabaseSheets_(ss, alreadyLocked) {
     }
   }
 
+  ensureFloorScaleColumn_(floorsSheet);
   ensureRoomsZoneColumn_(roomsSheet);
   ensureRoomFeatureColumns_(roomsSheet);
 
@@ -920,6 +927,7 @@ function loadBuildingWorkspace(projectId, buildingId, targetFloorId) {
       name: String(row[4] || 'ไม่ระบุชื่อชั้น'),
       sortOrder: Number(row[5]) || (idx + 1),
       driveFileId: String(row[6] || '').trim(),
+      scale: readFloorScale_(row),
       imageData: '',
       rooms: []
     };
@@ -1104,12 +1112,14 @@ function saveBuildingWorkspace(req) {
     // 1. Scoped update แท็บ Floors (คงแถวของอาคารอื่นไว้ทั้งหมด)
     const fLast = floorsSheet.getLastRow();
     const existingFloors = fLast >= 2 ? floorsSheet.getRange(2, 1, fLast - 1, HEADERS_FLOORS.length).getValues() : [];
+    const previousScales = Object.create(null);
     const oldFileIds = [];
     const preservedFloors = [];
     existingFloors.forEach(row => {
       const fid = String(row[0] || '').trim();
       if (!fid) return;
       if (String(row[2] || '').trim() === buildingId) {
+        previousScales[fid] = row[9];
         const oldDriveId = String(row[6] || '').trim();
         if (oldDriveId) oldFileIds.push(oldDriveId);
       } else {
@@ -1129,14 +1139,19 @@ function saveBuildingWorkspace(req) {
         idx + 1,
         dfId,
         nowIso,
-        userEmail
+        userEmail,
+        f.scale === undefined ? (previousScales[f.id] || '') : JSON.stringify(RoomCore.floorScale(f.scale))
       ];
     });
-    writeSheetDataRows_(floorsSheet, HEADERS_FLOORS.length, preservedFloors.concat(newFloorRows));
+
 
     // 2. Scoped update แท็บ Rooms_Schedule
     const rLast = roomsSheet.getLastRow();
     const existingRooms = rLast >= 2 ? roomsSheet.getRange(2, 1, rLast - 1, HEADERS_ROOMS.length).getValues() : [];
+    const previousAreas = Object.create(null);
+    existingRooms.forEach(row => {
+      if (String(row[2]).trim() === buildingId) previousAreas[row[0]] = row[25];
+    });
     const preservedRooms = existingRooms
       .filter(row => String(row[2] || '').trim() !== buildingId && String(row[0] || '').trim() !== '')
       .map(row => {
@@ -1150,6 +1165,8 @@ function saveBuildingWorkspace(req) {
       const fname = String(f.name || ('ชั้น ' + (fIdx + 1)));
       const list = Array.isArray(f.rooms) ? f.rooms : [];
       list.forEach((r, rIdx) => {
+        const features = RoomCore.pack(r);
+        if (r.area === undefined && previousAreas[r.id]) features[4] = previousAreas[r.id];
         newRoomRows.push([
           String(r.id || ('r-' + Date.now() + '-' + fIdx + '-' + rIdx)),
           projectId,
@@ -1172,9 +1189,10 @@ function saveBuildingWorkspace(req) {
           nowIso,
           userEmail,
           String(r.zone || '').trim()
-        ].concat(RoomCore.pack(r)));
+        ].concat(features));
       });
     });
+    writeSheetDataRows_(floorsSheet, HEADERS_FLOORS.length, preservedFloors.concat(newFloorRows));
     writeSheetDataRows_(roomsSheet, HEADERS_ROOMS.length, preservedRooms.concat(newRoomRows));
 
     // 3. อัปเดต UpdatedAt / Revision ของ Building และ Project
@@ -1387,7 +1405,7 @@ function createProject(req) {
     ]]);
 
     floorsSheet.getRange(floorsSheet.getLastRow() + 1, 1, 1, HEADERS_FLOORS.length).setValues([[
-      floorId, projectId, buildingId, 'FL01', floorName, 1, '', nowIso, userEmail
+      floorId, projectId, buildingId, 'FL01', floorName, 1, '', nowIso, userEmail, ''
     ]]);
 
     const folders = ensureBuildingDriveFolder_(ss, projectId, buildingId);
@@ -1525,7 +1543,7 @@ function createBuilding(req) {
     ]]);
 
     floorsSheet.getRange(floorsSheet.getLastRow() + 1, 1, 1, HEADERS_FLOORS.length).setValues([[
-      floorId, projectId, buildingId, 'FL01', 'ชั้น 1 (1st Floor)', 1, '', nowIso, userEmail
+      floorId, projectId, buildingId, 'FL01', 'ชั้น 1 (1st Floor)', 1, '', nowIso, userEmail, ''
     ]]);
 
     const folders = ensureBuildingDriveFolder_(ss, projectId, buildingId);
@@ -1688,10 +1706,20 @@ function deleteBuilding(projectId, buildingId, editorPasscode) {
 /**
  * ดึงข้อมูลห้องทั้งหมดในโครงการเพื่อ Export CSV ระดับโครงการ
  */
+function readFloorScale_(row) {
+  return row[9] ? RoomCore.floorScale(JSON.parse(String(row[9]))) : null;
+}
+
 function exportProjectRooms(projectId) {
   const pid = String(projectId || '').trim();
   const ss = getTargetSpreadsheet_();
-  const { projectsSheet, buildingsSheet, roomsSheet } = ensureDatabaseSheets_(ss);
+  const { projectsSheet, buildingsSheet, floorsSheet, roomsSheet } = ensureDatabaseSheets_(ss);
+  const scales = Object.create(null);
+  if (floorsSheet.getLastRow() >= 2) {
+    floorsSheet.getRange(2, 1, floorsSheet.getLastRow()-1, HEADERS_FLOORS.length).getValues().forEach(row => {
+      if (String(row[1]).trim() === pid) scales[JSON.stringify([String(row[2]),String(row[0])])] = readFloorScale_(row);
+    });
+  }
 
   let project = { id: pid, code: 'PRJ', name: 'Project' };
   if (projectsSheet.getLastRow() >= 2) {
@@ -1718,6 +1746,7 @@ function exportProjectRooms(projectId) {
       const bid = String(r[2] || '').trim();
       rows.push({
         ...RoomCore.unpack(r),
+        scale: scales[JSON.stringify([bid,String(r[3])])] || null,
         projectCode: String(r[4] || project.code),
         buildingCode: String(r[5] || ''),
         buildingName: buildingNameById[bid] || String(r[5] || ''),

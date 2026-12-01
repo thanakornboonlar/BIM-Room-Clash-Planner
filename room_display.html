@@ -46,6 +46,12 @@
     const m = raw.match(/^(?:[A-Z]{1,4}\d{0,2}-)+(R\d+.*)$/i);
     return m ? m[1] : raw;
   }
+  function roomMeasurementText(room, scale) {
+    var m=RoomCore.roomMetrics(room,scale);
+    function fmt(value) { return value === null ? '—' : value.toFixed(2); }
+    return 'พื้นที่ '+fmt(m.areaSqm)+' ตร.ม.'+(m.isManual ? ' (กรอกเอง)' : '')+
+      ' · กรอบ '+fmt(m.widthM)+' × '+fmt(m.heightM)+' ม. · เส้นรอบรูปภายนอก '+fmt(m.perimeterM)+' ม.';
+  }
   function createRoomLabelEl(room, options) {
     options = options || {};
     const accent = (room && room.color) || '#2563eb';
@@ -75,10 +81,10 @@
       body.appendChild(codeSpan);
     }
     const detailText = partIndex ? ('ส่วน ' + (partIndex + 1)) : (options.density === 'compact' ? '' : String((room && room.name) || ''));
-    if (detailText) {
+    if (detailText || options.area) {
       const nameSpan = document.createElement('span');
       nameSpan.className = 'room-label-name';
-      nameSpan.textContent = detailText;
+      nameSpan.textContent = [detailText, options.area].filter(Boolean).join(' · ');
       body.appendChild(nameSpan);
     }
     const dot = document.createElement('span');
@@ -112,7 +118,7 @@
       if(readOnly)box.querySelector('polygon').style.cursor='pointer';
       if(options.density==='hover')box.classList.add('label-hover-only');
       const showZone = options.showZone !== undefined ? Boolean(options.showZone) : (options.zonePrefix !== '');
-      const label = createRoomLabelEl(room, { density: options.density, showZone: showZone, partIndex: partIndex });
+      const label = createRoomLabelEl(room, { density: options.density, showZone: showZone, area: options.area, partIndex: partIndex });
       box.appendChild(label);
       if (readOnly) box.addEventListener('click',()=>select(room.id,true));
       else {
