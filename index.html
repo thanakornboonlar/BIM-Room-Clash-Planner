@@ -182,7 +182,7 @@
 
         <!-- Shown in Workspace View -->
         <div id="wsHeaderContext" class="hidden flex-wrap items-center gap-1.5 min-w-0">
-          <button id="btnBackToHub" type="button" onclick="switchMainView('hub')" class="px-2 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium transition whitespace-nowrap" title="กลับหน้า Project Hub เพื่อดูทุกโครงการ">
+          <button id="btnBackToHub" type="button" onclick="navigateBackToHub()" class="px-2 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium transition whitespace-nowrap" title="กลับหน้า Project Hub เพื่อดูทุกโครงการ">
             ← ทุกโครงการ
           </button>
           <span class="text-slate-300 text-xs">/</span>
@@ -2536,6 +2536,68 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       return qs ? (base + '?' + qs) : base;
     }
 
+    function navigateTopFrame(url) {
+      if (!url) return false;
+      try {
+        const a = document.createElement('a');
+        a.href = url;
+        a.target = '_top';
+        a.rel = 'noopener noreferrer';
+        a.style.display = 'none';
+        document.body.appendChild(a);
+        a.click();
+        setTimeout(() => {
+          if (a.parentNode) a.parentNode.removeChild(a);
+        }, 100);
+        return true;
+      } catch (_) {
+        return false;
+      }
+    }
+
+    function syncWorkspaceUrlParams() {
+      if (!IS_GAS_ENV) return;
+      try {
+        if (typeof google !== 'undefined' && google.script && google.script.history && typeof google.script.history.replace === 'function') {
+          const p = {
+            page: 'workspace',
+            project: activeProjectId || '',
+            building: activeBuildingId || '',
+            floor: activeFloorId || ''
+          };
+          if (isViewerMode) p.mode = 'view';
+          google.script.history.replace(null, p, '');
+        }
+      } catch (_) {}
+    }
+
+    async function navigateBackToHub() {
+      if (isViewerMode) {
+        showToast('อยู่ในโหมด Viewer สำหรับดูแปลนอาคารนี้เท่านั้น');
+        return;
+      }
+      if (!IS_GAS_ENV) {
+        switchMainView('hub');
+        return;
+      }
+      if (hasUnsavedCloudChanges) {
+        const choice = await showActionModal({
+          title: 'กลับหน้า Project Hub โดยไม่บันทึก?',
+          subtitle: 'มีการแก้ไขในอาคารปัจจุบันที่ยังไม่บันทึกขึ้น Google Sheets',
+          message: 'หากกลับไปหน้า Project Hub ตอนนี้ การแก้ไขล่าสุดบน Cloud ของอาคารนี้จะยังไม่ถูกบันทึก (ยังคงเก็บสำเนาไว้ในเบราว์เซอร์)',
+          actions: [
+            { label: 'อยู่หน้านี้ต่อ', value: 'cancel', variant: 'neutral' },
+            { label: 'กลับ Project Hub โดยไม่บันทึก', value: 'discard', variant: 'warning' }
+          ]
+        });
+        if (choice !== 'discard') return;
+      }
+      const hubUrl = webAppBaseUrl || buildGasPageUrl('hub', {});
+      if (!navigateTopFrame(hubUrl)) {
+        switchMainView('hub');
+      }
+    }
+
     function openStandaloneViewerPage(projectId, buildingId, floorId) {
       const url = buildGasPageUrl('viewer', {
         project: projectId || activeProjectId,
@@ -2859,6 +2921,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
         }
         hasLoadedWorkspace = true;
         switchMainView('workspace');
+        syncWorkspaceUrlParams();
         if (activeFl && !activeFl.imageData && activeFl.driveFileId) {
           ensureFloorImageLoaded(activeFl);
         }
@@ -3751,6 +3814,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       const active = getActiveFloor();
       selectedRoomId = active && active.rooms[0] ? String(active.rooms[0].id) : null;
       renderAll();
+      syncWorkspaceUrlParams();
       setTimeout(fitCanvasToViewport, 40);
       scheduleLocalPersistOnly();
       if (active && !active.imageData && active.driveFileId) {
@@ -4127,7 +4191,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
           await openProjectBuilding(proj.id, proj.buildings[0].id);
         } else {
           hasLoadedWorkspace = false;
-          switchMainView('hub');
+          if (IS_GAS_ENV) {
+            const hubUrl = webAppBaseUrl || buildGasPageUrl('hub', {});
+            if (!navigateTopFrame(hubUrl)) switchMainView('hub');
+          } else {
+            switchMainView('hub');
+          }
         }
         showToast('ลบอาคารเรียบร้อยแล้ว');
       } catch (err) {
@@ -5952,6 +6021,18 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
         isViewerMode = true;
         document.getElementById('viewerModeCheckbox').checked = true;
       }
+      if (IS_GAS_ENV || urlParams.page === 'workspace' || urlParams.project || urlParams.building || isViewerMode) {
+        const hubEl = document.getElementById('viewHub');
+        const wsEl = document.getElementById('viewWorkspace');
+        const hubCtx = document.getElementById('hubHeaderContext');
+        const wsCtx = document.getElementById('wsHeaderContext');
+        const wsStrip = document.getElementById('workspaceActionStrip');
+        if (hubEl) { hubEl.classList.add('hidden'); hubEl.classList.remove('flex'); }
+        if (wsEl) { wsEl.classList.remove('hidden'); wsEl.classList.add('flex'); }
+        if (hubCtx) { hubCtx.classList.add('hidden'); hubCtx.classList.remove('flex'); }
+        if (wsCtx) { wsCtx.classList.remove('hidden'); wsCtx.classList.add('flex'); }
+        if (wsStrip) wsStrip.classList.remove('hidden');
+      }
 
       // Standalone Embedded Mode (Google Sites HTML export)
       if (EMBEDDED_WORKSPACE_DATA && !IS_GAS_ENV) {
@@ -6016,8 +6097,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       if (targetBld) activeBuildingId = targetBld.id;
 
       const wantWorkspaceDirectly = Boolean(
-        urlParams.page !== 'hub' &&
-        (urlParams.page === 'workspace' || urlParams.project || urlParams.building || isViewerMode)
+        IS_GAS_ENV ||
+        (urlParams.page !== 'hub' &&
+        (urlParams.page === 'workspace' || urlParams.project || urlParams.building || isViewerMode))
       );
 
       if (wantWorkspaceDirectly && targetProj && targetBld) {

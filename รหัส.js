@@ -59,7 +59,7 @@ function getSafeWebAppUrl_() {
 }
 
 /**
- * จุดเริ่มต้นของ Web App — แยกเสิร์ฟหน้าแบบ Hybrid (?page=viewer | ?page=report | default index)
+ * จุดเริ่มต้นของ Web App — แยกเสิร์ฟหน้าแบบ Multi-Page (default page_hub | ?page=workspace index | ?page=viewer | ?page=report)
  * และฉีดพารามิเตอร์ Deep-Link (?project=&building=&floor=&mode=) ลงใน <meta id="gasInitParamsMeta">
  */
 function doGet(e) {
@@ -69,9 +69,9 @@ function doGet(e) {
   const projParam = String(params.project || '').trim();
   const bldParam = String(params.building || '').trim();
 
-  let targetFile = 'index';
-  let pageTitle = 'BIM Room Highlighter & Clash Sequence Planner';
-  let resolvedPage = rawPage || ((projParam || bldParam) ? 'workspace' : 'hub');
+  let targetFile = 'page_hub';
+  let pageTitle = 'BIM Project Hub — Clash Sequence Planner';
+  let resolvedPage = 'hub';
 
   if (rawPage === 'viewer' || rawMode === 'view') {
     targetFile = 'page_viewer';
@@ -81,6 +81,10 @@ function doGet(e) {
     targetFile = 'page_report';
     pageTitle = 'BIM Clash Detection Report';
     resolvedPage = 'report';
+  } else if (rawPage === 'workspace' || ((projParam || bldParam) && rawPage !== 'hub')) {
+    targetFile = 'index';
+    pageTitle = 'BIM Room Highlighter & Clash Sequence Planner';
+    resolvedPage = 'workspace';
   }
 
   const initParams = {
