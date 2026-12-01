@@ -805,7 +805,7 @@
       <!-- Quick Saved Profiles Strip -->
       <div class="px-4 sm:px-5 py-2 border-b border-slate-200 bg-white flex flex-wrap items-center gap-2">
         <span class="text-xs font-semibold text-slate-500 shrink-0">โปรไฟล์ด่วน:</span>
-        <div id="aiQuickProfileStrip" class="flex items-center gap-1.5 overflow-x-auto no-scrollbar flex-1 min-w-0"></div>
+        <div id="aiQuickProfileStrip" class="flex flex-wrap items-center gap-1.5 flex-1 min-w-0"></div>
       </div>
 
       <!-- 4 Connection Mode Tabs -->
@@ -5253,13 +5253,42 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       const wrap = document.getElementById('aiQuickProfileStrip');
       if (!wrap) return;
       const list = loadAiProfilesList();
+      const defaultIds = {};
+      DEFAULT_AI_PROFILES.forEach(dp => { defaultIds[dp.id] = true; });
       wrap.innerHTML = list.map(p => {
         const active = p.id === aiActiveProfileId;
+        const isCustom = !defaultIds[p.id];
+        if (isCustom) {
+          const pillCls = active
+            ? 'inline-flex items-center rounded-full border border-slate-900 bg-slate-900 text-white text-xs font-medium overflow-hidden'
+            : 'inline-flex items-center rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-medium overflow-hidden';
+          const delCls = active
+            ? 'px-1.5 py-1 text-[11px] hover:bg-slate-700 text-slate-300 hover:text-white transition'
+            : 'px-1.5 py-1 text-[11px] hover:bg-rose-100 text-slate-400 hover:text-rose-600 transition';
+          return '<span class="' + pillCls + '">' +
+            '<button type="button" data-ai-profile="' + escapeHtml(p.id) + '" class="px-2.5 py-1 cursor-pointer">' + escapeHtml(p.label) + '</button>' +
+            '<button type="button" data-ai-profile-delete="' + escapeHtml(p.id) + '" class="' + delCls + '" title="ลบโปรไฟล์นี้">×</button>' +
+            '</span>';
+        }
         const cls = active
-          ? 'shrink-0 px-2.5 py-1 rounded-full border border-slate-900 bg-slate-900 text-white text-xs font-medium transition'
-          : 'shrink-0 px-2.5 py-1 rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-medium transition';
-        return '<button type="button" onclick="applyAiQuickProfile(\'' + escapeHtml(p.id) + '\')" class="' + cls + '">' + escapeHtml(p.label) + '</button>';
+          ? 'shrink-0 px-2.5 py-1 rounded-full border border-slate-900 bg-slate-900 text-white text-xs font-medium transition cursor-pointer'
+          : 'shrink-0 px-2.5 py-1 rounded-full border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-medium transition cursor-pointer';
+        return '<button type="button" data-ai-profile="' + escapeHtml(p.id) + '" class="' + cls + '">' + escapeHtml(p.label) + '</button>';
       }).join('');
+    }
+
+    function syncActiveAiProfileHighlight() {
+      const list = loadAiProfilesList();
+      const matched = list.find(p => {
+        if ((p.tab || 'cloud') !== aiActiveTab) return false;
+        if (aiActiveTab === 'cloud') return p.cloudProvider === aiCloudProvider;
+        if (aiActiveTab === 'subscribe') return !p.subApp || p.subApp === aiSubApp;
+        if (aiActiveTab === 'local') return !p.localPreset || p.localPreset === aiLocalPreset;
+        if (aiActiveTab === 'custom') return !p.customPreset || p.customPreset === aiCustomPreset;
+        return false;
+      });
+      aiActiveProfileId = matched ? matched.id : '';
+      renderAiQuickProfiles();
     }
 
     function applyAiQuickProfile(profileId) {
@@ -5268,17 +5297,32 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       if (!prof) return;
       aiActiveProfileId = prof.id;
       if (prof.cloudProvider) aiCloudProvider = prof.cloudProvider;
-      if (prof.subApp) aiSubApp = prof.subApp;
-      if (prof.localPreset) applyLocalAiPreset(prof.localPreset, true);
-      if (prof.customPreset) applyCustomAiPreset(prof.customPreset, true);
+      if (prof.tab === 'subscribe' || prof.subApp) setAiSubApp(prof.subApp || 'chatgpt', true);
+      if (prof.tab === 'local' || prof.localPreset) applyLocalAiPreset(prof.localPreset || 'ollama', false, true);
+      if (prof.tab === 'custom' || prof.customPreset) applyCustomAiPreset(prof.customPreset || 'typhoon', false, true);
       if (prof.customUrl) document.getElementById('aiEndpointInput').value = prof.customUrl;
       if (prof.customModel) document.getElementById('aiCustomModelInput').value = prof.customModel;
       if (prof.localUrl) document.getElementById('aiLocalUrlInput').value = prof.localUrl;
       if (prof.localModel) document.getElementById('aiLocalCustomModelInput').value = prof.localModel;
       if (prof.customRoute) onCustomRouteChange(prof.customRoute);
-      setAiModeTab(prof.tab || 'cloud');
+      setAiModeTab(prof.tab || 'cloud', true);
       renderAiQuickProfiles();
       showToast('สลับโปรไฟล์ AI: ' + prof.label);
+    }
+
+    function deleteSavedAiProfile(profileId) {
+      try {
+        const raw = localStorage.getItem(AI_PROFILES_STORAGE_KEY);
+        const existing = raw ? JSON.parse(raw) : [];
+        const next = Array.isArray(existing) ? existing.filter(p => p && p.id !== profileId) : [];
+        localStorage.setItem(AI_PROFILES_STORAGE_KEY, JSON.stringify(next));
+      } catch (_) {}
+      if (aiActiveProfileId === profileId) {
+        syncActiveAiProfileHighlight();
+      } else {
+        renderAiQuickProfiles();
+      }
+      showToast('ลบโปรไฟล์ที่บันทึกไว้แล้ว');
     }
 
     function saveCurrentAiProfile() {
@@ -5321,10 +5365,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       document.getElementById('aiStatusBox').classList.add('hidden');
       renderAiQuickProfiles();
       renderAiCloudGrid();
-      applyLocalAiPreset(aiLocalPreset, true);
-      applyCustomAiPreset(aiCustomPreset, true);
-      setAiSubApp(aiSubApp);
-      setAiModeTab(aiActiveTab);
+      applyLocalAiPreset(aiLocalPreset, true, true);
+      applyCustomAiPreset(aiCustomPreset, true, true);
+      setAiSubApp(aiSubApp, true);
+      setAiModeTab(aiActiveTab, true);
+      syncActiveAiProfileHighlight();
     }
 
     function closeAiModal() {
@@ -5332,7 +5377,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       document.getElementById('aiModal').classList.remove('flex');
     }
 
-    function setAiModeTab(tab) {
+    function setAiModeTab(tab, skipProfileSync) {
       aiActiveTab = tab || 'cloud';
       document.querySelectorAll('.ai-mode-tab').forEach(btn => {
         const active = btn.dataset.aiTab === aiActiveTab;
@@ -5363,6 +5408,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       }
 
       if (aiActiveTab === 'cloud') renderAiCloudGrid();
+      if (!skipProfileSync) syncActiveAiProfileHighlight();
       updateAiReadyPill();
     }
 
@@ -5386,7 +5432,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
             ? 'border-violet-600 bg-violet-50/50 ring-1 ring-violet-600'
             : 'border-slate-200 bg-white hover:bg-slate-50';
           return [
-            '<button type="button" onclick="selectAiCloudProvider(\'' + escapeHtml(p.id) + '\')" class="text-left p-2.5 rounded-xl border transition flex flex-col gap-1 ' + cardCls + '">',
+            '<button type="button" data-ai-cloud-provider="' + escapeHtml(p.id) + '" class="text-left p-2.5 rounded-xl border transition flex flex-col gap-1 cursor-pointer ' + cardCls + '">',
             '  <div class="flex items-center justify-between gap-1.5">',
             '    <span class="font-semibold text-slate-900 truncate">' + escapeHtml(p.name) + '</span>',
             '    <span class="px-1.5 py-0.5 rounded border text-[10px] font-semibold shrink-0 ' + badgeCls + '">' + badgeText + '</span>',
@@ -5421,6 +5467,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
     function selectAiCloudProvider(providerId) {
       aiCloudProvider = providerId || 'gemini';
       renderAiCloudGrid();
+      syncActiveAiProfileHighlight();
     }
 
     function onAiApiKeyInput(val) {
@@ -5440,7 +5487,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       if (hintEl) hintEl.textContent = found ? found.hint : '';
     }
 
-    function setAiSubApp(app) {
+    function setAiSubApp(app, skipProfileSync) {
       aiSubApp = app || 'chatgpt';
       const hints = {
         chatgpt: 'อัปโหลดรูปแปลนลง ChatGPT Plus / Team แล้ววาง Prompt มาตรฐาน BIM',
@@ -5460,6 +5507,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
           ? 'ai-sub-app px-2.5 py-1 rounded-full border border-slate-900 bg-slate-900 text-white text-xs font-medium'
           : 'ai-sub-app px-2.5 py-1 rounded-full border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-xs font-medium';
       });
+      if (!skipProfileSync) syncActiveAiProfileHighlight();
       updateAiReadyPill();
     }
 
@@ -5516,7 +5564,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
         const rooms = parseRoomsFromAiText(raw);
         const zones = new Set(rooms.map(r => r.zone).filter(Boolean));
         aiParsedSubRooms = rooms;
-        statusEl.textContent = `✓ JSON ถูกต้อง: พบ ${rooms.length} ห้อง (${zones.size} Zone) พร้อมเปิดตรวจทาน`;
+        statusEl.textContent = '✓ JSON ถูกต้อง: พบ ' + rooms.length + ' ห้อง (' + zones.size + ' Zone) พร้อมเปิดตรวจทาน';
         statusEl.className = 'text-xs font-semibold text-emerald-600';
       } catch (_) {
         aiParsedSubRooms = null;
@@ -5526,7 +5574,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       updateAiReadyPill();
     }
 
-    function applyLocalAiPreset(presetKey, silent) {
+    function applyLocalAiPreset(presetKey, silent, skipProfileSync) {
       aiLocalPreset = presetKey || 'ollama';
       const preset = AI_LOCAL_PRESETS[aiLocalPreset] || AI_LOCAL_PRESETS.ollama;
       document.querySelectorAll('.ai-local-preset').forEach(btn => {
@@ -5546,6 +5594,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       if (!silent) {
         document.getElementById('aiLocalCustomModelInput').value = '';
       }
+      if (!skipProfileSync) syncActiveAiProfileHighlight();
       updateAiReadyPill();
     }
 
@@ -5609,7 +5658,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       el.classList.toggle('flex');
     }
 
-    function applyCustomAiPreset(presetKey, silent) {
+    function applyCustomAiPreset(presetKey, silent, skipProfileSync) {
       aiCustomPreset = presetKey || 'typhoon';
       const preset = AI_CUSTOM_PRESETS[aiCustomPreset] || AI_CUSTOM_PRESETS.blank;
       document.querySelectorAll('.ai-custom-preset').forEach(btn => {
@@ -5629,6 +5678,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
           document.getElementById('aiCustomModelInput').value = preset.model;
         }
       }
+      if (!skipProfileSync) syncActiveAiProfileHighlight();
       updateAiReadyPill();
     }
 
@@ -5664,7 +5714,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
         label = hasKey ? ('พร้อมใช้ (' + aiCloudProvider + ')') : ('รอ API Key (' + aiCloudProvider + ')');
       } else if (aiActiveTab === 'subscribe') {
         ready = Boolean(aiParsedSubRooms);
-        label = ready ? `JSON พร้อมนำเข้า (${aiParsedSubRooms.length} ห้อง)` : ('โหมด ' + aiSubApp.toUpperCase());
+        label = ready ? ('JSON พร้อมนำเข้า (' + aiParsedSubRooms.length + ' ห้อง)') : ('โหมด ' + aiSubApp.toUpperCase());
       } else if (aiActiveTab === 'local') {
         const u = document.getElementById('aiLocalUrlInput').value.trim();
         const m = getActiveLocalModelId();
@@ -6399,6 +6449,28 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
        BOOTSTRAP
        ========================================================= */
     function attachDelegatedListeners() {
+      const aiProfileStrip = document.getElementById('aiQuickProfileStrip');
+      if (aiProfileStrip) {
+        aiProfileStrip.addEventListener('click', e => {
+          const delBtn = e.target.closest('[data-ai-profile-delete]');
+          if (delBtn) {
+            e.stopPropagation();
+            deleteSavedAiProfile(delBtn.dataset.aiProfileDelete);
+            return;
+          }
+          const profBtn = e.target.closest('[data-ai-profile]');
+          if (profBtn) applyAiQuickProfile(profBtn.dataset.aiProfile);
+        });
+      }
+
+      const aiCloudGrid = document.getElementById('aiCloudProviderGrid');
+      if (aiCloudGrid) {
+        aiCloudGrid.addEventListener('click', e => {
+          const card = e.target.closest('[data-ai-cloud-provider]');
+          if (card) selectAiCloudProvider(card.dataset.aiCloudProvider);
+        });
+      }
+
       document.getElementById('zoneKpiSection').addEventListener('click', e => {
         const grpBtn = e.target.closest('[data-zone-group]');
         if (grpBtn) {
