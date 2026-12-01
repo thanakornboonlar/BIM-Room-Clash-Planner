@@ -314,7 +314,7 @@
   function getShortZoneBadge(zoneName) {
     const clean = String(zoneName || '').trim();
     if (!clean) return '';
-    const discMatch = clean.match(/^(CORE|MEP|WET|PROD|STOR|OFF|CIRC|EXT|ARCH|STR)(?:[- ]([0-9A-Z]{1,2}))?(?=\s|$|[-–—:])/i);
+    const discMatch = clean.match(/^(CORE|CIRC|MEP|WET|SVC|PROD|LAB|STOR|OFF|PARK|ROOF|EXT|PUB|UNIT|MED|ARCH|STR)(?:[- ]([0-9A-Z]{1,2}))?(?=\s|$|[-–—:])/i);
     if (discMatch) {
       return (discMatch[1] + (discMatch[2] ? ('-' + discMatch[2]) : '')).toUpperCase();
     }
