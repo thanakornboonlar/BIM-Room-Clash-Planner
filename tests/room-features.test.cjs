@@ -6,10 +6,11 @@ const C=require('../room_core.js');
 const concave=[{x:10,y:10},{x:30,y:10},{x:30,y:20},{x:20,y:20},{x:20,y:30},{x:10,y:30}];
 const second=[{x:40,y:10},{x:45,y:10},{x:45,y:15},{x:40,y:15}];
 const check=(status='Pending',note='')=>({id:'c1',text:'ตรวจ Sleeve',status,assignee:'MEP',dueDate:'2026-12-05',note,evidence:''});
-function editorContext() {
+function editorContext(setup) {
   const context=vm.createContext({console,URLSearchParams,URL,Set,Map,Blob,Date,JSON,Number,Math,Promise,
     document:{addEventListener(){},querySelector(){return null;}},window:{location:{search:'',href:'http://localhost/'}},
     location:{search:''},localStorage:{getItem(){return null;}},sessionStorage:{getItem(){return null;}}});
+  if(typeof setup==='function')setup(context);
   const html=fs.readFileSync('index.html','utf8');
   for(const m of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi))if(m[1].trim())vm.runInContext(m[1],context);
   return context;
@@ -321,4 +322,116 @@ test('bindScaleTool respects Space/Pan mode and resetScalePoints allows re-picki
   vm.runInContext('resetScalePoints()',ctx);
   assert.equal(vm.runInContext('scaleDraft.first',ctx),null);
   assert.equal(vm.runInContext('scaleDraft.second',ctx),null);
+});
+
+test('undo/redo tracks per-floor polygon, vertex, scale, area, draft, drag, and field edits with Ctrl+Z/Ctrl+Y',()=>{
+  const docListeners={};
+  const winListeners={};
+  const fakeEls={};
+  const mkEl=()=>({style:{},innerHTML:'',value:'',textContent:'',checked:false,hidden:false,disabled:false,dataset:{},
+    classList:{add(){},remove(){},toggle(){}},setAttribute(){},focus(){},appendChild(){},after(){},before(){},remove(){},
+    addEventListener(){},removeEventListener(){},
+    getBoundingClientRect:()=>({left:0,top:0,width:100,height:100}),
+    querySelector(){return mkEl();},querySelectorAll(){return [];}});
+  const ctx=editorContext(c=>{
+    c.document.addEventListener=(ev,fn)=>{docListeners[ev]=fn;};
+    c.document.querySelector=()=>null;
+    c.document.getElementById=id=>(fakeEls[id] ||= mkEl());
+    c.document.createElement=()=>mkEl();
+    c.window.addEventListener=(ev,fn)=>{winListeners[ev]=fn;};
+    c.window.removeEventListener=(ev)=>{delete winListeners[ev];};
+    c.setTimeout=()=>{return 1;};
+    c.clearTimeout=()=>{};
+  });
+  // Silence heavy full-DOM renders cleanly while preserving state mutations
+  vm.runInContext(`
+    renderOverlayBoxes = function(){};
+    renderInspector = function(){};
+    renderTable = function(){};
+    renderTreeDrawer = function(){};
+    renderFloorTabs = function(){};
+    renderZoneSummaryAndFilters = function(){};
+    refreshZoneDatalist = function(){};
+    renderPlanImage = function(){};
+    renderBreadcrumbs = function(){};
+    scheduleAutoSave = function(){};
+    setInspectorDrawerOpen = function(){};
+    floors=[
+      {id:'fl1',rooms:[{id:'r1',code:'R1',name:'Lobby',zone:'',x:10,y:10,w:20,h:20,polygons:[],reviews:{}}],scale:null},
+      {id:'fl2',rooms:[{id:'r2',code:'R1',name:'Upper',zone:'',x:5,y:5,w:10,h:10,polygons:[],reviews:{}}],scale:null}
+    ];
+    activeFloorId='fl1'; selectedRoomId='r1'; isViewerMode=false; currentMainView='workspace';
+    activeProjectId='p1'; activeBuildingId='b1';
+  `,ctx);
+  ctx.updateUndoRedoButtons();
+  assert.equal(fakeEls.btnUndoFloor.disabled,true);
+  assert.equal(fakeEls.btnRedoFloor.disabled,true);
+
+  ctx.convertRectToPolygon();
+  assert.equal(vm.runInContext('floors[0].rooms[0].polygons[0].length',ctx),4);
+  assert.equal(fakeEls.btnUndoFloor.disabled,false);
+
+  ctx.deletePolygonVertex('r1',0,3);
+  assert.equal(vm.runInContext('floors[0].rooms[0].polygons[0].length',ctx),3);
+
+  ctx.document.getElementById('manualArea').value='48.5';
+  ctx.setManualArea(false);
+  assert.equal(vm.runInContext('floors[0].rooms[0].area.manualSqm',ctx),48.5);
+
+  vm.runInContext(`scaleDraft={floor:floors[0],aspect:1,ortho:true,shift:false,first:null,cursor:null,second:null};`,ctx);
+  ctx.commitPlanScale({widthM:50,aspect:1});
+  assert.equal(vm.runInContext('floors[0].scale.widthM',ctx),50);
+
+  // Per-floor isolation: fl2 should still have empty undo stack
+  vm.runInContext(`activeFloorId='fl2'; selectedRoomId='r2';`,ctx);
+  ctx.updateUndoRedoButtons();
+  assert.equal(fakeEls.btnUndoFloor.disabled,true);
+
+  // Back to fl1 & test Ctrl+Z ignores INPUT targets
+  vm.runInContext(`activeFloorId='fl1'; selectedRoomId='r1';`,ctx);
+  ctx.updateUndoRedoButtons();
+  let inputPrevented=false;
+  docListeners.keydown({ctrlKey:true,key:'z',target:{tagName:'INPUT'},preventDefault(){inputPrevented=true;},stopImmediatePropagation(){}});
+  assert.equal(inputPrevented,false);
+  assert.equal(vm.runInContext('floors[0].scale.widthM',ctx),50);
+
+  // Ctrl+Z outside inputs undoes scale edit -> then undo area -> undo vertex delete -> undo polygon convert
+  docListeners.keydown({ctrlKey:true,key:'z',target:{tagName:'DIV'},preventDefault(){},stopImmediatePropagation(){}});
+  assert.equal(vm.runInContext('floors[0].scale',ctx),null);
+  assert.equal(ctx.undoFloorChange(),true);
+  assert.equal(vm.runInContext('floors[0].rooms[0].area?.manualSqm',ctx),undefined);
+  assert.equal(ctx.undoFloorChange(),true);
+  assert.equal(vm.runInContext('floors[0].rooms[0].polygons[0].length',ctx),4);
+  assert.equal(ctx.undoFloorChange(),true);
+  assert.equal(vm.runInContext('floors[0].rooms[0].polygons.length',ctx),0);
+  assert.equal(fakeEls.btnUndoFloor.disabled,true);
+  assert.equal(fakeEls.btnRedoFloor.disabled,false);
+
+  // Ctrl+Y & Ctrl+Shift+Z redo, and new edit clears redo stack
+  docListeners.keydown({ctrlKey:true,key:'y',target:{tagName:'DIV'},preventDefault(){},stopImmediatePropagation(){}});
+  assert.equal(vm.runInContext('floors[0].rooms[0].polygons[0].length',ctx),4);
+  docListeners.keydown({ctrlKey:true,shiftKey:true,key:'Z',target:{tagName:'DIV'},preventDefault(){},stopImmediatePropagation(){}});
+  assert.equal(vm.runInContext('floors[0].rooms[0].polygons[0].length',ctx),3);
+  ctx.document.getElementById('manualArea').value='22.25';
+  ctx.setManualArea(false);
+  assert.equal(fakeEls.btnRedoFloor.disabled,true);
+
+  // commitDraftToRoom reshape + undo/redo
+  vm.runInContext(`polygonDraft={floorId:'fl1',roomId:'r1',mode:'rect',points:[]};`,ctx);
+  ctx.commitDraftToRoom(null,{x:15,y:15,w:25,h:25});
+  assert.equal(vm.runInContext('floors[0].rooms[0].x',ctx),15);
+  assert.equal(vm.runInContext('floors[0].rooms[0].polygons.length',ctx),0);
+  assert.equal(ctx.undoFloorChange(),true);
+  assert.equal(vm.runInContext('floors[0].rooms[0].polygons[0].length',ctx),3);
+
+  // startDrag -> onDragMove -> onDragEnd move & undo/redo
+  const beforeDragX=vm.runInContext('floors[0].rooms[0].x',ctx);
+  ctx.startDrag({button:0,isPrimary:true,clientX:10,clientY:10,preventDefault(){},stopPropagation(){}},'r1','move');
+  ctx.onDragMove({clientX:25,clientY:10,pointerType:'mouse',buttons:1,shiftKey:false});
+  ctx.onDragEnd({type:'pointerup'});
+  assert.notEqual(vm.runInContext('floors[0].rooms[0].x',ctx),beforeDragX);
+  assert.equal(ctx.undoFloorChange(),true);
+  assert.equal(vm.runInContext('floors[0].rooms[0].x',ctx),beforeDragX);
+  assert.equal(ctx.redoFloorChange(),true);
+  assert.notEqual(vm.runInContext('floors[0].rooms[0].x',ctx),beforeDragX);
 });

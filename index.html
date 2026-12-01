@@ -354,6 +354,10 @@
 
         <!-- Right: Room & Canvas Primary Actions -->
         <div class="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full">
+          <div id="floorUndoRedoGroup" class="inline-flex items-center rounded-md border border-slate-300 bg-white overflow-hidden">
+            <button id="btnUndoFloor" type="button" onclick="undoFloorChange()" disabled class="px-2 py-1 text-slate-700 hover:bg-slate-100 disabled:opacity-35 disabled:cursor-not-allowed text-xs font-semibold transition border-r border-slate-200" title="ย้อนกลับ (Ctrl+Z)" aria-label="ย้อนกลับ (Ctrl+Z)">↶</button>
+            <button id="btnRedoFloor" type="button" onclick="redoFloorChange()" disabled class="px-2 py-1 text-slate-700 hover:bg-slate-100 disabled:opacity-35 disabled:cursor-not-allowed text-xs font-semibold transition" title="ทำซ้ำ (Ctrl+Y)" aria-label="ทำซ้ำ (Ctrl+Y)">↷</button>
+          </div>
           <button id="btnAddRoom" type="button" onclick="addNewRoom()" class="px-2.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition whitespace-nowrap">
             + เพิ่มห้อง
           </button>
@@ -446,6 +450,8 @@
               <span class="px-1.5 py-0.5 rounded bg-slate-900 text-white text-[10px] font-bold">FOCUS CAD</span>
               <span id="fsFloorBadge" class="font-semibold text-slate-800">ชั้น 1 (1st Floor)</span>
               <span class="text-slate-300">|</span>
+              <button id="btnFsUndoFloor" type="button" onclick="undoFloorChange()" disabled class="px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 disabled:opacity-35 disabled:cursor-not-allowed text-slate-700 text-[11px] font-semibold" title="ย้อนกลับ (Ctrl+Z)" aria-label="ย้อนกลับ (Ctrl+Z)">↶</button>
+              <button id="btnFsRedoFloor" type="button" onclick="redoFloorChange()" disabled class="px-1.5 py-0.5 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 disabled:opacity-35 disabled:cursor-not-allowed text-slate-700 text-[11px] font-semibold" title="ทำซ้ำ (Ctrl+Y)" aria-label="ทำซ้ำ (Ctrl+Y)">↷</button>
               <button id="btnFsAddRoom" type="button" onclick="addNewRoom()" class="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-medium">+ เพิ่มกรอบ</button>
               <button id="btnFsPlanScale" type="button" onclick="startScaleTool()" class="px-2 py-0.5 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-semibold">📏 สเกล</button>
               <label class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-700 cursor-pointer"><input id="fsShowRoomArea" type="checkbox" onchange="toggleShowRoomArea(this.checked)"> ตร.ม.</label>
@@ -1407,6 +1413,129 @@
   const CHECK_LABELS = { Pending:'รอตรวจ', Passed:'ผ่าน', Issue:'พบปัญหา', NA:'ไม่เกี่ยวข้อง' };
 
   var scaleDraft = null;
+  var floorHistoryMap = {};
+  var MAX_FLOOR_HISTORY = 50;
+
+  function getFloorHistoryBucket(floorId) {
+    if (floorId === undefined || floorId === null || floorId === '') return null;
+    var key = String(floorId);
+    if (!floorHistoryMap[key]) floorHistoryMap[key] = { undo: [], redo: [] };
+    return floorHistoryMap[key];
+  }
+  function captureFloorSnapshot(floor) {
+    var target = floor || ((typeof getActiveFloor === 'function') ? getActiveFloor() : null);
+    if (!target) return null;
+    return {
+      rooms: JSON.parse(JSON.stringify(target.rooms || [])),
+      scale: target.scale ? JSON.parse(JSON.stringify(target.scale)) : null,
+      selectedRoomId: (typeof selectedRoomId !== 'undefined' && selectedRoomId != null) ? String(selectedRoomId) : null
+    };
+  }
+  function updateUndoRedoButtons() {
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+    var floor = (typeof getActiveFloor === 'function') ? getActiveFloor() : null;
+    var bucket = floor ? getFloorHistoryBucket(floor.id) : null;
+    var viewer = (typeof isViewerMode !== 'undefined' && !!isViewerMode);
+    var undoList = (bucket && bucket.undo) ? bucket.undo : [];
+    var redoList = (bucket && bucket.redo) ? bucket.redo : [];
+    var lastUndo = undoList.length ? undoList[undoList.length - 1] : null;
+    var lastRedo = redoList.length ? redoList[redoList.length - 1] : null;
+    var undoTitle = lastUndo ? ('ย้อนกลับ: ' + lastUndo.label + ' (Ctrl+Z)') : 'ย้อนกลับ (Ctrl+Z)';
+    var redoTitle = lastRedo ? ('ทำซ้ำ: ' + lastRedo.label + ' (Ctrl+Y)') : 'ทำซ้ำ (Ctrl+Y)';
+    ['btnUndoFloor', 'btnFsUndoFloor'].forEach(function(id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      el.disabled = viewer || !floor || !undoList.length;
+      el.title = undoTitle;
+      if (typeof el.setAttribute === 'function') el.setAttribute('aria-label', undoTitle);
+    });
+    ['btnRedoFloor', 'btnFsRedoFloor'].forEach(function(id) {
+      var el = document.getElementById(id);
+      if (!el) return;
+      el.disabled = viewer || !floor || !redoList.length;
+      el.title = redoTitle;
+      if (typeof el.setAttribute === 'function') el.setAttribute('aria-label', redoTitle);
+    });
+  }
+  function clearAllFloorHistory(floorId) {
+    if (floorId !== undefined && floorId !== null && floorId !== '') {
+      delete floorHistoryMap[String(floorId)];
+    } else {
+      floorHistoryMap = {};
+    }
+    updateUndoRedoButtons();
+  }
+  function pushFloorUndoSnapshot(floorId, label, beforeSnap) {
+    if ((typeof isViewerMode !== 'undefined' && isViewerMode) || !floorId || !beforeSnap) return;
+    var bucket = getFloorHistoryBucket(floorId);
+    if (!bucket) return;
+    bucket.undo.push({ label: String(label || 'แก้ไขข้อมูล'), snap: beforeSnap });
+    if (bucket.undo.length > MAX_FLOOR_HISTORY) bucket.undo.shift();
+    bucket.redo = [];
+    updateUndoRedoButtons();
+  }
+  function applyFloorHistorySnapshot(floor, snap) {
+    if (!floor || !snap) return;
+    var restoredRooms = JSON.parse(JSON.stringify(snap.rooms || []));
+    floor.rooms = (typeof RoomCore !== 'undefined' && RoomCore && typeof RoomCore.room === 'function')
+      ? restoredRooms.map(function(r) { return RoomCore.room(r); })
+      : restoredRooms;
+    floor.scale = snap.scale ? JSON.parse(JSON.stringify(snap.scale)) : null;
+    var hasSelected = snap.selectedRoomId && floor.rooms.some(function(r) { return String(r.id) === String(snap.selectedRoomId); });
+    if (hasSelected) selectedRoomId = String(snap.selectedRoomId);
+    else selectedRoomId = floor.rooms[0] ? String(floor.rooms[0].id) : null;
+    if (typeof renderAll === 'function') {
+      renderAll();
+    } else {
+      if (typeof renderOverlayBoxes === 'function') renderOverlayBoxes();
+      if (typeof renderInspector === 'function') renderInspector();
+      if (typeof renderTable === 'function') renderTable();
+    }
+    if (typeof renderZoneSummaryAndFilters === 'function') renderZoneSummaryAndFilters();
+    if (typeof scheduleAutoSave === 'function') scheduleAutoSave();
+  }
+  function undoFloorChange() {
+    if (typeof isViewerMode !== 'undefined' && isViewerMode) return false;
+    if (typeof polygonDraft !== 'undefined' && polygonDraft) return false;
+    if (scaleDraft && typeof cancelScaleTool === 'function') cancelScaleTool();
+    var floor = (typeof getActiveFloor === 'function') ? getActiveFloor() : null;
+    if (!floor) return false;
+    var bucket = getFloorHistoryBucket(floor.id);
+    if (!bucket || !bucket.undo.length) {
+      if (typeof showToast === 'function') showToast('ไม่มีรายการที่ย้อนกลับได้');
+      updateUndoRedoButtons();
+      return false;
+    }
+    var entry = bucket.undo.pop();
+    var currentSnap = captureFloorSnapshot(floor);
+    bucket.redo.push({ label: entry.label, snap: currentSnap });
+    if (bucket.redo.length > MAX_FLOOR_HISTORY) bucket.redo.shift();
+    applyFloorHistorySnapshot(floor, entry.snap);
+    updateUndoRedoButtons();
+    if (typeof showToast === 'function') showToast('ย้อนกลับ: ' + entry.label, 2200);
+    return true;
+  }
+  function redoFloorChange() {
+    if (typeof isViewerMode !== 'undefined' && isViewerMode) return false;
+    if (typeof polygonDraft !== 'undefined' && polygonDraft) return false;
+    if (scaleDraft && typeof cancelScaleTool === 'function') cancelScaleTool();
+    var floor = (typeof getActiveFloor === 'function') ? getActiveFloor() : null;
+    if (!floor) return false;
+    var bucket = getFloorHistoryBucket(floor.id);
+    if (!bucket || !bucket.redo.length) {
+      if (typeof showToast === 'function') showToast('ไม่มีรายการที่ทำซ้ำได้');
+      updateUndoRedoButtons();
+      return false;
+    }
+    var entry = bucket.redo.pop();
+    var currentSnap = captureFloorSnapshot(floor);
+    bucket.undo.push({ label: entry.label, snap: currentSnap });
+    if (bucket.undo.length > MAX_FLOOR_HISTORY) bucket.undo.shift();
+    applyFloorHistorySnapshot(floor, entry.snap);
+    updateUndoRedoButtons();
+    if (typeof showToast === 'function') showToast('ทำซ้ำ: ' + entry.label, 2200);
+    return true;
+  }
   function areaLabel(room) {
     var el=document.getElementById('showRoomArea');
     if (!el || !el.checked) return '';
@@ -1510,7 +1639,10 @@
   }
   function commitPlanScale(scale) {
     if (!scaleDraft || isViewerMode || scaleDraft.floor !== getActiveFloor()) return;
-    scaleDraft.floor.scale=scale;
+    var targetFloor=scaleDraft.floor;
+    var beforeSnap=captureFloorSnapshot(targetFloor);
+    targetFloor.scale=scale;
+    pushFloorUndoSnapshot(targetFloor.id, scale ? 'ตั้งสเกลแปลน' : 'ล้างสเกลแปลน', beforeSnap);
     cancelScaleTool(); renderOverlayBoxes(); renderInspector(); renderTable(); scheduleAutoSave();
   }
   function applyPlanScale() {
@@ -1558,7 +1690,10 @@
     var value=reset ? null : Number(document.getElementById('manualArea').value);
     var area=RoomCore.areaMeta({manualSqm:value});
     if (!reset && area.manualSqm === null) { showToast('กรอกพื้นที่มากกว่า 0 โดยใช้ทศนิยมได้ 2 ตำแหน่ง'); return; }
+    var floor=(typeof getActiveFloor === 'function') ? getActiveFloor() : null;
+    var beforeSnap=floor ? captureFloorSnapshot(floor) : null;
     room.area=area;
+    if (floor && beforeSnap) pushFloorUndoSnapshot(floor.id, reset ? 'รีเซ็ตพื้นที่ห้อง' : 'กำหนดพื้นที่ห้อง', beforeSnap);
     renderInspector(); renderOverlayBoxes(); renderTable(); scheduleAutoSave();
   }
   function roomInspectionHtml(room) {
@@ -1711,7 +1846,10 @@
   function commitDraftToRoom(polygonsList,rectBounds) {
     const floor=getActiveFloor();if(!floor||String(floor.id)!==String(polygonDraft.floorId))throw new Error('ชั้นที่กำลังวาดเปลี่ยนแล้ว');
     let room=floor.rooms.find(r=>String(r.id)===String(polygonDraft.roomId));
-    if(!room){if(polygonDraft.roomId)throw new Error('ห้องที่กำลังวาดถูกลบแล้ว');addNewRoom();room=getSelectedRoom();room.polygons=[];}
+    const isNewRoom=!room;
+    if(isNewRoom&&polygonDraft.roomId)throw new Error('ห้องที่กำลังวาดถูกลบแล้ว');
+    const beforeSnap=captureFloorSnapshot(floor);
+    if(isNewRoom){addNewRoom(true);room=getSelectedRoom();room.polygons=[];}
     if(polygonsList) {
       room.polygons=RoomCore.polygons(polygonsList);
       Object.assign(room,RoomCore.bounds(room.polygons));
@@ -1720,6 +1858,7 @@
       Object.assign(room,rectBounds);
     }
     invalidateRoomReview(room);
+    pushFloorUndoSnapshot(floor.id,isNewRoom?'วาดขอบเขตห้อง':'แก้ไขขอบเขตห้อง',beforeSnap);
     selectedRoomId=room.id;polygonDraft=null;renderAll();renderPolygonDraft();setInspectorDrawerOpen(true);scheduleAutoSave();
   }
   function renderPolygonDraft(svgOnly) {
@@ -1824,10 +1963,13 @@
     } catch(err){renderPolygonDraft();showToast(err.message,4000);}
   }
   function convertRectToPolygon() {
-    if(isViewerMode)return;const room=getSelectedRoom();if(!room||(room.polygons&&room.polygons.length))return;
+    if(isViewerMode)return;const floor=getActiveFloor(),room=getSelectedRoom();if(!room||(room.polygons&&room.polygons.length))return;
     try{
+      const beforeSnap=floor?captureFloorSnapshot(floor):null;
       room.polygons=RoomCore.polygons(RoomCore.parts(room));Object.assign(room,RoomCore.bounds(room.polygons));
-      invalidateRoomReview(room);renderAll();scheduleAutoSave();
+      invalidateRoomReview(room);
+      if(floor&&beforeSnap)pushFloorUndoSnapshot(floor.id,'แปลงเป็นหลายเหลี่ยม',beforeSnap);
+      renderAll();scheduleAutoSave();
       showToast('แปลงเป็นขอบเขตหลายเหลี่ยมแล้ว — ลากจุดม่วงหรือคลิกจุดขาวกลางเส้นเพื่อเพิ่มมุม');
     }catch(err){showToast(err.message,3500);}
   }
@@ -1835,26 +1977,40 @@
     if(isViewerMode)return;
     const floor=getActiveFloor(),room=floor&&floor.rooms.find(r=>String(r.id)===String(roomId));if(!room)return;
     try{
+      const beforeSnap=captureFloorSnapshot(floor);
       room.polygons=RoomCore.insertVertex(room.polygons,partIndex,edgeIndex,pt);
       selectedRoomId=String(roomId);
       startDrag(e,roomId,'vertex',{partIndex:partIndex,vertexIndex:edgeIndex+1});
-      if(typeof dragState!=='undefined'&&dragState){dragState.moved=true;dragState.vertexInserted=true;}
+      if(typeof dragState!=='undefined'&&dragState){
+        dragState.moved=true;dragState.vertexInserted=true;dragState.beforeSnap=beforeSnap;
+      }else{
+        Object.assign(room,RoomCore.bounds(room.polygons));
+        invalidateRoomReview(room);
+        pushFloorUndoSnapshot(floor.id,'เพิ่มจุดมุม',beforeSnap);
+        renderAll();scheduleAutoSave();
+      }
     }catch(err){showToast(err.message,3500);}
   }
   function deletePolygonVertex(roomId,partIndex,vertexIndex) {
     if(isViewerMode)return;
     const floor=getActiveFloor(),room=floor&&floor.rooms.find(r=>String(r.id)===String(roomId));if(!room)return;
     try{
+      const beforeSnap=captureFloorSnapshot(floor);
       room.polygons=RoomCore.removeVertex(room.polygons,partIndex,vertexIndex);
       Object.assign(room,RoomCore.bounds(room.polygons));
-      invalidateRoomReview(room);renderAll();scheduleAutoSave();
+      invalidateRoomReview(room);
+      pushFloorUndoSnapshot(floor.id,'ลบจุดมุม',beforeSnap);
+      renderAll();scheduleAutoSave();
       showToast('ลบจุดมุมแล้ว (เหลือ '+room.polygons[partIndex].length+' จุด)');
     }catch(err){showToast(err.message,3500);}
   }
   async function removePolygonPart(index) {
-    if(isViewerMode)return;const room=getSelectedRoom();if(!room)return;
+    if(isViewerMode)return;const floor=getActiveFloor(),room=getSelectedRoom();if(!room)return;
     if(room.polygons.length===1){showToast('ต้องมีอย่างน้อยหนึ่งส่วน ใช้ “วาดขอบเขตใหม่” เพื่อเปลี่ยนรูปทรง');return;}
-    room.polygons.splice(index,1);Object.assign(room,RoomCore.bounds(room.polygons));invalidateRoomReview(room);renderAll();scheduleAutoSave();
+    const beforeSnap=floor?captureFloorSnapshot(floor):null;
+    room.polygons.splice(index,1);Object.assign(room,RoomCore.bounds(room.polygons));invalidateRoomReview(room);
+    if(floor&&beforeSnap)pushFloorUndoSnapshot(floor.id,'ลบส่วนขอบเขต',beforeSnap);
+    renderAll();scheduleAutoSave();
   }
   function setupRoomFeatureUi() {
     try {
@@ -1937,6 +2093,7 @@
     const f=document.getElementById('inpChecklist');if(f&&!document.getElementById('roomFeatureInspector')){
       const host=document.createElement('div');host.id='roomFeatureInspector';host.className='grid gap-3 border-t border-slate-200 pt-3';f.parentElement.after(host);
     }
+    updateUndoRedoButtons();
   }
   function openAiReview(rooms,floor,replaceMode,context) {
     if(isViewerMode)return;
@@ -2134,7 +2291,9 @@
     if(!s.image){fail('ต้องมีภาพแปลนสำหรับตรวจทานก่อนนำเข้า');return;}
     if(s.replaceMode&&target.rooms.length&&!document.getElementById('aiReviewReplaceAck').checked){fail('กรุณารับทราบการแทนที่ห้องเดิม');return;}
     const accepted=s.rooms.filter((r,i)=>s.included.has(i)&&r.review.status==='verified');if(!accepted.length){fail('ยังไม่มีห้องที่ยืนยันและเลือก');return;}
+    const beforeSnap=captureFloorSnapshot(target);
     target.rooms=s.replaceMode?accepted:target.rooms.concat(accepted);selectedRoomId=accepted[0].id;activeFloorId=target.id;
+    pushFloorUndoSnapshot(target.id,'นำเข้าห้องจาก AI',beforeSnap);
     closeAiReview();renderAll();scheduleAutoSave();showToast('นำเข้าห้องที่ตรวจทานแล้ว '+accepted.length+' ห้อง');
   }
   document.addEventListener('keydown',e=>{
@@ -2154,7 +2313,22 @@
         if((e.key==='Backspace'||((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'))&&polygonDraft.points.length){e.preventDefault();e.stopImmediatePropagation();undoPolygonPoint();return;}
       }
     }
-    if(!aiReviewState)return;
+    if(!aiReviewState){
+      if((e.ctrlKey||e.metaKey)&&!e.altKey&&!scaleDraft&&(typeof polygonDraft==='undefined'||!polygonDraft)&&(typeof isViewerMode==='undefined'||!isViewerMode)&&(typeof currentMainView==='undefined'||currentMainView==='workspace')){
+        var k=String(e.key||'').toLowerCase();
+        var isRedo=(k==='y'&&!e.shiftKey)||(k==='z'&&e.shiftKey);
+        var isUndo=(k==='z'&&!e.shiftKey);
+        if(isUndo||isRedo){
+          var tag=(e.target&&e.target.tagName)?String(e.target.tagName).toUpperCase():'';
+          if(tag==='INPUT'||tag==='TEXTAREA'||tag==='SELECT'||(e.target&&e.target.isContentEditable))return;
+          var openModal=(typeof document!=='undefined'&&typeof document.querySelector==='function')?document.querySelector('#aiModal:not(.hidden), #floorModal:not(.hidden), #buildingModal:not(.hidden), #shareModal:not(.hidden), #actionModal:not(.hidden), #exportModal:not(.hidden)'):null;
+          if(openModal)return;
+          e.preventDefault();e.stopImmediatePropagation();
+          if(isRedo)redoFloorChange();else undoFloorChange();
+        }
+      }
+      return;
+    }
     if(e.key==='Escape'){e.preventDefault();e.stopImmediatePropagation();closeAiReview();return;}
     if(e.key==='Tab'){
       const els=Array.from(document.getElementById('aiReviewModal').querySelectorAll('button:not(:disabled), input, textarea, select')).filter(el=>el.getClientRects().length);
@@ -3854,6 +4028,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
         }];
 
         const wantedFloor = targetFloorId && floors.find(f => String(f.id) === String(targetFloorId));
+        if (typeof clearAllFloorHistory === 'function') clearAllFloorHistory();
         activeFloorId = wantedFloor ? wantedFloor.id : floors[0].id;
         activeZoneFilter = 'ALL';
         zonePopoverOpen = false;
@@ -4826,7 +5001,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       const hideIds = [
         'btnGasSave', 'btnOpenAi', 'btnExportSites', 'btnExportMenuWrap',
         'lblImportJson', 'btnResetDefault', 'btnBackToHub', 'btnBuildingMenuWrap',
-        'btnAddBuilding', 'btnEditBuilding', 'floorEditControls', 'btnAddRoom',
+        'btnAddBuilding', 'btnEditBuilding', 'floorEditControls', 'floorUndoRedoGroup',
+        'btnUndoFloor', 'btnRedoFloor', 'btnFsUndoFloor', 'btnFsRedoFloor', 'btnAddRoom',
         'btnPlanScale', 'btnFsPlanScale', 'btnFsAddRoom', 'btnAutoSortRooms', 'btnAutoSortByZone', 'btnDrawPolygon', 'btnDrawShapeMenuWrap'
       ];
       hideIds.forEach(id => {
@@ -4838,6 +5014,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
         }
         el.classList.toggle('hidden', isViewerMode);
       });
+      if (typeof updateUndoRedoButtons === 'function') updateUndoRedoButtons();
 
       const help = document.getElementById('canvasHelpHint');
       if (help) {
@@ -4856,8 +5033,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       if (isViewerMode || polygonDraft || e.button !== 0 || e.isPrimary === false) return;
       e.preventDefault(); e.stopPropagation(); selectedRoomId = String(roomId);
       const room = getSelectedRoom(), rect = document.getElementById('planStage').getBoundingClientRect();
+      const floor = getActiveFloor();
       dragState = {mode, roomId:String(roomId), floorId:activeFloorId, vertex, startX:e.clientX, startY:e.clientY, moved:false,
-        origX:room.x, origY:room.y, origW:room.w, origH:room.h, origPolygons:JSON.parse(JSON.stringify(room.polygons || [])), stageW:rect.width || 1, stageH:rect.height || 1};
+        origX:room.x, origY:room.y, origW:room.w, origH:room.h, origPolygons:JSON.parse(JSON.stringify(room.polygons || [])),
+        beforeSnap:(typeof captureFloorSnapshot === 'function' && floor) ? captureFloorSnapshot(floor) : null,
+        stageW:rect.width || 1, stageH:rect.height || 1};
       renderOverlayBoxes(); renderInspector(); renderTable();
       window.addEventListener('pointermove', onDragMove); window.addEventListener('pointerup', onDragEnd); window.addEventListener('pointercancel', onDragEnd);
     }
@@ -4898,7 +5078,17 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       const floor=floors.find(f=>String(f.id)===String(state.floorId)),room=floor && floor.rooms.find(r=>String(r.id)===state.roomId);
       if(!room)return;
       if(state.moved||state.vertexInserted) {
-        try {if(e && e.type==='pointercancel')throw new Error('ยกเลิกการปรับขอบเขต');room.polygons=RoomCore.polygons(room.polygons);if(room.polygons.length)Object.assign(room,RoomCore.bounds(room.polygons));invalidateRoomReview(room);scheduleAutoSave();}
+        try {
+          if(e && e.type==='pointercancel')throw new Error('ยกเลิกการปรับขอบเขต');
+          room.polygons=RoomCore.polygons(room.polygons);
+          if(room.polygons.length)Object.assign(room,RoomCore.bounds(room.polygons));
+          invalidateRoomReview(room);
+          if(typeof pushFloorUndoSnapshot === 'function' && state.beforeSnap) {
+            const dragLabel = state.vertexInserted ? 'เพิ่มจุดมุม' : (state.mode === 'vertex' ? 'ปรับจุดมุมขอบเขต' : (state.mode === 'resize' ? 'ปรับขนาดกรอบห้อง' : 'ย้ายกรอบห้อง'));
+            pushFloorUndoSnapshot(floor.id, dragLabel, state.beforeSnap);
+          }
+          scheduleAutoSave();
+        }
         catch(err){Object.assign(room,{x:state.origX,y:state.origY,w:state.origW,h:state.origH,polygons:state.origPolygons});showToast(err.message,3500);}
         renderOverlayBoxes();renderInspector();renderTable();renderZoneSummaryAndFilters();
       } else if(state.mode==='move')setInspectorDrawerOpen(true);
@@ -5025,9 +5215,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       return Math.max(list.length, maxNum) + 1;
     }
 
-    function addNewRoom() {
+    function addNewRoom(skipHistory) {
       if (isViewerMode) return;
       const floor = getActiveFloor();
+      const beforeSnap = (!skipHistory && typeof captureFloorSnapshot === 'function') ? captureFloorSnapshot(floor) : null;
       const nextNum = getNextRoomCodeNumber(floor);
       const color = COLOR_PRESETS[(nextNum - 1) % COLOR_PRESETS.length];
       const defaultZone = (activeZoneFilter !== 'ALL' && activeZoneFilter !== '__UNASSIGNED__' && activeZoneFilter.indexOf('__GROUP__:') !== 0) ? activeZoneFilter : '';
@@ -5048,6 +5239,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       };
       floor.rooms.push(newRoom);
       selectedRoomId = newRoom.id;
+      if (!skipHistory && typeof pushFloorUndoSnapshot === 'function' && beforeSnap) {
+        pushFloorUndoSnapshot(floor.id, 'เพิ่มห้อง', beforeSnap);
+      }
       renderAll();
       setInspectorDrawerOpen(true);
       scheduleAutoSave();
@@ -5056,12 +5250,18 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
 
     function updateSelectedRoomField(field, value) {
       if (isViewerMode) return;
+      const floor = getActiveFloor();
       const room = getSelectedRoom();
       if (!room) return;
       if (field === 'status' && value === 'Cleared' && !RoomCore.canClear(room)) {
         showToast('ต้องตรวจรายการรายข้อให้ผ่านพร้อมผลตรวจหรือหลักฐานก่อนปิดห้อง', 4000); renderInspector(); return;
       }
+      const prevVal = room[field];
+      const beforeSnap = (prevVal !== value && floor && typeof captureFloorSnapshot === 'function') ? captureFloorSnapshot(floor) : null;
       room[field] = value;
+      if (beforeSnap && typeof pushFloorUndoSnapshot === 'function') {
+        pushFloorUndoSnapshot(floor.id, 'แก้ไขข้อมูลห้อง', beforeSnap);
+      }
       if (field === 'zone' || field === 'status') {
         renderZoneSummaryAndFilters();
         if (field === 'zone') refreshZoneDatalist();
@@ -5073,10 +5273,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
 
     function updateSelectedRoomCoord(coord, value) {
       if (isViewerMode) return;
+      const floor = getActiveFloor();
       const room = getSelectedRoom();
       if (!room) return;
       const num = parseFloat(value);
       if (isNaN(num)) return;
+      const beforeSnap = (floor && typeof captureFloorSnapshot === 'function') ? captureFloorSnapshot(floor) : null;
       const oldBounds = {x:room.x,y:room.y,w:room.w,h:room.h};
       if (coord === 'x') room.x = Math.round(Math.max(0, Math.min(100 - room.w, num)) * 10) / 10;
       if (coord === 'y') room.y = Math.round(Math.max(0, Math.min(100 - room.h, num)) * 10) / 10;
@@ -5085,6 +5287,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       const nextBounds = {x:room.x,y:room.y,w:room.w,h:room.h};
       if ((room.polygons || []).length) room.polygons=RoomCore.transform(room.polygons,oldBounds,nextBounds);
       invalidateRoomReview(room);
+      if (beforeSnap && typeof pushFloorUndoSnapshot === 'function' && (nextBounds.x !== oldBounds.x || nextBounds.y !== oldBounds.y || nextBounds.w !== oldBounds.w || nextBounds.h !== oldBounds.h)) {
+        pushFloorUndoSnapshot(floor.id, 'แก้ไขพิกัดห้อง', beforeSnap);
+      }
       const inputId = 'inp' + coord.toUpperCase();
       const inp = document.getElementById(inputId);
       if (inp && Number(inp.value) !== room[coord]) {
@@ -5104,11 +5309,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
     function deleteRoomById(roomId) {
       if (isViewerMode) return;
       const floor = getActiveFloor();
+      const beforeSnap = (floor && typeof captureFloorSnapshot === 'function') ? captureFloorSnapshot(floor) : null;
       const targetId = String(roomId);
       floor.rooms = floor.rooms.filter(r => String(r.id) !== targetId);
       renumberFloorRooms(floor);
       if (String(selectedRoomId) === targetId) {
         selectedRoomId = floor.rooms[0] ? String(floor.rooms[0].id) : null;
+      }
+      if (beforeSnap && typeof pushFloorUndoSnapshot === 'function') {
+        pushFloorUndoSnapshot(floor.id, 'ลบห้อง', beforeSnap);
       }
       renderAll();
       scheduleAutoSave();
@@ -5118,6 +5327,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
     function autoSortRoomsTopToBottom() {
       if (isViewerMode) return;
       const floor = getActiveFloor();
+      const beforeSnap = (floor && typeof captureFloorSnapshot === 'function') ? captureFloorSnapshot(floor) : null;
       floor.rooms.sort((a, b) => {
         if (Math.abs(a.y - b.y) > 4) return a.y - b.y;
         return a.x - b.x;
@@ -5125,6 +5335,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       floor.rooms.forEach((r, idx) => {
         r.code = 'R' + (idx + 1);
       });
+      if (beforeSnap && typeof pushFloorUndoSnapshot === 'function') {
+        pushFloorUndoSnapshot(floor.id, 'เรียงห้องบนลงล่าง', beforeSnap);
+      }
       renderAll();
       scheduleAutoSave();
       showToast('เรียงลำดับ R1–R' + floor.rooms.length + ' จากบนลงล่างแล้ว');
@@ -5133,6 +5346,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
     function autoSortRoomsByZone() {
       if (isViewerMode) return;
       const floor = getActiveFloor();
+      const beforeSnap = (floor && typeof captureFloorSnapshot === 'function') ? captureFloorSnapshot(floor) : null;
       floor.rooms.sort((a, b) => {
         const za = String(a.zone || '').trim();
         const zb = String(b.zone || '').trim();
@@ -5145,6 +5359,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
         return a.x - b.x;
       });
       renumberFloorRooms(floor);
+      if (beforeSnap && typeof pushFloorUndoSnapshot === 'function') {
+        pushFloorUndoSnapshot(floor.id, 'เรียงห้องตามโซน', beforeSnap);
+      }
       renderAll();
       scheduleAutoSave();
       showToast('จัดเรียง R1–R' + floor.rooms.length + ' แยกตามกลุ่ม Zone แล้ว');
@@ -5409,6 +5626,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
               id: makeUniqueId('r')
             }))
           }));
+          if (typeof clearAllFloorHistory === 'function') clearAllFloorHistory();
           activeFloorId = floors[0].id;
           selectedRoomId = floors[0].rooms && floors[0].rooms[0] ? String(floors[0].rooms[0].id) : null;
           renderAll();
