@@ -3,11 +3,86 @@
   .shape-box > svg { position:absolute; inset:0; width:100%; height:100%; overflow:visible; }
   .shape-box polygon { pointer-events:visiblePainted; cursor:move; }
   .shape-box .room-label { pointer-events:auto; position:relative; width:max-content; max-width:220px; }
+  .room-label.room-label-split,
+  .room-box.is-tiny-room .room-label.room-label-split {
+    display:inline-flex; align-items:stretch; gap:0; padding:0;
+    background:#ffffff; color:#0f172a; border:1.5px solid #2563eb;
+    border-radius:5px; overflow:hidden; box-shadow:0 1px 4px rgba(15,23,42,0.16);
+  }
+  .room-label-zone { display:inline-flex; align-items:center; padding:2px 6px; color:#ffffff; font-weight:800; letter-spacing:0.02em; flex-shrink:0; }
+  .room-label-body { display:inline-flex; align-items:center; gap:4px; padding:2px 6px; background:#ffffff; color:#0f172a; min-width:0; overflow:hidden; }
+  .room-label-code { font-weight:800; color:#0f172a; flex-shrink:0; }
+  .room-label-name { font-weight:600; color:#334155; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .room-label-dot { width:7px; height:7px; border-radius:999px; flex-shrink:0; border:1px solid rgba(15,23,42,0.15); }
+  .room-box.is-tiny-room .room-label-zone { padding:1.5px 5px; }
+  .room-box.is-tiny-room .room-label-body { padding:1.5px 5px; gap:3px; }
   .vertex-handle { position:absolute; width:12px; height:12px; border:2px solid white; border-radius:50%; background:#4338ca; transform:translate(-50%,-50%); pointer-events:auto; cursor:crosshair; touch-action:none; }
   .edge-midpoint-handle { position:absolute; width:10px; height:10px; border:1.5px solid #4f46e5; border-radius:50%; background:rgba(255,255,255,0.92); transform:translate(-50%,-50%); pointer-events:auto; cursor:copy; touch-action:none; transition:transform .12s ease, background-color .12s ease; }
   .edge-midpoint-handle:hover { transform:translate(-50%,-50%) scale(1.25); background:#eef2ff; }
 </style>
 <script>
+  function getShortZoneBadge(zoneName) {
+    const clean = String(zoneName || '').trim();
+    if (!clean) return '';
+    if (/^mep\b/i.test(clean)) return 'MEP';
+    const codeMatch = clean.match(/^([a-z]{1,3}\d{0,2})-([a-z0-9]+)\b/i);
+    if (codeMatch) return codeMatch[2].toUpperCase();
+    const zoneMatch = clean.match(/^zone\s*([a-z0-9]+)/i);
+    if (zoneMatch) return zoneMatch[1].toUpperCase();
+    return clean.slice(0, 4).toUpperCase().replace(/[\s-]+$/, '');
+  }
+  function getCleanRoomCode(room) {
+    const raw = String((room && room.code) || '').trim();
+    if (!raw) return '';
+    const zFull = (String((room && room.zone) || '').match(/^([a-z]{1,3}\d{0,2}-[a-z0-9]+)\b/i) || [])[1] || '';
+    if (zFull && raw.toUpperCase().indexOf(zFull.toUpperCase() + '-') === 0) {
+      return raw.slice(zFull.length + 1);
+    }
+    const m = raw.match(/^(?:[A-Z]{1,4}\d{0,2}-)+(R\d+.*)$/i);
+    return m ? m[1] : raw;
+  }
+  function createRoomLabelEl(room, options) {
+    options = options || {};
+    const accent = (room && room.color) || '#2563eb';
+    const st = (typeof STATUS_META !== 'undefined' && STATUS_META[room && room.status]) || (typeof STATUS_META !== 'undefined' && STATUS_META.Pending) || { dot: '#94a3b8' };
+    const zBadge = options.showZone === false ? '' : getShortZoneBadge(room && room.zone);
+    const codeText = getCleanRoomCode(room);
+    const partIndex = options.partIndex || 0;
+    const label = document.createElement('div');
+    label.className = 'room-label room-label-split';
+    label.style.borderColor = accent;
+    if (options.density === 'compact') {
+      label.style.fontSize = 'calc(var(--room-label-fs, 11px) - 1px)';
+    }
+    if (zBadge) {
+      const zSpan = document.createElement('span');
+      zSpan.className = 'room-label-zone';
+      zSpan.style.backgroundColor = accent;
+      zSpan.textContent = zBadge;
+      label.appendChild(zSpan);
+    }
+    const body = document.createElement('span');
+    body.className = 'room-label-body';
+    if (codeText) {
+      const codeSpan = document.createElement('span');
+      codeSpan.className = 'room-label-code';
+      codeSpan.textContent = codeText;
+      body.appendChild(codeSpan);
+    }
+    const detailText = partIndex ? ('ส่วน ' + (partIndex + 1)) : (options.density === 'compact' ? '' : String((room && room.name) || ''));
+    if (detailText) {
+      const nameSpan = document.createElement('span');
+      nameSpan.className = 'room-label-name';
+      nameSpan.textContent = detailText;
+      body.appendChild(nameSpan);
+    }
+    const dot = document.createElement('span');
+    dot.className = 'room-label-dot';
+    dot.style.backgroundColor = st.dot;
+    body.appendChild(dot);
+    label.appendChild(body);
+    return label;
+  }
   function createRoomShape(room, points, selected, alpha) {
     const b = RoomCore.bounds([points]);
     // A vertex can temporarily collapse a part while dragging; final validation rejects it.
@@ -22,7 +97,7 @@
     poly.setAttribute('fill',hexToRgba(room.color || '#2563eb',alpha));
     poly.setAttribute('stroke',room.color || '#2563eb'); poly.setAttribute('stroke-width',selected?'3':'1.8');
     poly.setAttribute('vector-effect','non-scaling-stroke'); svg.appendChild(poly); box.appendChild(svg);
-    box.title = room.code + ': ' + room.name;
+    box.title = (room.zone ? room.zone + ' · ' : '') + getCleanRoomCode(room) + ': ' + room.name;
     return {box, b};
   }
   function renderPolygonRooms(layer, room, isSel, alpha, readOnly, select, drag, options) {
@@ -30,11 +105,10 @@
     (room.polygons || []).forEach((points, partIndex) => {
       const shape = createRoomShape(room,points,isSel,alpha), box=shape.box, b=shape.b;
       if(readOnly)box.querySelector('polygon').style.cursor='pointer';
-      const label=document.createElement('div'); label.className='room-label'; label.style.backgroundColor=room.color || '#2563eb';
       if(options.density==='hover')box.classList.add('label-hover-only');
-      const prefix=options.zonePrefix ? options.zonePrefix+' · ' : '';
-      const dot=document.createElement('span');dot.className='w-2 h-2 rounded-full shrink-0 border border-white/80';dot.style.backgroundColor=(STATUS_META[room.status] || STATUS_META.Pending).dot;label.appendChild(dot);
-      const text=document.createElement('span');text.textContent=prefix+room.code + (partIndex ? ' · ส่วน '+(partIndex+1) : options.density==='compact'?'':': '+room.name);label.appendChild(text);box.appendChild(label);
+      const showZone = options.showZone !== undefined ? Boolean(options.showZone) : (options.zonePrefix !== '');
+      const label = createRoomLabelEl(room, { density: options.density, showZone: showZone, partIndex: partIndex });
+      box.appendChild(label);
       if (readOnly) box.addEventListener('click',()=>select(room.id,true));
       else {
         box.addEventListener('pointerdown',e=>{ if(e.button===0 && !canvasPanTool && !canvasSpaceHeld && !polygonDraft) drag(e,room.id,'move'); });
