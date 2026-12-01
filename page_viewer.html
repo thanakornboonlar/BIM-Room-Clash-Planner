@@ -135,9 +135,6 @@
         <span class="px-2.5 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[11px] font-semibold whitespace-nowrap">
           👁 โหมดดูอย่างเดียว
         </span>
-        <a id="btnViewerHome" href="#" target="_top" class="hidden px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium transition whitespace-nowrap">
-          🏠 Home
-        </a>
         <button id="btnViewerDrawerToggle" type="button" onclick="toggleDrawer()" class="px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-slate-800 text-xs font-semibold transition whitespace-nowrap">
           เช็กลิสต์ห้อง
         </button>
@@ -854,11 +851,6 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
 
     async function bootstrapViewer() {
       initParams = readInitParams();
-      if (initParams.webAppUrl) {
-        const homeBtn = document.getElementById('btnViewerHome');
-        homeBtn.href = initParams.webAppUrl;
-        homeBtn.classList.remove('hidden');
-      }
 
       document.getElementById('planImg').addEventListener('load', onImgLoad);
       document.getElementById('viewerZoneStrip').addEventListener('click', e => {
