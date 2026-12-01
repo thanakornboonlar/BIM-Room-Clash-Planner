@@ -194,3 +194,22 @@ test('bindAiReviewListScroll supports left-click drag-to-scroll, click suppressi
   listListeners.wheel({deltaY:45,deltaX:0,preventDefault(){}});
   assert.equal(list.scrollLeft,105);
 });
+test('findNextAiReviewIndex advances to next unreviewed room, wraps around, and applies verified/unclear chip styles',()=>{
+  const ctx=editorContext();
+  const s={selected:0,included:new Set([0]),rooms:[
+    {code:'R1',name:'ไฟฟ้า',review:{status:'verified'}},
+    {code:'R2',name:'ปั๊ม',review:{status:'unreviewed'}},
+    {code:'R3',name:'ชิลเลอร์',review:{status:'unreviewed'}}
+  ]};
+  ctx.testState=s;
+  assert.equal(vm.runInContext('findNextAiReviewIndex(testState,0)',ctx),1);
+  s.included.add(1);s.rooms[1].review.status='verified';
+  assert.equal(vm.runInContext('findNextAiReviewIndex(testState,0)',ctx),2);
+  s.selected=2;s.included.add(2);s.rooms[2].review.status='verified';
+  s.included.delete(0);s.rooms[0].review.status='unreviewed';
+  assert.equal(vm.runInContext('findNextAiReviewIndex(testState,2)',ctx),0);
+  const chip={className:'',textContent:''};ctx.testChip=chip;
+  s.included=new Set([0]);s.rooms[0].review.status='verified';s.selected=1;
+  vm.runInContext('applyAiReviewChipStyle(testChip,testState.rooms[0],0,testState)',ctx);
+  assert.match(chip.className,/is-verified/);assert.match(chip.textContent,/^✓ R1/);
+});
