@@ -102,6 +102,7 @@
       right: 0;
     }
     .inspector-drawer {
+      background-color: #ffffff;
       transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.18s ease;
     }
     .inspector-drawer.drawer-closed {
@@ -214,7 +215,7 @@
       </section>
 
       <!-- Slide-over Read-Only Checklist Drawer -->
-      <aside id="viewerDrawer" class="inspector-drawer drawer-closed fixed lg:absolute top-0 right-0 bottom-0 w-full max-w-[360px] z-30 bg-white/98 backdrop-blur border-l lg:border border-slate-200 lg:rounded-xl shadow-2xl p-4 flex flex-col gap-3 overflow-y-auto">
+      <aside id="viewerDrawer" class="inspector-drawer drawer-closed fixed lg:absolute top-0 right-0 bottom-0 w-full max-w-[360px] z-30 bg-white border-l lg:border border-slate-300 lg:rounded-xl shadow-2xl p-4 flex flex-col gap-3 overflow-y-auto">
         <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
           <h2 class="text-sm font-semibold text-slate-900">รายละเอียด &amp; เช็กลิสต์ Clash</h2>
           <button type="button" onclick="setDrawerOpen(false)" class="px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold">✕ ปิด</button>
