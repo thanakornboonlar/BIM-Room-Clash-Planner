@@ -25,6 +25,7 @@
       .print-sheet { box-shadow: none !important; border: none !important; padding: 0 !important; gap: 10px !important; }
       .print-break-avoid { break-inside: avoid; }
       .zone-overflow-hidden { display: flex !important; }
+      .report-area-details #reportAreaZones { display: block !important; }
     }
   </style>
 </head>
@@ -142,7 +143,7 @@
             <button type="button" id="btnGrpNone" onclick="setGroupBy('none')" class="px-2.5 py-1 rounded-md border font-semibold transition">ไม่จัดกลุ่ม</button>
           </div>
         </div>
-        <details class="px-3 py-2 text-xs"><summary id="reportAreaTotal" class="cursor-pointer">พื้นที่รวมตามตัวกรอง</summary><div id="reportAreaZones" class="py-1 break-words"></div></details>
+        <details id="reportAreaDetails" class="report-area-details px-3 py-2 text-xs bg-slate-50/60 border-b border-slate-100"><summary id="reportAreaTotal" class="cursor-pointer font-medium text-slate-700">พื้นที่รวมตามตัวกรอง</summary><div id="reportAreaZones" class="py-1 break-words text-slate-600"></div></details>
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse text-xs">
             <thead>
@@ -791,6 +792,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
 
       grid.innerHTML = keys.map((zk, idx) => {
         const zs = calcStats(zoneMap[zk]);
+        let zoneSqm = 0;
+        let zoneMeasured = 0;
+        zoneMap[zk].forEach(r => {
+          const val = RoomCore.roomMetrics(r, r.scale).areaSqm;
+          if (val !== null) { zoneSqm += val; zoneMeasured += 1; }
+        });
+        const zoneAreaHtml = zoneMeasured > 0
+          ? ('<div class="text-[10.5px] font-medium text-indigo-700 tabular-nums">📐 ' + zoneSqm.toFixed(2) + ' ตร.ม. (' + zoneMeasured + '/' + zs.total + ')</div>')
+          : '';
         const isAct = activeZoneFilter === zk;
         const overflowHide = (!showAllZones && idx >= ZONE_VISIBLE_LIMIT && !isAct) ? ' zone-overflow-hidden' : '';
         const actCls = isAct
@@ -803,6 +813,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
           '    <span class="truncate text-slate-800" title="' + escapeHtml(zk) + '">' + escapeHtml(zk) + '</span>',
           '    <span class="text-[11px] text-slate-600 tabular-nums shrink-0">' + zs.cleared + '/' + zs.total + ' (' + zs.pct + '%)' + holdDot + '</span>',
           '  </div>',
+          zoneAreaHtml,
           '  ' + renderMultiBarHtml(zs, 'h-1.5'),
           '</button>'
         ].join('\n');
@@ -970,6 +981,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       a.click();
       URL.revokeObjectURL(url);
     }
+
+    window.addEventListener('beforeprint', () => {
+      const det = document.getElementById('reportAreaDetails');
+      if (det) det.open = true;
+    });
 
     async function loadProjectReport(projectId) {
       document.getElementById('repLoadStatus').textContent = 'กำลังดึงข้อมูลรายงาน...';

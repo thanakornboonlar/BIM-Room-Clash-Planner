@@ -447,6 +447,8 @@
               <span id="fsFloorBadge" class="font-semibold text-slate-800">ชั้น 1 (1st Floor)</span>
               <span class="text-slate-300">|</span>
               <button id="btnFsAddRoom" type="button" onclick="addNewRoom()" class="px-2 py-0.5 rounded bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-medium">+ เพิ่มกรอบ</button>
+              <button id="btnFsPlanScale" type="button" onclick="startScaleTool()" class="px-2 py-0.5 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-semibold">📏 สเกล</button>
+              <label class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-700 cursor-pointer"><input id="fsShowRoomArea" type="checkbox" onchange="toggleShowRoomArea(this.checked)"> ตร.ม.</label>
               <button type="button" onclick="toggleInspectorDrawer()" class="px-2 py-0.5 rounded border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-[11px] font-semibold">รายละเอียดห้อง</button>
             </div>
             <button type="button" onclick="toggleCanvasFullscreen(false)" class="pointer-events-auto px-3 py-1.5 rounded-xl bg-slate-900/95 hover:bg-slate-800 text-white text-xs font-semibold shadow-lg backdrop-blur">
@@ -454,17 +456,18 @@
             </button>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2 px-3 py-2 border-b text-xs min-w-0">
+          <div class="flex flex-wrap items-center gap-2 px-3 py-1.5 border-b text-xs min-w-0 bg-slate-50/70">
             <button id="btnPlanScale" type="button" class="feature-button" onclick="startScaleTool()">📏 ตั้งสเกลแปลน</button>
-            <span id="scaleStatus"></span>
-            <label><input id="showRoomArea" type="checkbox" onchange="renderOverlayBoxes()"> แสดง ตร.ม. บนแปลน</label>
+            <span id="scaleStatus" class="text-slate-600 font-medium"></span>
+            <label class="inline-flex items-center gap-1 text-slate-700 cursor-pointer"><input id="showRoomArea" type="checkbox" onchange="toggleShowRoomArea(this.checked)"> แสดง ตร.ม. บนแปลน</label>
           </div>
-          <div id="scaleTools" hidden class="border-b px-3 py-2 bg-indigo-50">
+          <div id="scaleTools" hidden class="relative z-30 border-b px-3 py-2 bg-indigo-50">
             <div class="flex flex-wrap items-center gap-2 text-xs">
-              <span id="scaleHint" role="status"></span>
+              <span id="scaleHint" role="status" class="font-semibold text-indigo-900"></span>
               <button id="scaleOrtho" class="feature-button" type="button" onclick="toggleScaleOrtho()">Ortho 90°</button>
               <label id="scaleDistanceWrap" hidden>ระยะจริง (เมตร) <input id="scaleDistance" type="number" min="0" step="any" inputmode="decimal" class="feature-input" style="width:7em"></label>
               <button id="scaleApply" hidden type="button" class="feature-button primary" onclick="applyPlanScale()">✓ ใช้สเกลนี้</button>
+              <button id="scaleRepick" hidden type="button" class="feature-button" onclick="resetScalePoints()">↺ วัดจุดใหม่</button>
               <button id="scaleClear" type="button" class="feature-button" onclick="commitPlanScale(null)">ล้างสเกล</button>
               <button type="button" class="feature-button" onclick="cancelScaleTool()">ยกเลิก</button>
             </div>
@@ -483,8 +486,11 @@
                 </div>
                 <div id="overlayLayer" class="absolute inset-0"></div>
                 <svg id="scaleLine" aria-hidden="true" viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:25;display:none">
-                  <line stroke="#fff" stroke-width="6" vector-effect="non-scaling-stroke"/>
-                  <line stroke="#4338ca" stroke-width="3" vector-effect="non-scaling-stroke"/>
+                  <line id="scaleRefLine" stroke="#f59e0b" stroke-width="2" stroke-dasharray="6 4" vector-effect="non-scaling-stroke" style="display:none"/>
+                  <line id="scaleActiveBg" stroke="#fff" stroke-width="6" vector-effect="non-scaling-stroke" style="display:none"/>
+                  <line id="scaleActiveFg" stroke="#4338ca" stroke-width="3" vector-effect="non-scaling-stroke" style="display:none"/>
+                  <circle id="scaleDot1" r="0.65" fill="#4338ca" stroke="#fff" stroke-width="0.25" style="display:none"/>
+                  <circle id="scaleDot2" r="0.65" fill="#e11d48" stroke="#fff" stroke-width="0.25" style="display:none"/>
                 </svg>
               </div>
             </div>
@@ -1402,9 +1408,18 @@
 
   var scaleDraft = null;
   function areaLabel(room) {
-    if (!document.getElementById('showRoomArea').checked) return '';
+    var el=document.getElementById('showRoomArea');
+    if (!el || !el.checked) return '';
     var value=RoomCore.areaCell(room,getActiveFloor().scale);
     return value ? value+' ตร.ม.' : '';
+  }
+  function toggleShowRoomArea(checked) {
+    var val=Boolean(checked);
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem('bim_show_room_area_v1',val ? '1' : '0'); } catch (_) {}
+    var cb1=document.getElementById('showRoomArea'), cb2=document.getElementById('fsShowRoomArea');
+    if (cb1) cb1.checked=val;
+    if (cb2) cb2.checked=val;
+    if (typeof renderOverlayBoxes === 'function') renderOverlayBoxes();
   }
   function planAspect() {
     var img=document.getElementById('planImg'), stage=document.getElementById('planStage');
@@ -1419,7 +1434,15 @@
     if (polygonDraft) cancelPolygonDrawing();
     setInspectorDrawerOpen(false);
     scaleDraft={floor:floor, aspect:planAspect(), ortho:true, shift:false, first:null, cursor:null, second:null};
-    document.getElementById('scaleDistance').value='';
+    var distEl=document.getElementById('scaleDistance');
+    if (distEl) distEl.value=(floor.scale && floor.scale.refMeters) ? String(floor.scale.refMeters) : '';
+    renderScaleTool();
+  }
+  function resetScalePoints() {
+    if (!scaleDraft) return;
+    scaleDraft.first=null; scaleDraft.second=null; scaleDraft.cursor=null;
+    var distEl=document.getElementById('scaleDistance');
+    if (distEl) distEl.value=(scaleDraft.floor && scaleDraft.floor.scale && scaleDraft.floor.scale.refMeters) ? String(scaleDraft.floor.scale.refMeters) : '';
     renderScaleTool();
   }
   function cancelScaleTool() {
@@ -1434,6 +1457,21 @@
   function scaleEndpoint(d) {
     return d.second || (d.ortho !== d.shift ? RoomCore.snapOrtho(d.first,d.cursor,d.aspect) : d.cursor);
   }
+  function setScaleSvgLine(id,p1,p2,show) {
+    var el=document.getElementById(id);
+    if (!el) return;
+    el.style.display=show ? '' : 'none';
+    if (show && p1 && p2) {
+      el.setAttribute('x1',p1.x); el.setAttribute('y1',p1.y);
+      el.setAttribute('x2',p2.x); el.setAttribute('y2',p2.y);
+    }
+  }
+  function setScaleSvgDot(id,pt,show) {
+    var el=document.getElementById(id);
+    if (!el) return;
+    el.style.display=show ? '' : 'none';
+    if (show && pt) { el.setAttribute('cx',pt.x); el.setAttribute('cy',pt.y); }
+  }
   function renderScaleTool() {
     var floor=getActiveFloor(), d=scaleDraft, bar=document.getElementById('scaleTools');
     if (!bar) return;
@@ -1441,19 +1479,24 @@
     var s=floor && floor.scale, line=document.getElementById('scaleLine');
     document.getElementById('scaleStatus').textContent=s ? '📐 สเกล: '+s.widthM.toFixed(2)+' × '+(s.widthM/s.aspect).toFixed(2)+' ม.' : 'ยังไม่ตั้งสเกล';
     bar.hidden=!d;
-    line.style.display=d && d.first ? 'block' : 'none';
-    document.getElementById('planStage').classList.toggle('measuring-plan',!!d);
+    var showRef=Boolean(d && !d.first && s && s.p1 && s.p2);
+    if (line) line.style.display=(d && (d.first || showRef)) ? 'block' : 'none';
+    var stageEl=document.getElementById('planStage');
+    if (stageEl) stageEl.classList.toggle('measuring-plan',!!d);
     if (!d) return;
-    var hint='คลิกจุดเริ่มวัด';
+    setScaleSvgLine('scaleRefLine',s && s.p1,s && s.p2,showRef);
+    var hint=showRef ? 'คลิกจุดเริ่มวัดใหม่ (เส้นประสีส้ม = สเกลเดิม)' : 'คลิกจุดเริ่มวัด';
+    var end=null;
     if (d.first) {
-      var end=scaleEndpoint(d), dx=end.x-d.first.x, dy=(end.y-d.first.y)/d.aspect;
+      end=scaleEndpoint(d);
+      var dx=end.x-d.first.x, dy=(end.y-d.first.y)/d.aspect;
       var angle=Math.atan2(Math.abs(dy),Math.abs(dx))*180/Math.PI;
       hint=(!dx && !dy) ? 'คลิกจุดที่สอง' : (!dy ? '↔ แนวนอน 0°' : !dx ? '↕ แนวตั้ง 90°' : '⤢ เอียง '+angle.toFixed(1)+'°');
-      Array.prototype.forEach.call(line.children,function(el) {
-        el.setAttribute('x1',d.first.x); el.setAttribute('y1',d.first.y);
-        el.setAttribute('x2',end.x); el.setAttribute('y2',end.y);
-      });
     }
+    setScaleSvgLine('scaleActiveBg',d.first,end,Boolean(d.first && end));
+    setScaleSvgLine('scaleActiveFg',d.first,end,Boolean(d.first && end));
+    setScaleSvgDot('scaleDot1',d.first,Boolean(d.first));
+    setScaleSvgDot('scaleDot2',end,Boolean(d.first && end && (end.x!==d.first.x || end.y!==d.first.y)));
     document.getElementById('scaleHint').textContent=hint;
     var ortho=document.getElementById('scaleOrtho');
     ortho.setAttribute('aria-pressed',String(d.ortho !== d.shift));
@@ -1461,6 +1504,8 @@
     ortho.disabled=!!d.second;
     document.getElementById('scaleDistanceWrap').hidden=!d.second;
     document.getElementById('scaleApply').hidden=!d.second;
+    var repick=document.getElementById('scaleRepick');
+    if (repick) repick.hidden=!d.first;
     document.getElementById('scaleClear').disabled=!s;
   }
   function commitPlanScale(scale) {
@@ -1478,9 +1523,11 @@
     } catch (err) { showToast(err.message); }
   }
   function bindScaleTool(canvas) {
+    if (!canvas || !canvas.addEventListener || (canvas.dataset && canvas.dataset.scaleBound)) return;
+    if (canvas.dataset) canvas.dataset.scaleBound='1';
     canvas.addEventListener('pointerdown',function(e) {
       var d=scaleDraft;
-      if (!d || e.button !== 0 || !e.isPrimary) return;
+      if (!d || (typeof canvasPanTool!=='undefined' && canvasPanTool) || (typeof canvasSpaceHeld!=='undefined' && canvasSpaceHeld) || e.button !== 0 || e.isPrimary === false) return;
       e.preventDefault(); e.stopImmediatePropagation();
       if (d.second) return;
       d.cursor=stagePointFromEvent(canvas,e); d.shift=!!e.shiftKey;
@@ -1491,14 +1538,19 @@
         d.second=end;
       }
       renderScaleTool();
-      if (d.second) document.getElementById('scaleDistance').focus();
+      if (d.second) {
+        var distEl=document.getElementById('scaleDistance');
+        if (distEl && typeof distEl.focus==='function') distEl.focus();
+      }
     },true);
-    canvas.addEventListener('pointermove',function(e) {
-      if (!scaleDraft || !scaleDraft.first || scaleDraft.second) return;
-      scaleDraft.cursor=stagePointFromEvent(canvas,e);
-      scaleDraft.shift=!!e.shiftKey;
-      renderScaleTool();
-    });
+    if (typeof window!=='undefined' && typeof window.addEventListener==='function') {
+      window.addEventListener('pointermove',function(e) {
+        if (!scaleDraft || !scaleDraft.first || scaleDraft.second || (typeof canvasPanTool!=='undefined' && canvasPanTool) || (typeof canvasSpaceHeld!=='undefined' && canvasSpaceHeld)) return;
+        scaleDraft.cursor=stagePointFromEvent(canvas,e);
+        scaleDraft.shift=!!e.shiftKey;
+        renderScaleTool();
+      });
+    }
   }
   function setManualArea(reset) {
     var room=getSelectedRoom();
@@ -1805,6 +1857,14 @@
     room.polygons.splice(index,1);Object.assign(room,RoomCore.bounds(room.polygons));invalidateRoomReview(room);renderAll();scheduleAutoSave();
   }
   function setupRoomFeatureUi() {
+    try {
+      if (typeof localStorage!=='undefined') {
+        var savedAreaFlag=localStorage.getItem('bim_show_room_area_v1')==='1';
+        var cb1=document.getElementById('showRoomArea'), cb2=document.getElementById('fsShowRoomArea');
+        if (cb1) cb1.checked=savedAreaFlag;
+        if (cb2) cb2.checked=savedAreaFlag;
+      }
+    } catch (_) {}
     const add=document.getElementById('btnAddRoom');
     if(add&&!document.getElementById('btnDrawPolygon')){
       const b=document.createElement('button');b.id='btnDrawPolygon';b.type='button';b.className='feature-button';b.textContent='+ วาดขอบเขต';b.onclick=()=>beginPolygonDrawing(false,true);
@@ -4767,7 +4827,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
         'btnGasSave', 'btnOpenAi', 'btnExportSites', 'btnExportMenuWrap',
         'lblImportJson', 'btnResetDefault', 'btnBackToHub', 'btnBuildingMenuWrap',
         'btnAddBuilding', 'btnEditBuilding', 'floorEditControls', 'btnAddRoom',
-        'btnPlanScale', 'btnFsAddRoom', 'btnAutoSortRooms', 'btnAutoSortByZone', 'btnDrawPolygon', 'btnDrawShapeMenuWrap'
+        'btnPlanScale', 'btnFsPlanScale', 'btnFsAddRoom', 'btnAutoSortRooms', 'btnAutoSortByZone', 'btnDrawPolygon', 'btnDrawShapeMenuWrap'
       ];
       hideIds.forEach(id => {
         const el = document.getElementById(id);

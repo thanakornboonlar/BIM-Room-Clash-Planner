@@ -67,9 +67,18 @@
 
   var scaleDraft = null;
   function areaLabel(room) {
-    if (!document.getElementById('showRoomArea').checked) return '';
+    var el=document.getElementById('showRoomArea');
+    if (!el || !el.checked) return '';
     var value=RoomCore.areaCell(room,getActiveFloor().scale);
     return value ? value+' ตร.ม.' : '';
+  }
+  function toggleShowRoomArea(checked) {
+    var val=Boolean(checked);
+    try { if (typeof localStorage !== 'undefined') localStorage.setItem('bim_show_room_area_v1',val ? '1' : '0'); } catch (_) {}
+    var cb1=document.getElementById('showRoomArea'), cb2=document.getElementById('fsShowRoomArea');
+    if (cb1) cb1.checked=val;
+    if (cb2) cb2.checked=val;
+    if (typeof renderOverlayBoxes === 'function') renderOverlayBoxes();
   }
   function planAspect() {
     var img=document.getElementById('planImg'), stage=document.getElementById('planStage');
@@ -84,7 +93,15 @@
     if (polygonDraft) cancelPolygonDrawing();
     setInspectorDrawerOpen(false);
     scaleDraft={floor:floor, aspect:planAspect(), ortho:true, shift:false, first:null, cursor:null, second:null};
-    document.getElementById('scaleDistance').value='';
+    var distEl=document.getElementById('scaleDistance');
+    if (distEl) distEl.value=(floor.scale && floor.scale.refMeters) ? String(floor.scale.refMeters) : '';
+    renderScaleTool();
+  }
+  function resetScalePoints() {
+    if (!scaleDraft) return;
+    scaleDraft.first=null; scaleDraft.second=null; scaleDraft.cursor=null;
+    var distEl=document.getElementById('scaleDistance');
+    if (distEl) distEl.value=(scaleDraft.floor && scaleDraft.floor.scale && scaleDraft.floor.scale.refMeters) ? String(scaleDraft.floor.scale.refMeters) : '';
     renderScaleTool();
   }
   function cancelScaleTool() {
@@ -99,6 +116,21 @@
   function scaleEndpoint(d) {
     return d.second || (d.ortho !== d.shift ? RoomCore.snapOrtho(d.first,d.cursor,d.aspect) : d.cursor);
   }
+  function setScaleSvgLine(id,p1,p2,show) {
+    var el=document.getElementById(id);
+    if (!el) return;
+    el.style.display=show ? '' : 'none';
+    if (show && p1 && p2) {
+      el.setAttribute('x1',p1.x); el.setAttribute('y1',p1.y);
+      el.setAttribute('x2',p2.x); el.setAttribute('y2',p2.y);
+    }
+  }
+  function setScaleSvgDot(id,pt,show) {
+    var el=document.getElementById(id);
+    if (!el) return;
+    el.style.display=show ? '' : 'none';
+    if (show && pt) { el.setAttribute('cx',pt.x); el.setAttribute('cy',pt.y); }
+  }
   function renderScaleTool() {
     var floor=getActiveFloor(), d=scaleDraft, bar=document.getElementById('scaleTools');
     if (!bar) return;
@@ -106,19 +138,24 @@
     var s=floor && floor.scale, line=document.getElementById('scaleLine');
     document.getElementById('scaleStatus').textContent=s ? '📐 สเกล: '+s.widthM.toFixed(2)+' × '+(s.widthM/s.aspect).toFixed(2)+' ม.' : 'ยังไม่ตั้งสเกล';
     bar.hidden=!d;
-    line.style.display=d && d.first ? 'block' : 'none';
-    document.getElementById('planStage').classList.toggle('measuring-plan',!!d);
+    var showRef=Boolean(d && !d.first && s && s.p1 && s.p2);
+    if (line) line.style.display=(d && (d.first || showRef)) ? 'block' : 'none';
+    var stageEl=document.getElementById('planStage');
+    if (stageEl) stageEl.classList.toggle('measuring-plan',!!d);
     if (!d) return;
-    var hint='คลิกจุดเริ่มวัด';
+    setScaleSvgLine('scaleRefLine',s && s.p1,s && s.p2,showRef);
+    var hint=showRef ? 'คลิกจุดเริ่มวัดใหม่ (เส้นประสีส้ม = สเกลเดิม)' : 'คลิกจุดเริ่มวัด';
+    var end=null;
     if (d.first) {
-      var end=scaleEndpoint(d), dx=end.x-d.first.x, dy=(end.y-d.first.y)/d.aspect;
+      end=scaleEndpoint(d);
+      var dx=end.x-d.first.x, dy=(end.y-d.first.y)/d.aspect;
       var angle=Math.atan2(Math.abs(dy),Math.abs(dx))*180/Math.PI;
       hint=(!dx && !dy) ? 'คลิกจุดที่สอง' : (!dy ? '↔ แนวนอน 0°' : !dx ? '↕ แนวตั้ง 90°' : '⤢ เอียง '+angle.toFixed(1)+'°');
-      Array.prototype.forEach.call(line.children,function(el) {
-        el.setAttribute('x1',d.first.x); el.setAttribute('y1',d.first.y);
-        el.setAttribute('x2',end.x); el.setAttribute('y2',end.y);
-      });
     }
+    setScaleSvgLine('scaleActiveBg',d.first,end,Boolean(d.first && end));
+    setScaleSvgLine('scaleActiveFg',d.first,end,Boolean(d.first && end));
+    setScaleSvgDot('scaleDot1',d.first,Boolean(d.first));
+    setScaleSvgDot('scaleDot2',end,Boolean(d.first && end && (end.x!==d.first.x || end.y!==d.first.y)));
     document.getElementById('scaleHint').textContent=hint;
     var ortho=document.getElementById('scaleOrtho');
     ortho.setAttribute('aria-pressed',String(d.ortho !== d.shift));
@@ -126,6 +163,8 @@
     ortho.disabled=!!d.second;
     document.getElementById('scaleDistanceWrap').hidden=!d.second;
     document.getElementById('scaleApply').hidden=!d.second;
+    var repick=document.getElementById('scaleRepick');
+    if (repick) repick.hidden=!d.first;
     document.getElementById('scaleClear').disabled=!s;
   }
   function commitPlanScale(scale) {
@@ -143,9 +182,11 @@
     } catch (err) { showToast(err.message); }
   }
   function bindScaleTool(canvas) {
+    if (!canvas || !canvas.addEventListener || (canvas.dataset && canvas.dataset.scaleBound)) return;
+    if (canvas.dataset) canvas.dataset.scaleBound='1';
     canvas.addEventListener('pointerdown',function(e) {
       var d=scaleDraft;
-      if (!d || e.button !== 0 || !e.isPrimary) return;
+      if (!d || (typeof canvasPanTool!=='undefined' && canvasPanTool) || (typeof canvasSpaceHeld!=='undefined' && canvasSpaceHeld) || e.button !== 0 || e.isPrimary === false) return;
       e.preventDefault(); e.stopImmediatePropagation();
       if (d.second) return;
       d.cursor=stagePointFromEvent(canvas,e); d.shift=!!e.shiftKey;
@@ -156,14 +197,19 @@
         d.second=end;
       }
       renderScaleTool();
-      if (d.second) document.getElementById('scaleDistance').focus();
+      if (d.second) {
+        var distEl=document.getElementById('scaleDistance');
+        if (distEl && typeof distEl.focus==='function') distEl.focus();
+      }
     },true);
-    canvas.addEventListener('pointermove',function(e) {
-      if (!scaleDraft || !scaleDraft.first || scaleDraft.second) return;
-      scaleDraft.cursor=stagePointFromEvent(canvas,e);
-      scaleDraft.shift=!!e.shiftKey;
-      renderScaleTool();
-    });
+    if (typeof window!=='undefined' && typeof window.addEventListener==='function') {
+      window.addEventListener('pointermove',function(e) {
+        if (!scaleDraft || !scaleDraft.first || scaleDraft.second || (typeof canvasPanTool!=='undefined' && canvasPanTool) || (typeof canvasSpaceHeld!=='undefined' && canvasSpaceHeld)) return;
+        scaleDraft.cursor=stagePointFromEvent(canvas,e);
+        scaleDraft.shift=!!e.shiftKey;
+        renderScaleTool();
+      });
+    }
   }
   function setManualArea(reset) {
     var room=getSelectedRoom();
@@ -470,6 +516,14 @@
     room.polygons.splice(index,1);Object.assign(room,RoomCore.bounds(room.polygons));invalidateRoomReview(room);renderAll();scheduleAutoSave();
   }
   function setupRoomFeatureUi() {
+    try {
+      if (typeof localStorage!=='undefined') {
+        var savedAreaFlag=localStorage.getItem('bim_show_room_area_v1')==='1';
+        var cb1=document.getElementById('showRoomArea'), cb2=document.getElementById('fsShowRoomArea');
+        if (cb1) cb1.checked=savedAreaFlag;
+        if (cb2) cb2.checked=savedAreaFlag;
+      }
+    } catch (_) {}
     const add=document.getElementById('btnAddRoom');
     if(add&&!document.getElementById('btnDrawPolygon')){
       const b=document.createElement('button');b.id='btnDrawPolygon';b.type='button';b.className='feature-button';b.textContent='+ วาดขอบเขต';b.onclick=()=>beginPolygonDrawing(false,true);

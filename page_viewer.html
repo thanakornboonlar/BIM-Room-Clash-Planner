@@ -230,6 +230,10 @@
               <option value="compact">ป้าย: ย่อ (R1)</option>
               <option value="hover">ป้าย: ชี้เพื่อดู</option>
             </select>
+            <label class="flex items-center gap-1 text-[11px] font-medium text-slate-700 cursor-pointer whitespace-nowrap" title="แสดงพื้นที่ห้องเป็นตารางเมตรบนแปลน (เมื่อชั้นนี้ตั้งสเกลแล้ว)">
+              <input id="viewerShowArea" type="checkbox" onchange="toggleViewerShowArea(this.checked)" />
+              <span>แสดง ตร.ม.</span>
+            </label>
             <button type="button" onclick="toggleFullscreen()" class="px-2 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-[11px] font-semibold">⛶</button>
           </div>
         </div>
@@ -833,8 +837,23 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
     let panDrag = null;
     let opacityPct = 18;
     let labelDensity = 'full';
+    let viewerShowArea = false;
     let baseW = 1120;
     let baseH = 640;
+
+    function toggleViewerShowArea(checked) {
+      viewerShowArea = Boolean(checked);
+      try { localStorage.setItem('bim_viewer_show_area_v1', viewerShowArea ? '1' : '0'); } catch (_) {}
+      const cb = document.getElementById('viewerShowArea');
+      if (cb) cb.checked = viewerShowArea;
+      renderOverlay();
+    }
+
+    function viewerAreaLabel(room, floor) {
+      if (!viewerShowArea) return '';
+      const val = RoomCore.areaCell(room, floor && floor.scale);
+      return val ? (val + ' ตร.ม.') : '';
+    }
 
     function readInitParams() {
       try {
@@ -1325,14 +1344,17 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       if (!floor) return;
 
       const visible = (floor.rooms || []).filter(roomVisible);
-      document.getElementById('viewerRoomCount').textContent = 'จำนวนห้อง: ' + visible.length + ' / ' + (floor.rooms || []).length + ' ห้อง';
+      const areaSummary = RoomCore.areaSummaryText(visible, floor.scale);
+      const areaSuffix = (areaSummary.total && areaSummary.total.indexOf('—') !== 0) ? (' · พื้นที่ ' + areaSummary.total) : '';
+      document.getElementById('viewerRoomCount').textContent = 'จำนวนห้อง: ' + visible.length + ' / ' + (floor.rooms || []).length + ' ห้อง' + areaSuffix;
 
       const alpha = opacityPct / 100;
       const selAlpha = Math.min(0.6, (opacityPct + 12) / 100);
 
       visible.forEach(room => {
         const isSel = String(room.id) === String(selectedRoomId);
-        if ((room.polygons || []).length) { renderPolygonRooms(layer,room,isSel,isSel?selAlpha:alpha,true,(id,open)=>{if(!panTool&&!spaceHeld)selectRoom(id,open);},null,{density:labelDensity,showZone:true}); return; }
+        const areaText = viewerAreaLabel(room, floor);
+        if ((room.polygons || []).length) { renderPolygonRooms(layer,room,isSel,isSel?selAlpha:alpha,true,(id,open)=>{if(!panTool&&!spaceHeld)selectRoom(id,open);},null,{density:labelDensity,showZone:true,area:areaText}); return; }
         const isTiny = Number(room.w) < 5 || Number(room.h) < 4.5;
         const box = document.createElement('div');
         box.className = 'room-box' +
@@ -1349,7 +1371,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
         box.style.backgroundColor = hexToRgba(room.color || '#2563eb', isSel ? selAlpha : alpha);
         box.title = (room.zone ? room.zone + ' · ' : '') + getCleanRoomCode(room) + ': ' + room.name;
 
-        const lbl = createRoomLabelEl(room, { density: labelDensity, showZone: true, partIndex: 0 });
+        const lbl = createRoomLabelEl(room, { density: labelDensity, showZone: true, area: areaText, partIndex: 0 });
         box.appendChild(lbl);
 
         box.addEventListener('click', () => {
@@ -1551,6 +1573,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
         if (e.code === 'Space' && spaceHeld) { spaceHeld = false; togglePanTool(panTool); }
       });
       window.addEventListener('resize', fitCanvas);
+      try {
+        viewerShowArea = localStorage.getItem('bim_viewer_show_area_v1') === '1';
+        const areaCb = document.getElementById('viewerShowArea');
+        if (areaCb) areaCb.checked = viewerShowArea;
+      } catch (_) {}
 
       document.getElementById('viewerStatusText').textContent = 'กำลังเชื่อมต่อข้อมูลแปลน...';
       try {

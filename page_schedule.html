@@ -305,7 +305,10 @@
       <div id="planPanel" class="bg-white border border-slate-300 rounded-xl shadow-sm overflow-hidden min-w-0 flex flex-col">
         <div class="px-3 py-2 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
           <h2 id="planPanelTitle" class="text-xs sm:text-sm font-bold text-slate-900">แปลน 2D เชื่อมแผนงาน</h2>
-          <span class="text-[11px] text-slate-500">คลิกกรอบห้องเพื่อกระโดดไปแถวแผนงาน</span>
+          <div class="flex items-center gap-2">
+            <label class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 cursor-pointer whitespace-nowrap"><input id="schShowPlanArea" type="checkbox" checked onchange="toggleSchedulePlanArea(this.checked)"> แสดง ตร.ม.</label>
+            <span class="text-[11px] text-slate-500">คลิกกรอบห้องเพื่อกระโดดไปแถวแผนงาน</span>
+          </div>
         </div>
         <div class="p-2.5 bg-slate-100">
           <div id="planStage" class="plan-stage">
@@ -969,6 +972,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       selectedRoomId: '',
       selectedZoneGroup: '',
       showPlan: true,
+      showPlanArea: true,
       exportTab: 'xml',
       exportScope: 'building'
     };
@@ -1456,16 +1460,21 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       const starts = [];
       const dues = [];
       let unscheduled = 0;
+      let sumSqm = 0;
+      let measuredCnt = 0;
       entries.forEach(e => {
         const s = e.room.schedule || {};
         if (s.startDate) starts.push(s.startDate);
         if (s.dueDate) dues.push(s.dueDate);
         if (!s.startDate && !s.dueDate) unscheduled += 1;
+        const aVal = RoomCore.roomMetrics(e.room, e.floor.scale).areaSqm;
+        if (aVal !== null) { sumSqm += aVal; measuredCnt += 1; }
       });
       starts.sort();
       dues.sort();
       const spanVal = starts.length && dues.length ? (formatShortDate(starts[0]) + ' – ' + formatShortDate(dues[dues.length - 1])) : 'ยังไม่กำหนด';
       const spanSub = unscheduled > 0 ? ('รอลงวันที่ ' + unscheduled + ' ห้อง') : (total + ' ห้องลงวันครบ');
+      const areaSpanTag = measuredCnt > 0 ? (' · 📐 ' + sumSqm.toFixed(1) + ' ตร.ม.') : '';
 
       const wClr = total ? ((cleared / total) * 100).toFixed(2) : '0';
       const wPrg = total ? ((inProg / total) * 100).toFixed(2) : '0';
@@ -1490,7 +1499,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
         kpiBtn('OVERDUE', '<span class="text-[11px] font-semibold text-slate-600">เลยกำหนด</span><span class="text-sm font-extrabold tabular-nums ' + (overdue > 0 ? 'text-rose-700' : 'text-slate-500') + '">' + overdue + '</span>', 'เทียบวันนี้ (' + formatShortDate(todayIso) + ')') +
         '  </div>' +
         '  <div class="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-md px-2 py-0.5 text-[11px] text-slate-600 whitespace-nowrap">' +
-        '    <span>📅 กรอบแผนงาน: <strong class="text-slate-900">' + escapeHtml(spanVal) + '</strong> (' + escapeHtml(spanSub) + ')</span>' +
+        '    <span>📅 กรอบแผนงาน: <strong class="text-slate-900">' + escapeHtml(spanVal) + '</strong> (' + escapeHtml(spanSub) + ')' + escapeHtml(areaSpanTag) + '</span>' +
         '  </div>' +
         '</div>' +
         '<div class="h-[5px] w-full bg-slate-200 flex" title="สัดส่วนสถานะ: เสร็จ ' + cleared + ' · กำลังปั้น ' + inProg + ' · Hold ' + hold + ' · ทั้งหมด ' + total + '">' +
@@ -1618,6 +1627,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
         const color = getZoneColor(zKey, list[0].room);
         const zTitle = getZoneLabelTitle(zKey, list.map(x => x.room));
         const avgPct = Math.round(list.reduce((s, e) => s + getEffectiveProgress(e.room), 0) / list.length);
+        let zSqm = 0;
+        let zMeasured = 0;
+        list.forEach(e => {
+          const av = RoomCore.roomMetrics(e.room, e.floor.scale).areaSqm;
+          if (av !== null) { zSqm += av; zMeasured += 1; }
+        });
+        const zAreaTag = zMeasured > 0 ? (' · ' + zSqm.toFixed(1) + ' ตร.ม.') : '';
         const grpStarts = list.map(e => (e.room.schedule && e.room.schedule.startDate) || '').filter(Boolean).sort();
         const grpDues = list.map(e => (e.room.schedule && e.room.schedule.dueDate) || '').filter(Boolean).sort();
         const grpBarStyle = grpStarts.length && grpDues.length ? calcBarStyle(grpStarts[0], grpDues[grpDues.length - 1], win) : '';
@@ -1629,7 +1645,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
           '  <div class="gantt-cell">' +
           '    <span class="mr-1.5 text-[11px] text-slate-500 shrink-0">' + (collapsed ? '▸' : '▾') + '</span>' +
           '    <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold text-white mr-1.5 shrink-0" style="background-color:' + color + ';">' + escapeHtml(zKey === 'UNASSIGNED' ? 'NONE' : zKey) + '</span>' +
-          '    <span class="text-xs font-bold text-slate-900 truncate">' + escapeHtml(zTitle.replace(zKey + ' - ', '')) + ' (' + list.length + ')</span>' +
+          '    <span class="text-xs font-bold text-slate-900 truncate">' + escapeHtml(zTitle.replace(zKey + ' - ', '')) + ' (' + list.length + ')' + escapeHtml(zAreaTag) + '</span>' +
           '  </div>' +
           '  <div class="gantt-cell text-[11px] text-slate-500">รวมหมวด</div>' +
           '  <div class="gantt-cell text-xs font-extrabold tabular-nums" style="justify-content:center;color:' + color + ';">' + avgPct + '%</div>' +
@@ -1660,6 +1676,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
             const dateLabel = (sch.startDate || sch.dueDate)
               ? (formatShortDate(sch.startDate) + '–' + formatShortDate(sch.dueDate))
               : 'ยังไม่กำหนดวัน';
+            const roomAreaVal = RoomCore.areaCell(rm, ent.floor.scale);
+            const roomAreaTag = roomAreaVal ? (' · ' + roomAreaVal + ' ตร.ม.') : '';
 
             rows.push(
               '<div class="gantt-row gantt-row-room ' + (isSel ? 'selected' : '') + '" data-room-id="' + escapeHtml(rm.id) + '">' +
@@ -1670,7 +1688,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
               '        <span class="text-xs font-bold text-slate-900 truncate">' + escapeHtml(cleanCode + ': ' + (rm.name || '')) + '</span>' +
               (ov ? '<span class="px-1.5 py-0 rounded-full bg-rose-100 text-rose-700 text-[9.5px] font-extrabold shrink-0">เลยกำหนด</span>' : '') +
               '      </div>' +
-              '      <span class="text-[10.5px] text-slate-500 truncate">' + escapeHtml(ent.floor.name + ' · ' + dateLabel) + '</span>' +
+              '      <span class="text-[10.5px] text-slate-500 truncate">' + escapeHtml(ent.floor.name + ' · ' + dateLabel + roomAreaTag) + '</span>' +
               '    </div>' +
               '  </div>' +
               '  <div class="gantt-cell text-[11px] text-slate-700 truncate">' + escapeHtml(asg) + '</div>' +
@@ -1915,10 +1933,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
         const isSel = state.selectedRoomId === rm.id || (state.selectedZoneGroup && zKey === state.selectedZoneGroup);
         const isDim = !visibleIds.has(rm.id);
         const alpha = isSel ? 0.3 : 0.14;
+        const areaCellVal = state.showPlanArea ? RoomCore.areaCell(rm, activeFloor.scale) : '';
+        const areaLabelText = areaCellVal ? (areaCellVal + ' ตร.ม.') : '';
 
         if (renderRoom.polygons && renderRoom.polygons.length > 0 && typeof renderPolygonRooms === 'function') {
           const prevCount = layer.children.length;
-          renderPolygonRooms(layer, renderRoom, isSel, alpha, true, id => selectRoomFromPlan(id), null, { density: 'compact', showZone: true });
+          renderPolygonRooms(layer, renderRoom, isSel, alpha, true, id => selectRoomFromPlan(id), null, { density: 'compact', showZone: true, area: areaLabelText });
           for (let i = prevCount; i < layer.children.length; i++) {
             if (isDim) layer.children[i].classList.add('dimmed');
           }
@@ -1931,9 +1951,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
           box.style.height = renderRoom.h + '%';
           box.style.borderColor = renderRoom.color;
           box.style.backgroundColor = hexToRgba(renderRoom.color, alpha);
-          box.title = (renderRoom.zone ? renderRoom.zone + ' · ' : '') + (renderRoom.code || '') + ': ' + (renderRoom.name || '');
+          box.title = (renderRoom.zone ? renderRoom.zone + ' · ' : '') + (renderRoom.code || '') + ': ' + (renderRoom.name || '') + (areaLabelText ? ' (' + areaLabelText + ')' : '');
           if (typeof createRoomLabelEl === 'function') {
-            box.appendChild(createRoomLabelEl(renderRoom, { density: 'compact', showZone: true }));
+            box.appendChild(createRoomLabelEl(renderRoom, { density: 'compact', showZone: true, area: areaLabelText }));
           }
           box.addEventListener('click', () => selectRoomFromPlan(rm.id));
           layer.appendChild(box);
@@ -1950,6 +1970,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
           hintEl.textContent = '';
         }
       }
+    }
+
+    function toggleSchedulePlanArea(checked) {
+      state.showPlanArea = Boolean(checked);
+      try { localStorage.setItem('bim_schedule_show_area_v1', state.showPlanArea ? '1' : '0'); } catch (_) {}
+      const cb = document.getElementById('schShowPlanArea');
+      if (cb) cb.checked = state.showPlanArea;
+      renderLinkedPlan(getFilteredEntries());
     }
 
     function renderAll() {
@@ -2103,7 +2131,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
             const days = Math.max(1, diffDaysIso(sDate, dDate) + 1);
             const pct = getEffectiveProgress(rm);
             const tUid = uid++;
-            const note = [rm.grid ? 'Grid: ' + rm.grid : '', rm.phase || ''].filter(Boolean).join(' | ');
+            const areaVal = RoomCore.areaCell(rm, ent.floor.scale);
+            const note = [rm.grid ? 'Grid: ' + rm.grid : '', rm.phase || '', areaVal ? ('Area: ' + areaVal + ' sqm') : ''].filter(Boolean).join(' | ');
             lines.push(
               '    <Task><UID>' + tUid + '</UID><ID>' + tUid + '</ID><Name>' + escapeXml('[' + zk + '] ' + (rm.code || '') + ' ' + (rm.name || '')) + '</Name>' +
               '<OutlineLevel>3</OutlineLevel>' +
@@ -2481,6 +2510,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       initParams = readInitParams();
       if (initParams.webAppUrl) webAppBaseUrl = initParams.webAppUrl;
       document.getElementById('appVersionBadge').textContent = APP_VERSION;
+      try {
+        const savedSchArea = localStorage.getItem('bim_schedule_show_area_v1');
+        if (savedSchArea === '0' || savedSchArea === '1') state.showPlanArea = savedSchArea === '1';
+        const schCb = document.getElementById('schShowPlanArea');
+        if (schCb) schCb.checked = state.showPlanArea;
+      } catch (_) {}
       bindStaticEvents();
       updateHeaderLinks();
 
