@@ -128,7 +128,36 @@
         <span class="px-2 py-1 rounded-md bg-sky-600 text-white text-[11px] font-bold tracking-wide shrink-0">VIEWER</span>
         <span id="viewerContextLabel" class="text-xs sm:text-sm font-bold text-slate-900 truncate max-w-[260px]">กำลังโหลดข้อมูล...</span>
         <select id="viewerFloorSelect" onchange="switchViewerFloor(this.value)" class="px-2.5 py-1 text-xs bg-slate-50 border border-slate-300 rounded-md font-semibold text-slate-800 max-w-[200px]" aria-label="เลือกชั้น"></select>
-        <div id="viewerZoneStrip" class="flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full"></div>
+        <div id="viewerZoneFilterWrap" class="hidden relative items-center gap-1.5 min-w-0">
+          <button id="btnViewerZoneTrigger" type="button" onclick="toggleViewerZonePopover(undefined, event)" class="shrink-0 px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-[11px] font-semibold transition flex items-center gap-1.5 max-w-[250px]" title="คลิกเพื่อเลือกโซนหรือค้นหา">
+            <span id="viewerZoneDot" class="w-2 h-2 rounded-full shrink-0 bg-slate-900"></span>
+            <span id="viewerZoneLabel" class="truncate max-w-[155px] sm:max-w-[195px]">โซน: ทั้งหมด</span>
+            <span id="viewerZoneRatio" class="tabular-nums text-[10.5px] px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600">0/0</span>
+            <span class="text-[10px] opacity-75">▾</span>
+          </button>
+          <button id="btnViewerZoneClear" type="button" onclick="clearViewerZoneFilter(event)" class="hidden shrink-0 px-2 py-1 rounded-md border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-semibold transition whitespace-nowrap" title="ล้างตัวกรองโซน">
+            ✕ ล้างกรอง
+          </button>
+
+          <div id="viewerZonePopover" class="hidden flex-col absolute left-0 top-full mt-1.5 z-50 w-[min(720px,calc(100vw-24px))] bg-white border border-slate-300 rounded-xl shadow-2xl p-2.5 gap-2" role="dialog" aria-label="เลือกโซนเพื่อกรองทันที">
+            <div class="flex flex-wrap items-center gap-2">
+              <div class="relative flex-1 min-w-[180px]">
+                <span class="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400 text-xs pointer-events-none">🔍</span>
+                <input id="viewerZoneSearch" type="text" placeholder="พิมพ์ค้นหาโซน เช่น MEP, สำนักงาน..." autocomplete="off" class="w-full pl-8 pr-7 py-1.5 text-xs bg-slate-50 focus:bg-white border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
+                <button id="btnViewerZoneSearchClear" type="button" class="hidden absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-xs px-1" title="ล้างคำค้น">✕</button>
+              </div>
+              <button type="button" onclick="toggleViewerZonePopover(false)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 hover:text-slate-900 text-xs font-medium whitespace-nowrap">
+                ปิด (Esc)
+              </button>
+            </div>
+            <div id="viewerZoneGroupTabs" class="hidden flex-wrap items-center gap-1 pb-2 border-b border-slate-100"></div>
+            <div id="viewerZoneGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-1.5 max-h-[260px] overflow-y-auto pr-0.5"></div>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1.5 border-t border-slate-100 text-[11px] text-slate-500">
+              <span id="viewerZoneFoot" class="font-medium text-emerald-700">คลิกกลุ่มหรือโซนด้านบนเพื่อกรองทันที</span>
+              <span>คลิกพื้นที่ว่างหรือ Esc เพื่อปิด</span>
+            </div>
+          </div>
+        </div>
       </div>
 
       <div class="flex flex-wrap items-center gap-1.5 shrink-0">
@@ -464,6 +493,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
     let floors = [];
     let activeFloorId = '';
     let activeZone = 'ALL';
+    let viewerZonePopoverOpen = false;
+    let viewerZoneGroupTab = 'ALL';
+    let viewerZoneSearchQuery = '';
     let selectedRoomId = '';
     let drawerOpen = false;
     let isFullscreen = false;
@@ -641,28 +673,285 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       document.getElementById('btnToggleTable').textContent = tableOpen ? 'ซ่อนตารางห้อง ▴' : 'แสดงตารางห้อง ▾';
     }
 
+    const ZONE_ACCENT_COLORS = ['#2563eb', '#0891b2', '#059669', '#65a30d', '#d97706', '#ea580c', '#dc2626', '#7c3aed'];
+
+    function getZoneGroupName(zoneName) {
+      const clean = String(zoneName || '').trim();
+      if (!clean) return '';
+      const m = clean.match(/^(.+?)\s+[-–—]\s+.+$/);
+      return m ? m[1].trim() : clean;
+    }
+
+    function clampViewerPopover() {
+      const popEl = document.getElementById('viewerZonePopover');
+      if (!popEl || popEl.classList.contains('hidden')) return;
+      popEl.style.left = '0px';
+      const rect = popEl.getBoundingClientRect();
+      const vw = window.innerWidth || document.documentElement.clientWidth || 1024;
+      if (rect.right > vw - 12) {
+        const shift = Math.min(0, Math.round((vw - 12) - rect.right));
+        const minShift = Math.round(12 - rect.left);
+        popEl.style.left = Math.max(minShift, shift) + 'px';
+      }
+    }
+
+    function setViewerZoneFilter(val, closePopover) {
+      activeZone = val || 'ALL';
+      const shouldClose = closePopover === undefined ? true : Boolean(closePopover);
+      if (shouldClose) viewerZonePopoverOpen = false;
+      if (activeZone === 'ALL') viewerZoneGroupTab = 'ALL';
+      renderZoneChips();
+      renderOverlay();
+      renderRoomTable();
+    }
+
+    function clearViewerZoneFilter(ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      viewerZoneGroupTab = 'ALL';
+      viewerZoneSearchQuery = '';
+      const inp = document.getElementById('viewerZoneSearch');
+      if (inp) inp.value = '';
+      setViewerZoneFilter('ALL', true);
+    }
+
+    function toggleViewerZonePopover(force, ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      viewerZonePopoverOpen = typeof force === 'boolean' ? force : !viewerZonePopoverOpen;
+      renderZoneChips();
+      if (viewerZonePopoverOpen) {
+        requestAnimationFrame(() => {
+          clampViewerPopover();
+          const inp = document.getElementById('viewerZoneSearch');
+          if (inp) inp.focus();
+        });
+      }
+    }
+
     function renderZoneChips() {
       const floor = getActiveFloor();
       const rooms = floor && Array.isArray(floor.rooms) ? floor.rooms : [];
       const seen = [];
+      let hasUnassigned = false;
       rooms.forEach(r => {
         const z = String(r.zone || '').trim();
-        if (z && seen.indexOf(z) === -1) seen.push(z);
+        if (!z) {
+          hasUnassigned = true;
+          return;
+        }
+        if (seen.indexOf(z) === -1) seen.push(z);
       });
-      const strip = document.getElementById('viewerZoneStrip');
-      if (seen.length === 0) {
-        strip.innerHTML = '';
+
+      const wrap = document.getElementById('viewerZoneFilterWrap');
+      const popover = document.getElementById('viewerZonePopover');
+      const showUi = seen.length > 0;
+      if (wrap) {
+        wrap.classList.toggle('hidden', !showUi);
+        wrap.classList.toggle('flex', showUi);
+      }
+      if (!showUi) {
+        viewerZonePopoverOpen = false;
+        if (popover) {
+          popover.classList.add('hidden');
+          popover.classList.remove('flex');
+        }
         return;
       }
-      const items = ['ALL'].concat(seen);
-      strip.innerHTML = items.map(z => {
-        const act = activeZone === z;
-        const cls = act
-          ? 'shrink-0 px-2 py-0.5 rounded-full bg-slate-900 text-white text-[11px] font-semibold'
-          : 'shrink-0 px-2 py-0.5 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-medium';
-        const lbl = z === 'ALL' ? ('ทุกโซน (' + rooms.length + ')') : z;
-        return '<button type="button" data-z="' + escapeHtml(z) + '" class="' + cls + '">' + escapeHtml(lbl) + '</button>';
-      }).join('');
+
+      const groupSeen = {};
+      seen.forEach(z => {
+        const g = getZoneGroupName(z);
+        if (g) groupSeen[g] = true;
+      });
+      if (activeZone !== 'ALL') {
+        if (activeZone === '__UNASSIGNED__') {
+          if (!hasUnassigned) activeZone = 'ALL';
+        } else if (activeZone.indexOf('__GROUP__:') === 0) {
+          if (!groupSeen[activeZone.slice(10)]) activeZone = 'ALL';
+        } else if (seen.indexOf(activeZone) === -1) {
+          activeZone = 'ALL';
+        }
+      }
+      if (viewerZoneGroupTab !== 'ALL' && !groupSeen[viewerZoneGroupTab]) {
+        viewerZoneGroupTab = 'ALL';
+      }
+
+      const zoneItems = seen.map((z, idx) => {
+        const list = rooms.filter(r => String(r.zone || '').trim() === z);
+        const cleared = list.filter(r => r.status === 'Cleared').length;
+        const pct = list.length ? Math.round((cleared / list.length) * 100) : 0;
+        return {
+          key: z,
+          group: getZoneGroupName(z),
+          title: z,
+          total: list.length,
+          cleared,
+          pct,
+          accent: ZONE_ACCENT_COLORS[idx % ZONE_ACCENT_COLORS.length]
+        };
+      });
+      if (hasUnassigned) {
+        const unList = rooms.filter(r => !String(r.zone || '').trim());
+        const cleared = unList.filter(r => r.status === 'Cleared').length;
+        zoneItems.push({
+          key: '__UNASSIGNED__',
+          group: '',
+          title: 'ยังไม่ระบุ Zone',
+          total: unList.length,
+          cleared,
+          pct: unList.length ? Math.round((cleared / unList.length) * 100) : 0,
+          accent: '#64748b'
+        });
+      }
+
+      const groupMap = {};
+      const groupItems = [];
+      zoneItems.forEach(item => {
+        if (!item.group) return;
+        if (!groupMap[item.group]) {
+          groupMap[item.group] = {
+            key: item.group,
+            total: 0,
+            cleared: 0,
+            accent: item.accent
+          };
+          groupItems.push(groupMap[item.group]);
+        }
+        groupMap[item.group].total += item.total;
+        groupMap[item.group].cleared += item.cleared;
+      });
+
+      const visibleRooms = rooms.filter(roomVisible);
+      const visibleCleared = visibleRooms.filter(r => r.status === 'Cleared').length;
+      const totalCleared = rooms.filter(r => r.status === 'Cleared').length;
+
+      const trigBtn = document.getElementById('btnViewerZoneTrigger');
+      const trigDot = document.getElementById('viewerZoneDot');
+      const trigLabel = document.getElementById('viewerZoneLabel');
+      const trigRatio = document.getElementById('viewerZoneRatio');
+      const clearBtn = document.getElementById('btnViewerZoneClear');
+
+      if (trigBtn && trigDot && trigLabel && trigRatio) {
+        const isFiltered = activeZone !== 'ALL';
+        trigBtn.className = isFiltered
+          ? 'shrink-0 px-2.5 py-1 rounded-md border border-slate-900 bg-slate-900 text-white text-[11px] font-semibold transition flex items-center gap-1.5 max-w-[250px]'
+          : 'shrink-0 px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-[11px] font-semibold transition flex items-center gap-1.5 max-w-[250px]';
+        trigRatio.className = isFiltered
+          ? 'tabular-nums text-[10.5px] px-1.5 py-0.5 rounded-full bg-white/20 text-white'
+          : 'tabular-nums text-[10.5px] px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600';
+
+        if (!isFiltered) {
+          trigDot.style.backgroundColor = '#0f172a';
+          trigLabel.textContent = 'โซน: ทั้งหมด (' + zoneItems.length + ')';
+          trigRatio.textContent = totalCleared + '/' + rooms.length;
+        } else if (activeZone === '__UNASSIGNED__') {
+          trigDot.style.backgroundColor = '#64748b';
+          trigLabel.textContent = 'โซน: ยังไม่ระบุ Zone';
+          trigRatio.textContent = visibleCleared + '/' + visibleRooms.length;
+        } else if (activeZone.indexOf('__GROUP__:') === 0) {
+          const gKey = activeZone.slice(10);
+          const gObj = groupMap[gKey];
+          trigDot.style.backgroundColor = (gObj && gObj.accent) || '#38bdf8';
+          trigLabel.textContent = 'กลุ่ม: ' + gKey;
+          trigRatio.textContent = visibleCleared + '/' + visibleRooms.length;
+        } else {
+          const zObj = zoneItems.find(z => z.key === activeZone);
+          trigDot.style.backgroundColor = (zObj && zObj.accent) || '#38bdf8';
+          trigLabel.textContent = activeZone;
+          trigRatio.textContent = visibleCleared + '/' + visibleRooms.length;
+        }
+      }
+      if (clearBtn) {
+        clearBtn.classList.toggle('hidden', activeZone === 'ALL');
+      }
+
+      if (popover) {
+        popover.classList.toggle('hidden', !viewerZonePopoverOpen);
+        popover.classList.toggle('flex', viewerZonePopoverOpen);
+        if (viewerZonePopoverOpen) {
+          const scBtn = document.getElementById('btnViewerZoneSearchClear');
+          if (scBtn) scBtn.classList.toggle('hidden', !viewerZoneSearchQuery);
+
+          const tabsEl = document.getElementById('viewerZoneGroupTabs');
+          const useGrouping = groupItems.length >= 2 && groupItems.length < zoneItems.length;
+          if (tabsEl) {
+            if (useGrouping) {
+              tabsEl.classList.remove('hidden');
+              tabsEl.classList.add('flex');
+              const allActive = activeZone === 'ALL' && viewerZoneGroupTab === 'ALL';
+              const btns = [
+                '<button type="button" data-vzone-group="ALL" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-semibold transition ' + (allActive ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700') + '">' +
+                '  <span>ทั้งหมด</span>' +
+                '  <span class="text-[10px] px-1 rounded-full tabular-nums ' + (allActive ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700') + '">' + rooms.length + '</span>' +
+                '</button>'
+              ];
+              groupItems.forEach(g => {
+                const isAct = (activeZone === '__GROUP__:' + g.key) || viewerZoneGroupTab === g.key;
+                btns.push(
+                  '<button type="button" data-vzone-group="' + escapeHtml(g.key) + '" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-semibold transition ' + (isAct ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700') + '" title="คลิกเพื่อกรองทั้ง ' + escapeHtml(g.key) + ' (' + g.total + ' ห้อง) ทันที">' +
+                  '  <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background-color:' + g.accent + ';"></span>' +
+                  '  <span>' + escapeHtml(g.key) + '</span>' +
+                  '  <span class="text-[10px] px-1 rounded-full tabular-nums ' + (isAct ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700') + '">' + g.total + '</span>' +
+                  '</button>'
+                );
+              });
+              tabsEl.innerHTML = btns.join('');
+            } else {
+              tabsEl.classList.add('hidden');
+              tabsEl.classList.remove('flex');
+              tabsEl.innerHTML = '';
+            }
+          }
+
+          const q = String(viewerZoneSearchQuery || '').trim().toLowerCase();
+          const filtered = zoneItems.filter(c => {
+            if (useGrouping && viewerZoneGroupTab !== 'ALL' && c.group !== viewerZoneGroupTab) return false;
+            if (q && c.title.toLowerCase().indexOf(q) === -1) return false;
+            return true;
+          });
+
+          const gridEl = document.getElementById('viewerZoneGrid');
+          if (gridEl) {
+            if (filtered.length === 0) {
+              gridEl.innerHTML = '<div class="col-span-full py-5 text-center text-xs text-slate-500">ไม่พบโซนที่ตรงกับ "' + escapeHtml(viewerZoneSearchQuery) + '"</div>';
+            } else {
+              gridEl.innerHTML = filtered.map(c => {
+                const isSel = activeZone === c.key;
+                const cls = isSel
+                  ? 'border-blue-600 bg-blue-50 ring-1 ring-blue-600'
+                  : 'border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300';
+                return [
+                  '<button type="button" data-vzone-filter="' + escapeHtml(c.key) + '" class="relative text-left px-2 py-1.5 rounded-lg border transition flex items-center justify-between gap-2 overflow-hidden min-w-0 ' + cls + '" title="' + escapeHtml(c.title) + ': ' + c.cleared + '/' + c.total + ' Cleared">',
+                  '  <span class="flex items-center gap-1.5 min-w-0 flex-1">',
+                  '    <span class="w-2 h-2 rounded-full shrink-0" style="background-color:' + c.accent + ';"></span>',
+                  '    <span class="text-[11.5px] font-semibold text-slate-800 truncate">' + escapeHtml(c.title) + '</span>',
+                  '  </span>',
+                  '  <span class="flex items-center gap-1.5 shrink-0 tabular-nums">',
+                  '    <span class="text-[10.5px] text-slate-500 font-semibold">' + c.cleared + '/' + c.total + '</span>',
+                  '    <span class="text-[11px] font-bold min-w-[26px] text-right" style="color:' + c.accent + ';">' + c.pct + '%</span>',
+                  '  </span>',
+                  '  <span class="absolute left-0 right-0 bottom-0 h-0.5 bg-slate-100">',
+                  '    <span class="block h-full" style="width:' + c.pct + '%; background-color:' + c.accent + ';"></span>',
+                  '  </span>',
+                  '</button>'
+                ].join('\n');
+              }).join('');
+            }
+          }
+
+          const footEl = document.getElementById('viewerZoneFoot');
+          if (footEl) {
+            if (activeZone.indexOf('__GROUP__:') === 0) {
+              footEl.textContent = '✓ กรองทั้งกลุ่ม ' + activeZone.slice(10) + ' แล้ว (' + visibleRooms.length + '/' + rooms.length + ' ห้อง)';
+            } else if (activeZone === '__UNASSIGNED__') {
+              footEl.textContent = '✓ กรองเฉพาะยังไม่ระบุ Zone (' + visibleRooms.length + '/' + rooms.length + ' ห้อง)';
+            } else if (activeZone !== 'ALL') {
+              footEl.textContent = '✓ กรองเฉพาะ ' + activeZone + ' (' + visibleRooms.length + '/' + rooms.length + ' ห้อง)';
+            } else {
+              footEl.textContent = 'แสดง ' + filtered.length + ' / ' + zoneItems.length + ' โซน — คลิกกลุ่มหรือโซนเพื่อกรองทันที';
+            }
+          }
+        }
+      }
     }
 
     function renderPlanImage() {
@@ -700,7 +989,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
 
     function roomVisible(r) {
       if (activeZone === 'ALL') return true;
-      return String(r.zone || '').trim() === activeZone;
+      const z = String((r && r.zone) || '').trim();
+      if (activeZone === '__UNASSIGNED__') return !z;
+      if (activeZone.indexOf('__GROUP__:') === 0) {
+        return getZoneGroupName(z) === activeZone.slice(10);
+      }
+      return z === activeZone;
     }
 
     function renderOverlay() {
@@ -839,6 +1133,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
     function switchViewerFloor(floorId) {
       activeFloorId = String(floorId);
       activeZone = 'ALL';
+      viewerZonePopoverOpen = false;
+      viewerZoneGroupTab = 'ALL';
+      viewerZoneSearchQuery = '';
+      const vzSearch = document.getElementById('viewerZoneSearch');
+      if (vzSearch) vzSearch.value = '';
       const fl = getActiveFloor();
       selectedRoomId = fl && fl.rooms && fl.rooms[0] ? String(fl.rooms[0].id) : '';
       renderZoneChips();
@@ -853,13 +1152,49 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       initParams = readInitParams();
 
       document.getElementById('planImg').addEventListener('load', onImgLoad);
-      document.getElementById('viewerZoneStrip').addEventListener('click', e => {
-        const btn = e.target.closest('[data-z]');
-        if (!btn) return;
-        activeZone = btn.dataset.z || 'ALL';
-        renderZoneChips();
-        renderOverlay();
-        renderRoomTable();
+      document.getElementById('viewerZoneFilterWrap').addEventListener('click', e => {
+        const grpBtn = e.target.closest('[data-vzone-group]');
+        if (grpBtn) {
+          const g = grpBtn.dataset.vzoneGroup || 'ALL';
+          if (g === 'ALL') {
+            viewerZoneGroupTab = 'ALL';
+            setViewerZoneFilter('ALL', false);
+          } else if (activeZone === '__GROUP__:' + g && viewerZoneGroupTab === g) {
+            viewerZoneGroupTab = 'ALL';
+            setViewerZoneFilter('ALL', false);
+          } else {
+            viewerZoneGroupTab = g;
+            setViewerZoneFilter('__GROUP__:' + g, false);
+          }
+          return;
+        }
+        const zBtn = e.target.closest('[data-vzone-filter]');
+        if (zBtn) setViewerZoneFilter(zBtn.dataset.vzoneFilter || 'ALL', true);
+      });
+      const vzSearchInp = document.getElementById('viewerZoneSearch');
+      if (vzSearchInp) {
+        vzSearchInp.addEventListener('input', e => {
+          viewerZoneSearchQuery = e.target.value || '';
+          renderZoneChips();
+        });
+      }
+      const vzSearchClr = document.getElementById('btnViewerZoneSearchClear');
+      if (vzSearchClr) {
+        vzSearchClr.addEventListener('click', e => {
+          e.stopPropagation();
+          viewerZoneSearchQuery = '';
+          const inp = document.getElementById('viewerZoneSearch');
+          if (inp) {
+            inp.value = '';
+            inp.focus();
+          }
+          renderZoneChips();
+        });
+      }
+      document.addEventListener('click', e => {
+        if (viewerZonePopoverOpen && !e.target.closest('#viewerZoneFilterWrap')) {
+          toggleViewerZonePopover(false);
+        }
       });
       document.getElementById('viewerTableBody').addEventListener('click', e => {
         const tr = e.target.closest('tr[data-rid]');
@@ -891,6 +1226,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
         const tag = (e.target && e.target.tagName) || '';
         const inInp = tag === 'INPUT' || tag === 'SELECT';
         if (e.code === 'Escape') {
+          if (viewerZonePopoverOpen) { e.preventDefault(); toggleViewerZonePopover(false); return; }
           if (drawerOpen) { setDrawerOpen(false); return; }
           if (isFullscreen) { toggleFullscreen(false); return; }
         }
