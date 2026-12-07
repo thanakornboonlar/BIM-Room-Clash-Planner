@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="th">
+<html lang="th" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8,12 +8,357 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@500;600;700&family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('bim_theme_mode_v1');
+        if (saved === 'dark' || saved === 'light') {
+          document.documentElement.setAttribute('data-theme', saved);
+        }
+      } catch (_) {}
+    })();
+  </script>
+  <!-- UI_THEME_START -->
+  <style>
+/* Soft UI Evolution + AI-Native UI Shared Theme (BIM Room Clash Planner) */
+[data-theme="light"] {
+  --su-bg: #f8fafc;
+  --su-bg-alt: #eef4ff;
+  --su-surface: #ffffff;
+  --su-surface-soft: #f8fbff;
+  --su-text: #1e293b;
+  --su-text-soft: #334155;
+  --su-muted: #64748b;
+  --su-border: #e2e8f0;
+  --su-nav: rgba(248, 250, 252, 0.92);
+  --su-primary: #4f8cff;
+  --su-primary-end: #6ba3ff;
+  --su-secondary: #00c9a7;
+  --su-secondary-end: #00e0b8;
+  --su-ai: #6366f1;
+  --su-ai-bg: #eef2ff;
+  --su-ai-border: rgba(99, 102, 241, 0.25);
+  --su-hold: #f43f5e;
+  --su-hold-bg: #fff1f2;
+  --su-warn: #f59e0b;
+  --su-warn-bg: #fffbeb;
+  --su-track: #e2e8f0;
+  --su-shadow-soft: 8px 8px 20px rgba(148, 163, 184, 0.15), -8px -8px 20px rgba(255, 255, 255, 0.85);
+  --su-shadow-hover: 0 14px 34px rgba(79, 140, 255, 0.16);
+  --su-skel-a: #e2e8f0;
+  --su-skel-b: #f8fafc;
+}
+
+[data-theme="dark"] {
+  --su-bg: #1e222b;
+  --su-bg-alt: #252a36;
+  --su-surface: #272c37;
+  --su-surface-soft: #2e3441;
+  --su-text: #f1f5f9;
+  --su-text-soft: #cbd5e1;
+  --su-muted: #94a3b8;
+  --su-border: rgba(255, 255, 255, 0.10);
+  --su-nav: rgba(30, 34, 43, 0.90);
+  --su-primary: #5b97ff;
+  --su-primary-end: #4f8cff;
+  --su-secondary: #14d8b8;
+  --su-secondary-end: #00c9a7;
+  --su-ai: #818cf8;
+  --su-ai-bg: rgba(99, 102, 241, 0.16);
+  --su-ai-border: rgba(129, 140, 248, 0.30);
+  --su-hold: #fb7185;
+  --su-hold-bg: rgba(244, 63, 94, 0.16);
+  --su-warn: #fbbf24;
+  --su-warn-bg: rgba(245, 158, 11, 0.16);
+  --su-track: rgba(255, 255, 255, 0.10);
+  --su-shadow-soft: 8px 8px 20px rgba(0, 0, 0, 0.36), -4px -4px 14px rgba(255, 255, 255, 0.03);
+  --su-shadow-hover: 0 16px 36px rgba(0, 0, 0, 0.50);
+  --su-skel-a: #334155;
+  --su-skel-b: #475569;
+}
+
+.su-page-body {
+  background-color: var(--su-bg);
+  color: var(--su-text);
+  transition: background-color 220ms ease, color 220ms ease;
+}
+
+.su-navbar {
+  background: var(--su-nav);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--su-border);
+}
+
+.su-soft-card {
+  background: var(--su-surface);
+  border: 1px solid var(--su-border);
+  border-radius: 20px;
+  box-shadow: var(--su-shadow-soft);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms ease, border-color 240ms ease;
+}
+
+.su-feature-card {
+  background: var(--su-surface);
+  border: 1px solid var(--su-border);
+  border-radius: 20px;
+  box-shadow: var(--su-shadow-soft);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms ease, border-color 240ms ease;
+}
+.su-feature-card:hover {
+  border-color: var(--su-primary);
+  transform: translateY(-2px);
+  box-shadow: var(--su-shadow-hover);
+}
+
+.su-btn-primary {
+  background: linear-gradient(135deg, var(--su-primary) 0%, var(--su-primary-end) 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(79, 140, 255, 0.30);
+  transition: transform 200ms ease, box-shadow 200ms ease, opacity 200ms ease;
+  cursor: pointer;
+}
+.su-btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(79, 140, 255, 0.40);
+}
+.su-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.su-btn-accent {
+  background: linear-gradient(135deg, var(--su-secondary) 0%, var(--su-secondary-end) 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(0, 201, 167, 0.28);
+  transition: transform 200ms ease, box-shadow 200ms ease;
+  cursor: pointer;
+}
+.su-btn-accent:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(0, 201, 167, 0.38);
+}
+
+.su-btn-ai {
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.28);
+  transition: transform 200ms ease, box-shadow 200ms ease;
+  cursor: pointer;
+}
+.su-btn-ai:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(99, 102, 241, 0.40);
+}
+
+.su-chip {
+  background: var(--su-surface-soft);
+  border: 1px solid var(--su-border);
+  color: var(--su-text-soft);
+  border-radius: 12px;
+  transition: border-color 180ms ease, color 180ms ease, background-color 180ms ease;
+  cursor: pointer;
+}
+.su-chip:hover:not(:disabled) {
+  border-color: var(--su-primary);
+  color: var(--su-primary);
+}
+.su-chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.su-input {
+  background: var(--su-surface-soft);
+  border: 1.5px solid var(--su-border);
+  color: var(--su-text);
+  border-radius: 12px;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+.su-input::placeholder { color: var(--su-muted); }
+.su-input:focus {
+  outline: none;
+  border-color: var(--su-primary);
+  box-shadow: 0 0 0 4px rgba(79, 140, 255, 0.14);
+}
+
+.su-ai-context-card {
+  background: var(--su-surface);
+  border: 1px solid var(--su-ai-border);
+  border-left: 4px solid var(--su-ai);
+  border-radius: 18px;
+  box-shadow: var(--su-shadow-soft);
+}
+
+.su-gradient-text {
+  background: linear-gradient(135deg, var(--su-primary) 0%, var(--su-secondary) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+@keyframes suDotPulse {
+  0%, 80%, 100% { transform: scale(0.7); opacity: 0.4; }
+  40% { transform: scale(1.1); opacity: 1; }
+}
+.su-ai-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--su-ai);
+  display: inline-block;
+  animation: suDotPulse 1.3s infinite ease-in-out;
+}
+.su-ai-dot:nth-child(2) { animation-delay: 0.18s; }
+.su-ai-dot:nth-child(3) { animation-delay: 0.36s; }
+
+@keyframes suShimmer {
+  0% { background-position: -400px 0; }
+  100% { background-position: 400px 0; }
+}
+.su-skeleton {
+  background: linear-gradient(90deg, var(--su-skel-a) 25%, var(--su-skel-b) 50%, var(--su-skel-a) 75%);
+  background-size: 800px 100%;
+  animation: suShimmer 1.4s infinite linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .su-feature-card:hover, .su-btn-primary:hover, .su-btn-accent:hover, .su-btn-ai:hover { transform: none; }
+  .su-ai-dot, .su-skeleton { animation: none; }
+  * { transition-duration: 0.01ms !important; }
+}
+
+/* Workspace, CAD Viewport & AI Studio Soft UI + Dark Slate Scoping */
+.su-page-body .cad-viewport {
+  background-color: #e8eef7;
+}
+[data-theme="dark"] .su-page-body .cad-viewport {
+  background-color: #161a22;
+  background-image: radial-gradient(circle, rgba(148, 163, 184, 0.22) 1px, transparent 1px);
+}
+[data-theme="dark"] .su-page-body #workspaceActionStrip {
+  background-color: var(--su-bg-alt) !important;
+  border-color: var(--su-border) !important;
+}
+[data-theme="dark"] .su-page-body #treeDrawer,
+[data-theme="dark"] .su-page-body #canvasCol,
+[data-theme="dark"] .su-page-body #inspectorCol,
+[data-theme="dark"] .su-page-body #canvasDock,
+[data-theme="dark"] .su-page-body #cadHintChip,
+[data-theme="dark"] .su-page-body .header-dd-menu,
+[data-theme="dark"] .su-page-body #zonePopoverWrap,
+[data-theme="dark"] .su-page-body #aiModal > div,
+[data-theme="dark"] .su-page-body #exportModal > div,
+[data-theme="dark"] .su-page-body #floorModal > div,
+[data-theme="dark"] .su-page-body #buildingModal > div,
+[data-theme="dark"] .su-page-body #shareModal > div,
+[data-theme="dark"] .su-page-body #actionModal > div {
+  background-color: var(--su-surface) !important;
+  border-color: var(--su-border) !important;
+  color: var(--su-text) !important;
+}
+[data-theme="dark"] .su-page-body .bg-white:not(.plan-stage):not(.room-label):not(.resize-handle) {
+  background-color: var(--su-surface) !important;
+  color: var(--su-text);
+}
+[data-theme="dark"] .su-page-body .bg-slate-50,
+[data-theme="dark"] .su-page-body .bg-slate-50\/70,
+[data-theme="dark"] .su-page-body .bg-slate-100 {
+  background-color: var(--su-surface-soft) !important;
+}
+[data-theme="dark"] .su-page-body .border-slate-100,
+[data-theme="dark"] .su-page-body .border-slate-200,
+[data-theme="dark"] .su-page-body .border-slate-300 {
+  border-color: var(--su-border) !important;
+}
+[data-theme="dark"] .su-page-body .text-slate-900,
+[data-theme="dark"] .su-page-body .text-slate-800,
+[data-theme="dark"] .su-page-body .text-slate-700 {
+  color: var(--su-text) !important;
+}
+[data-theme="dark"] .su-page-body .text-slate-600,
+[data-theme="dark"] .su-page-body .text-slate-500,
+[data-theme="dark"] .su-page-body .text-slate-400 {
+  color: var(--su-muted) !important;
+}
+[data-theme="dark"] .su-page-body input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+[data-theme="dark"] .su-page-body select,
+[data-theme="dark"] .su-page-body textarea {
+  background-color: var(--su-surface-soft) !important;
+  color: var(--su-text) !important;
+  border-color: var(--su-border) !important;
+}
+/* Protect Floor Plan Canvas contrast in every theme */
+.su-page-body .plan-stage {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+.su-page-body .plan-stage.is-empty-stage {
+  background-color: #f8fafc !important;
+}
+.su-page-body #aiStatusBox.is-ai-thinking {
+  background: var(--su-ai-bg) !important;
+  border-color: var(--su-ai-border) !important;
+  border-left: 4px solid var(--su-ai) !important;
+  color: var(--su-text) !important;
+}
+
+/* Schedule Gantt, Viewer & Report Print Safeguards */
+[data-theme="dark"] .su-page-body .gantt-header-row,
+[data-theme="dark"] .su-page-body .gantt-zone-row {
+  background-color: var(--su-bg-alt) !important;
+  border-color: var(--su-border) !important;
+  color: var(--su-text) !important;
+}
+[data-theme="dark"] .su-page-body .gantt-row {
+  border-color: var(--su-border) !important;
+}
+[data-theme="dark"] .su-page-body #viewerZonePopover,
+[data-theme="dark"] .su-page-body #viewerDrawer,
+[data-theme="dark"] .su-page-body #schKpiStrip,
+[data-theme="dark"] .su-page-body #planPanel,
+[data-theme="dark"] .su-page-body #roomEditModal > div,
+[data-theme="dark"] .su-page-body #exportScheduleModal > div {
+  background-color: var(--su-surface) !important;
+  border-color: var(--su-border) !important;
+  color: var(--su-text) !important;
+}
+@media print {
+  [data-theme="dark"] .su-page-body,
+  .su-page-body {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+  }
+  [data-theme="dark"] .su-page-body .su-soft-card,
+  [data-theme="dark"] .su-page-body .bg-white {
+    background-color: #ffffff !important;
+    border-color: #cbd5e1 !important;
+    color: #0f172a !important;
+    box-shadow: none !important;
+  }
+  [data-theme="dark"] .su-page-body .text-slate-900,
+  [data-theme="dark"] .su-page-body .text-slate-800,
+  [data-theme="dark"] .su-page-body .text-slate-700,
+  [data-theme="dark"] .su-page-body .text-slate-600,
+  [data-theme="dark"] .su-page-body .text-slate-500 {
+    color: #1e293b !important;
+  }
+}
+  </style>
+  <!-- UI_THEME_END -->
   <style>
     body {
-      font-family: 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
-      background-color: #f1f5f9;
-      color: #0f172a;
+      font-family: 'DM Sans', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
       margin: 0;
     }
 
@@ -207,15 +552,17 @@
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="su-page-body min-h-screen flex flex-col">
 
-  <!-- Sticky Header -->
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+  <!-- Sticky Soft UI Header -->
+  <header class="su-navbar sticky top-0 z-30 shadow-sm">
     <div class="max-w-[1640px] mx-auto px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-        <span class="px-2 py-1 rounded-md bg-slate-900 text-white text-[11px] font-bold tracking-wide shrink-0">BIM</span>
-        <span id="appVersionBadge" class="px-2 py-0.5 rounded-md bg-slate-100 border border-slate-200 text-slate-600 text-[11px] font-semibold font-mono shrink-0">v3.2.0</span>
-        <span class="px-2 py-0.5 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-[11px] font-bold whitespace-nowrap">📅 แผนงานโมเดล Revit</span>
+        <div class="w-7 h-7 rounded-lg text-white flex items-center justify-center shadow-sm shrink-0" style="background: linear-gradient(135deg, var(--su-primary, #4f8cff) 0%, var(--su-secondary, #00c9a7) 100%);" title="BIM">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M12 12 20 7.5M12 12v9M12 12 4 7.5"/></svg>
+        </div>
+        <span id="appVersionBadge" class="px-2 py-0.5 rounded-full text-xs font-semibold font-mono shrink-0" style="background: rgba(79, 140, 255, 0.14); color: var(--su-primary, #4f8cff);">v3.2.0</span>
+        <span class="px-2.5 py-0.5 rounded-full text-xs font-bold whitespace-nowrap" style="background: var(--su-ai-bg, #eef2ff); color: var(--su-ai, #6366f1);">แผนงานโมเดล Revit</span>
         <a id="btnScheduleHome" href="#" target="_top" class="px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium transition whitespace-nowrap">
           ← Home
         </a>
@@ -231,15 +578,19 @@
         <span id="schUnsavedBadge" class="hidden items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 border border-amber-200 text-amber-700 whitespace-nowrap">
           ● ยังไม่บันทึก (0)
         </span>
+        <button id="btnScheduleThemeToggle" type="button" onclick="toggleScheduleThemeMode()" class="su-chip px-2 py-1 text-xs font-medium inline-flex items-center gap-1 whitespace-nowrap" title="สลับโหมด Light Soft / Dark Slate">
+          <span id="scheduleThemeIcon" class="inline-flex items-center"></span>
+          <span id="scheduleThemeLabel" class="hidden sm:inline">Light</span>
+        </button>
         <button id="btnEditorAuth" type="button" onclick="onEditorAuthClick()" class="hidden px-2.5 py-1 rounded-md border text-xs font-medium transition whitespace-nowrap"></button>
-        <button id="btnSaveSchedule" type="button" onclick="saveScheduleChanges(false)" class="px-3 py-1 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition whitespace-nowrap">
-          💾 บันทึกแผนงาน
+        <button id="btnSaveSchedule" type="button" onclick="saveScheduleChanges(false)" class="su-btn-primary px-3 py-1 text-xs whitespace-nowrap">
+          บันทึกแผนงาน
         </button>
-        <button id="btnTogglePlan" type="button" onclick="toggleLinkedPlan()" class="px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium transition whitespace-nowrap">
-          🗺 ซ่อนแปลน 2D
+        <button id="btnTogglePlan" type="button" onclick="toggleLinkedPlan()" class="su-chip px-2.5 py-1 text-xs font-medium whitespace-nowrap">
+          ซ่อนแปลน 2D
         </button>
-        <button id="btnOpenExport" type="button" onclick="openExportModal()" class="px-3 py-1 rounded-md bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold shadow-sm transition whitespace-nowrap">
-          📤 Export → AI-Planner-studio
+        <button id="btnOpenExport" type="button" onclick="openExportModal()" class="su-btn-ai px-3 py-1 text-xs whitespace-nowrap">
+          Export → AI-Planner-studio
         </button>
       </div>
     </div>
@@ -247,10 +598,10 @@
 
   <main class="max-w-[1640px] w-full mx-auto px-3 sm:px-4 py-3 flex-1 flex flex-col gap-3">
     <!-- Top Compact 6-Card KPI Strip -->
-    <section id="schKpiStrip" class="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden"></section>
+    <section id="schKpiStrip" class="su-soft-card overflow-hidden"></section>
 
     <!-- Filter & Scale Toolbar -->
-    <section class="bg-white border border-slate-200 rounded-xl shadow-sm p-2.5 flex flex-wrap items-center justify-between gap-2">
+    <section class="su-soft-card p-3 flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-1.5 min-w-0 flex-1">
         <select id="schFloorFilter" onchange="onFilterChanged()" class="px-2 py-1 text-xs bg-slate-50 border border-slate-300 rounded-lg font-semibold text-slate-800 max-w-[160px]" aria-label="กรองชั้น">
           <option value="ALL">ทุกชั้น</option>
@@ -276,8 +627,9 @@
           <button id="btnScaleDay" type="button" onclick="setTimelineScale('day')" class="px-2.5 py-1 bg-slate-900 text-white transition">รายวัน</button>
           <button id="btnScaleWeek" type="button" onclick="setTimelineScale('week')" class="px-2.5 py-1 bg-white text-slate-700 hover:bg-slate-50 transition">รายสัปดาห์</button>
         </div>
-        <button id="btnAutoSchedule" type="button" onclick="promptAutoSchedule()" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-[11px] font-semibold transition whitespace-nowrap">
-          ✨ จัดวันอัตโนมัติ
+        <button id="btnAutoSchedule" type="button" onclick="promptAutoSchedule()" class="su-btn-ai px-2.5 py-1 text-xs inline-flex items-center gap-1 whitespace-nowrap">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+          <span>จัดวันอัตโนมัติ</span>
         </button>
         <button id="btnExpandAll" type="button" onclick="setAllZonesCollapsed(false)" class="px-2 py-1 rounded-lg border border-slate-300 bg-slate-900 text-white text-[11px] font-semibold transition whitespace-nowrap">คลี่ทั้งหมด</button>
         <button id="btnCollapseAll" type="button" onclick="setAllZonesCollapsed(true)" class="px-2 py-1 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition whitespace-nowrap">ยุบหมวดโซน</button>
@@ -287,7 +639,7 @@
     <!-- Main Split Workspace: Gantt Left + Linked 2D Floor Plan Right -->
     <section id="schMainSplit" class="grid grid-cols-1 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)] gap-3 items-start">
       <!-- Left: Revit Modeling Timeline -->
-      <div class="bg-white border border-slate-300 rounded-xl shadow-sm overflow-hidden min-w-0 flex flex-col">
+      <div class="su-soft-card overflow-hidden min-w-0 flex flex-col">
         <div class="px-3 py-2 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
           <h2 id="ganttPanelTitle" class="text-xs sm:text-sm font-bold text-slate-900">ไทม์ไลน์ขึ้นโมเดล Revit</h2>
           <span class="text-[11px] text-slate-500">คลิกหมวดโซนหรือห้องเพื่อแก้กำหนดส่ง / เชื่อมตำแหน่งบนแปลน 2D</span>
@@ -302,7 +654,7 @@
       </div>
 
       <!-- Right: Linked Real 2D Floor Plan -->
-      <div id="planPanel" class="bg-white border border-slate-300 rounded-xl shadow-sm overflow-hidden min-w-0 flex flex-col">
+      <div id="planPanel" class="su-soft-card overflow-hidden min-w-0 flex flex-col">
         <div class="px-3 py-2 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
           <h2 id="planPanelTitle" class="text-xs sm:text-sm font-bold text-slate-900">แปลน 2D เชื่อมแผนงาน</h2>
           <div class="flex items-center gap-2">
@@ -2506,10 +2858,34 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       }
     }
 
+    const SCH_THEME_KEY = 'bim_theme_mode_v1';
+    const SCH_SUN_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+    const SCH_MOON_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+
+    function applyScheduleThemeMode(mode) {
+      const next = mode === 'dark' ? 'dark' : 'light';
+      if (document && document.documentElement && typeof document.documentElement.setAttribute === 'function') {
+        document.documentElement.setAttribute('data-theme', next);
+      }
+      try { if (typeof localStorage !== 'undefined') localStorage.setItem(SCH_THEME_KEY, next); } catch (_) {}
+      const iconEl = document.getElementById('scheduleThemeIcon');
+      const labelEl = document.getElementById('scheduleThemeLabel');
+      if (iconEl) iconEl.innerHTML = next === 'light' ? SCH_SUN_SVG : SCH_MOON_SVG;
+      if (labelEl) labelEl.textContent = next === 'light' ? 'Light' : 'Dark';
+    }
+
+    function toggleScheduleThemeMode() {
+      const cur = (document && document.documentElement && typeof document.documentElement.getAttribute === 'function')
+        ? (document.documentElement.getAttribute('data-theme') || 'light')
+        : 'light';
+      applyScheduleThemeMode(cur === 'light' ? 'dark' : 'light');
+    }
+
     async function bootstrapSchedule() {
       initParams = readInitParams();
       if (initParams.webAppUrl) webAppBaseUrl = initParams.webAppUrl;
       document.getElementById('appVersionBadge').textContent = APP_VERSION;
+      applyScheduleThemeMode((document && document.documentElement && typeof document.documentElement.getAttribute === 'function') ? (document.documentElement.getAttribute('data-theme') || 'light') : 'light');
       try {
         const savedSchArea = localStorage.getItem('bim_schedule_show_area_v1');
         if (savedSchArea === '0' || savedSchArea === '1') state.showPlanArea = savedSchArea === '1';

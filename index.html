@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="th">
+<html lang="th" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8,12 +8,357 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@500;600;700&family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('bim_theme_mode_v1');
+        if (saved === 'dark' || saved === 'light') {
+          document.documentElement.setAttribute('data-theme', saved);
+        }
+      } catch (_) {}
+    })();
+  </script>
+  <!-- UI_THEME_START -->
+  <style>
+/* Soft UI Evolution + AI-Native UI Shared Theme (BIM Room Clash Planner) */
+[data-theme="light"] {
+  --su-bg: #f8fafc;
+  --su-bg-alt: #eef4ff;
+  --su-surface: #ffffff;
+  --su-surface-soft: #f8fbff;
+  --su-text: #1e293b;
+  --su-text-soft: #334155;
+  --su-muted: #64748b;
+  --su-border: #e2e8f0;
+  --su-nav: rgba(248, 250, 252, 0.92);
+  --su-primary: #4f8cff;
+  --su-primary-end: #6ba3ff;
+  --su-secondary: #00c9a7;
+  --su-secondary-end: #00e0b8;
+  --su-ai: #6366f1;
+  --su-ai-bg: #eef2ff;
+  --su-ai-border: rgba(99, 102, 241, 0.25);
+  --su-hold: #f43f5e;
+  --su-hold-bg: #fff1f2;
+  --su-warn: #f59e0b;
+  --su-warn-bg: #fffbeb;
+  --su-track: #e2e8f0;
+  --su-shadow-soft: 8px 8px 20px rgba(148, 163, 184, 0.15), -8px -8px 20px rgba(255, 255, 255, 0.85);
+  --su-shadow-hover: 0 14px 34px rgba(79, 140, 255, 0.16);
+  --su-skel-a: #e2e8f0;
+  --su-skel-b: #f8fafc;
+}
+
+[data-theme="dark"] {
+  --su-bg: #1e222b;
+  --su-bg-alt: #252a36;
+  --su-surface: #272c37;
+  --su-surface-soft: #2e3441;
+  --su-text: #f1f5f9;
+  --su-text-soft: #cbd5e1;
+  --su-muted: #94a3b8;
+  --su-border: rgba(255, 255, 255, 0.10);
+  --su-nav: rgba(30, 34, 43, 0.90);
+  --su-primary: #5b97ff;
+  --su-primary-end: #4f8cff;
+  --su-secondary: #14d8b8;
+  --su-secondary-end: #00c9a7;
+  --su-ai: #818cf8;
+  --su-ai-bg: rgba(99, 102, 241, 0.16);
+  --su-ai-border: rgba(129, 140, 248, 0.30);
+  --su-hold: #fb7185;
+  --su-hold-bg: rgba(244, 63, 94, 0.16);
+  --su-warn: #fbbf24;
+  --su-warn-bg: rgba(245, 158, 11, 0.16);
+  --su-track: rgba(255, 255, 255, 0.10);
+  --su-shadow-soft: 8px 8px 20px rgba(0, 0, 0, 0.36), -4px -4px 14px rgba(255, 255, 255, 0.03);
+  --su-shadow-hover: 0 16px 36px rgba(0, 0, 0, 0.50);
+  --su-skel-a: #334155;
+  --su-skel-b: #475569;
+}
+
+.su-page-body {
+  background-color: var(--su-bg);
+  color: var(--su-text);
+  transition: background-color 220ms ease, color 220ms ease;
+}
+
+.su-navbar {
+  background: var(--su-nav);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--su-border);
+}
+
+.su-soft-card {
+  background: var(--su-surface);
+  border: 1px solid var(--su-border);
+  border-radius: 20px;
+  box-shadow: var(--su-shadow-soft);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms ease, border-color 240ms ease;
+}
+
+.su-feature-card {
+  background: var(--su-surface);
+  border: 1px solid var(--su-border);
+  border-radius: 20px;
+  box-shadow: var(--su-shadow-soft);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms ease, border-color 240ms ease;
+}
+.su-feature-card:hover {
+  border-color: var(--su-primary);
+  transform: translateY(-2px);
+  box-shadow: var(--su-shadow-hover);
+}
+
+.su-btn-primary {
+  background: linear-gradient(135deg, var(--su-primary) 0%, var(--su-primary-end) 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(79, 140, 255, 0.30);
+  transition: transform 200ms ease, box-shadow 200ms ease, opacity 200ms ease;
+  cursor: pointer;
+}
+.su-btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(79, 140, 255, 0.40);
+}
+.su-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.su-btn-accent {
+  background: linear-gradient(135deg, var(--su-secondary) 0%, var(--su-secondary-end) 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(0, 201, 167, 0.28);
+  transition: transform 200ms ease, box-shadow 200ms ease;
+  cursor: pointer;
+}
+.su-btn-accent:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(0, 201, 167, 0.38);
+}
+
+.su-btn-ai {
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.28);
+  transition: transform 200ms ease, box-shadow 200ms ease;
+  cursor: pointer;
+}
+.su-btn-ai:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(99, 102, 241, 0.40);
+}
+
+.su-chip {
+  background: var(--su-surface-soft);
+  border: 1px solid var(--su-border);
+  color: var(--su-text-soft);
+  border-radius: 12px;
+  transition: border-color 180ms ease, color 180ms ease, background-color 180ms ease;
+  cursor: pointer;
+}
+.su-chip:hover:not(:disabled) {
+  border-color: var(--su-primary);
+  color: var(--su-primary);
+}
+.su-chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.su-input {
+  background: var(--su-surface-soft);
+  border: 1.5px solid var(--su-border);
+  color: var(--su-text);
+  border-radius: 12px;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+.su-input::placeholder { color: var(--su-muted); }
+.su-input:focus {
+  outline: none;
+  border-color: var(--su-primary);
+  box-shadow: 0 0 0 4px rgba(79, 140, 255, 0.14);
+}
+
+.su-ai-context-card {
+  background: var(--su-surface);
+  border: 1px solid var(--su-ai-border);
+  border-left: 4px solid var(--su-ai);
+  border-radius: 18px;
+  box-shadow: var(--su-shadow-soft);
+}
+
+.su-gradient-text {
+  background: linear-gradient(135deg, var(--su-primary) 0%, var(--su-secondary) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+@keyframes suDotPulse {
+  0%, 80%, 100% { transform: scale(0.7); opacity: 0.4; }
+  40% { transform: scale(1.1); opacity: 1; }
+}
+.su-ai-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--su-ai);
+  display: inline-block;
+  animation: suDotPulse 1.3s infinite ease-in-out;
+}
+.su-ai-dot:nth-child(2) { animation-delay: 0.18s; }
+.su-ai-dot:nth-child(3) { animation-delay: 0.36s; }
+
+@keyframes suShimmer {
+  0% { background-position: -400px 0; }
+  100% { background-position: 400px 0; }
+}
+.su-skeleton {
+  background: linear-gradient(90deg, var(--su-skel-a) 25%, var(--su-skel-b) 50%, var(--su-skel-a) 75%);
+  background-size: 800px 100%;
+  animation: suShimmer 1.4s infinite linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .su-feature-card:hover, .su-btn-primary:hover, .su-btn-accent:hover, .su-btn-ai:hover { transform: none; }
+  .su-ai-dot, .su-skeleton { animation: none; }
+  * { transition-duration: 0.01ms !important; }
+}
+
+/* Workspace, CAD Viewport & AI Studio Soft UI + Dark Slate Scoping */
+.su-page-body .cad-viewport {
+  background-color: #e8eef7;
+}
+[data-theme="dark"] .su-page-body .cad-viewport {
+  background-color: #161a22;
+  background-image: radial-gradient(circle, rgba(148, 163, 184, 0.22) 1px, transparent 1px);
+}
+[data-theme="dark"] .su-page-body #workspaceActionStrip {
+  background-color: var(--su-bg-alt) !important;
+  border-color: var(--su-border) !important;
+}
+[data-theme="dark"] .su-page-body #treeDrawer,
+[data-theme="dark"] .su-page-body #canvasCol,
+[data-theme="dark"] .su-page-body #inspectorCol,
+[data-theme="dark"] .su-page-body #canvasDock,
+[data-theme="dark"] .su-page-body #cadHintChip,
+[data-theme="dark"] .su-page-body .header-dd-menu,
+[data-theme="dark"] .su-page-body #zonePopoverWrap,
+[data-theme="dark"] .su-page-body #aiModal > div,
+[data-theme="dark"] .su-page-body #exportModal > div,
+[data-theme="dark"] .su-page-body #floorModal > div,
+[data-theme="dark"] .su-page-body #buildingModal > div,
+[data-theme="dark"] .su-page-body #shareModal > div,
+[data-theme="dark"] .su-page-body #actionModal > div {
+  background-color: var(--su-surface) !important;
+  border-color: var(--su-border) !important;
+  color: var(--su-text) !important;
+}
+[data-theme="dark"] .su-page-body .bg-white:not(.plan-stage):not(.room-label):not(.resize-handle) {
+  background-color: var(--su-surface) !important;
+  color: var(--su-text);
+}
+[data-theme="dark"] .su-page-body .bg-slate-50,
+[data-theme="dark"] .su-page-body .bg-slate-50\/70,
+[data-theme="dark"] .su-page-body .bg-slate-100 {
+  background-color: var(--su-surface-soft) !important;
+}
+[data-theme="dark"] .su-page-body .border-slate-100,
+[data-theme="dark"] .su-page-body .border-slate-200,
+[data-theme="dark"] .su-page-body .border-slate-300 {
+  border-color: var(--su-border) !important;
+}
+[data-theme="dark"] .su-page-body .text-slate-900,
+[data-theme="dark"] .su-page-body .text-slate-800,
+[data-theme="dark"] .su-page-body .text-slate-700 {
+  color: var(--su-text) !important;
+}
+[data-theme="dark"] .su-page-body .text-slate-600,
+[data-theme="dark"] .su-page-body .text-slate-500,
+[data-theme="dark"] .su-page-body .text-slate-400 {
+  color: var(--su-muted) !important;
+}
+[data-theme="dark"] .su-page-body input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+[data-theme="dark"] .su-page-body select,
+[data-theme="dark"] .su-page-body textarea {
+  background-color: var(--su-surface-soft) !important;
+  color: var(--su-text) !important;
+  border-color: var(--su-border) !important;
+}
+/* Protect Floor Plan Canvas contrast in every theme */
+.su-page-body .plan-stage {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+.su-page-body .plan-stage.is-empty-stage {
+  background-color: #f8fafc !important;
+}
+.su-page-body #aiStatusBox.is-ai-thinking {
+  background: var(--su-ai-bg) !important;
+  border-color: var(--su-ai-border) !important;
+  border-left: 4px solid var(--su-ai) !important;
+  color: var(--su-text) !important;
+}
+
+/* Schedule Gantt, Viewer & Report Print Safeguards */
+[data-theme="dark"] .su-page-body .gantt-header-row,
+[data-theme="dark"] .su-page-body .gantt-zone-row {
+  background-color: var(--su-bg-alt) !important;
+  border-color: var(--su-border) !important;
+  color: var(--su-text) !important;
+}
+[data-theme="dark"] .su-page-body .gantt-row {
+  border-color: var(--su-border) !important;
+}
+[data-theme="dark"] .su-page-body #viewerZonePopover,
+[data-theme="dark"] .su-page-body #viewerDrawer,
+[data-theme="dark"] .su-page-body #schKpiStrip,
+[data-theme="dark"] .su-page-body #planPanel,
+[data-theme="dark"] .su-page-body #roomEditModal > div,
+[data-theme="dark"] .su-page-body #exportScheduleModal > div {
+  background-color: var(--su-surface) !important;
+  border-color: var(--su-border) !important;
+  color: var(--su-text) !important;
+}
+@media print {
+  [data-theme="dark"] .su-page-body,
+  .su-page-body {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+  }
+  [data-theme="dark"] .su-page-body .su-soft-card,
+  [data-theme="dark"] .su-page-body .bg-white {
+    background-color: #ffffff !important;
+    border-color: #cbd5e1 !important;
+    color: #0f172a !important;
+    box-shadow: none !important;
+  }
+  [data-theme="dark"] .su-page-body .text-slate-900,
+  [data-theme="dark"] .su-page-body .text-slate-800,
+  [data-theme="dark"] .su-page-body .text-slate-700,
+  [data-theme="dark"] .su-page-body .text-slate-600,
+  [data-theme="dark"] .su-page-body .text-slate-500 {
+    color: #1e293b !important;
+  }
+}
+  </style>
+  <!-- UI_THEME_END -->
   <style>
     body {
-      font-family: 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
-      background-color: #f8fafc;
-      color: #0f172a;
+      font-family: 'DM Sans', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
     }
     .cad-viewport {
       position: relative;
@@ -158,18 +503,21 @@
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="su-page-body min-h-screen flex flex-col">
 
   <!-- Top Header (Row 1: Unified Compact Global + Context Bar) -->
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-40">
+  <header class="su-navbar sticky top-0 z-40">
     <div class="max-w-[1920px] mx-auto px-3 py-1.5 flex flex-wrap items-center justify-between gap-2">
       <!-- Left: Brand + Hub/Workspace Context -->
       <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-        <div class="w-7 h-7 rounded-md bg-slate-900 text-white flex items-center justify-center font-bold text-[11px] shrink-0" title="BIM Room Highlighter &amp; Clash Sequence Planner">
-          BIM
+        <div class="w-7 h-7 rounded-lg text-white flex items-center justify-center shadow-sm shrink-0" style="background: linear-gradient(135deg, var(--su-primary, #4f8cff) 0%, var(--su-secondary, #00c9a7) 100%);" title="BIM Room Highlighter &amp; Clash Sequence Planner">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z" />
+            <path d="M12 12 20 7.5M12 12v9M12 12 4 7.5" />
+          </svg>
         </div>
-        <span id="appVersionBadge" class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
-          v3.0.0
+        <span id="appVersionBadge" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold shrink-0" style="background: rgba(79, 140, 255, 0.14); color: var(--su-primary, #4f8cff);">
+          v3.2.0
         </span>
 
         <!-- Shown in Hub View -->
@@ -215,11 +563,12 @@
         <button id="btnOpenSchedule" type="button" onclick="openStandaloneSchedulePage()" class="hidden px-2.5 py-1 rounded-md bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 text-xs font-semibold transition whitespace-nowrap" title="เปิดหน้าแผนงานและไทม์ไลน์ปั้นโมเดล Revit">
           📅 แผนงาน
         </button>
-        <button id="btnOpenAi" type="button" onclick="openAiModal()" class="hidden px-2.5 py-1 rounded-md bg-violet-600 hover:bg-violet-700 text-white text-xs font-medium transition whitespace-nowrap">
-          ✨ AI วิเคราะห์
+        <button id="btnOpenAi" type="button" onclick="openAiModal()" class="hidden su-btn-ai px-2.5 py-1 text-xs inline-flex items-center gap-1 whitespace-nowrap">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+          <span>AI วิเคราะห์</span>
         </button>
-        <button id="btnGasSave" type="button" onclick="saveCurrentBuildingToCloud()" class="hidden px-2.5 py-1 rounded-md bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition whitespace-nowrap" title="บันทึกอาคารนี้ขึ้น Google Sheets &amp; Drive (Ctrl+S)">
-          💾 บันทึก (Ctrl+S)
+        <button id="btnGasSave" type="button" onclick="saveCurrentBuildingToCloud()" class="hidden su-btn-primary px-2.5 py-1 text-xs whitespace-nowrap" title="บันทึกอาคารนี้ขึ้น Google Sheets &amp; Drive (Ctrl+S)">
+          บันทึก (Ctrl+S)
         </button>
 
         <!-- Grouped Share / Export Menu -->
@@ -257,6 +606,12 @@
             </button>
           </div>
         </div>
+
+        <!-- Compact Theme Toggle -->
+        <button id="btnWsThemeToggle" type="button" onclick="toggleWsThemeMode()" class="su-chip px-2 py-1 text-xs font-medium inline-flex items-center gap-1 whitespace-nowrap" title="สลับโหมด Light Soft / Dark Slate">
+          <span id="wsThemeToggleIcon" class="inline-flex items-center"></span>
+          <span id="wsThemeToggleLabel" class="hidden sm:inline">Light</span>
+        </button>
 
         <!-- Grouped Settings / Passcode / Viewer / Reset Menu -->
         <div id="btnSettingsMenuWrap" class="header-dd-wrap relative inline-flex">
@@ -358,7 +713,7 @@
             <button id="btnUndoFloor" type="button" onclick="undoFloorChange()" disabled class="px-2 py-1 text-slate-700 hover:bg-slate-100 disabled:opacity-35 disabled:cursor-not-allowed text-xs font-semibold transition border-r border-slate-200" title="ย้อนกลับ (Ctrl+Z)" aria-label="ย้อนกลับ (Ctrl+Z)">↶</button>
             <button id="btnRedoFloor" type="button" onclick="redoFloorChange()" disabled class="px-2 py-1 text-slate-700 hover:bg-slate-100 disabled:opacity-35 disabled:cursor-not-allowed text-xs font-semibold transition" title="ทำซ้ำ (Ctrl+Y)" aria-label="ทำซ้ำ (Ctrl+Y)">↷</button>
           </div>
-          <button id="btnAddRoom" type="button" onclick="addNewRoom()" class="px-2.5 py-1 rounded-md bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition whitespace-nowrap">
+          <button id="btnAddRoom" type="button" onclick="addNewRoom()" class="su-btn-primary px-2.5 py-1 text-xs whitespace-nowrap">
             + เพิ่มห้อง
           </button>
 
@@ -434,7 +789,7 @@
       <div id="workspaceStudio" class="relative flex flex-col xl:flex-row gap-3 items-stretch min-w-0">
 
         <!-- Collapsible Left Tree Drawer (for Multi-Building / Multi-Floor navigation) -->
-        <aside id="treeDrawer" class="hidden xl:w-[270px] shrink-0 bg-white border border-slate-200 rounded-xl shadow-sm p-3 flex-col gap-2">
+        <aside id="treeDrawer" class="hidden xl:w-[270px] shrink-0 su-soft-card p-3 flex-col gap-2">
           <div class="flex items-center justify-between border-b border-slate-100 pb-2">
             <h2 class="text-xs font-semibold text-slate-800">โครงสร้างอาคารและชั้น</h2>
             <button type="button" onclick="toggleTreeDrawer()" class="text-xs text-slate-400 hover:text-slate-700">ซ่อน</button>
@@ -443,7 +798,7 @@
         </aside>
 
         <!-- Center: Full-Width Plan Canvas -->
-        <section id="canvasCol" class="flex-1 min-w-0 w-full bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden flex flex-col relative">
+        <section id="canvasCol" class="flex-1 min-w-0 w-full su-soft-card overflow-hidden flex flex-col relative">
           <!-- Floating Top Bar (Visible ONLY in Fullscreen Focus Mode) -->
           <div id="canvasFullscreenBar" class="hidden absolute top-3 left-3 right-3 z-30 items-center justify-between gap-2 pointer-events-none">
             <div class="pointer-events-auto bg-white/95 backdrop-blur border border-slate-200 shadow-lg rounded-xl px-3 py-1.5 flex flex-wrap items-center gap-2 text-xs">
@@ -562,7 +917,7 @@
         </section>
 
         <!-- Right: Slide-over Room Inspector Drawer (Never shrinks canvas!) -->
-        <aside id="inspectorCol" class="inspector-drawer drawer-closed fixed lg:absolute top-0 right-0 bottom-0 w-full max-w-[380px] z-30 bg-white border-l lg:border border-slate-300 lg:rounded-xl shadow-2xl p-4 flex flex-col gap-3 overflow-y-auto">
+        <aside id="inspectorCol" class="inspector-drawer drawer-closed fixed lg:absolute top-0 right-0 bottom-0 w-full max-w-[380px] z-30 bg-white border-l lg:border border-slate-300 lg:rounded-2xl shadow-2xl p-4 flex flex-col gap-3 overflow-y-auto">
           <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
             <h2 class="text-sm font-semibold text-slate-900">รายละเอียดห้องที่เลือก</h2>
             <div class="flex items-center gap-2">
@@ -825,11 +1180,14 @@
   </div>
 
   <!-- AI Vision Provider Hub Modal -->
-  <div id="aiModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] z-50 hidden items-center justify-center p-2 sm:p-4">
-    <div class="bg-white rounded-2xl shadow-xl border border-slate-200 max-w-2xl w-full overflow-hidden flex flex-col max-h-[90vh]">
-      <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2">
+  <div id="aiModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm z-50 hidden items-center justify-center p-2 sm:p-4">
+    <div class="su-soft-card max-w-2xl w-full overflow-hidden flex flex-col max-h-[90vh]">
+      <div class="px-4 sm:px-5 py-3.5 border-b border-slate-200 bg-slate-50/70 flex items-center justify-between gap-2" style="border-left: 4px solid var(--su-ai, #6366f1);">
         <div class="min-w-0">
-          <h3 class="text-sm font-semibold text-slate-900 truncate">เชื่อมต่อ AI วิเคราะห์แปลน &amp; ไฮไลต์ห้อง</h3>
+          <div class="flex items-center gap-2">
+            <h3 class="text-sm font-semibold text-slate-900 truncate">เชื่อมต่อ AI วิเคราะห์แปลน &amp; ไฮไลต์ห้อง</h3>
+            <span class="px-2 py-0.5 rounded-full text-xs font-semibold shrink-0" style="background: var(--su-ai-bg, #eef2ff); color: var(--su-ai, #6366f1);">AI-Native</span>
+          </div>
           <p class="text-xs text-slate-500 truncate">รองรับ Cloud API, Subscribe รายเดือน / Antigravity CLI, Local AI และ Gateway</p>
         </div>
         <div class="flex items-center gap-2 shrink-0">
@@ -1067,8 +1425,9 @@
           <button type="button" onclick="closeAiModal()" class="px-3.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium">
             ปิด
           </button>
-          <button id="btnRunAi" type="button" onclick="runAiVisionAnalysis()" class="px-4 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-700 text-white text-xs font-semibold">
-            ✨ เริ่มวิเคราะห์แปลน
+          <button id="btnRunAi" type="button" onclick="runAiVisionAnalysis()" class="su-btn-ai px-4 py-1.5 text-xs inline-flex items-center gap-1.5">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+            <span>เริ่มวิเคราะห์แปลน</span>
           </button>
         </div>
       </div>
@@ -1352,54 +1711,71 @@
   .shape-box .room-label { pointer-events:auto; position:relative; width:max-content; max-width:220px; }
   .vertex-handle { position:absolute; width:12px; height:12px; border:2px solid white; border-radius:50%; background:#4338ca; transform:translate(-50%,-50%); pointer-events:auto; cursor:crosshair; touch-action:none; }
   #planStage.measuring-plan, #planStage.measuring-plan * { cursor:crosshair!important; touch-action:none; }
-  .feature-button { padding:5px 9px; border:1px solid #cbd5e1; border-radius:7px; background:white; font-size:12px; color:#334155; cursor:pointer; }
-  .feature-button:hover:not(:disabled) { background:#f8fafc; }
-  .feature-button:disabled { opacity:.4; cursor:not-allowed; }
-  .feature-button.primary { background:#4f46e5; border-color:#4f46e5; color:white; }
-  .feature-button.active-toggle { background:#059669; border-color:#059669; color:white; }
+  .feature-button { padding:6px 11px; border:1px solid var(--su-border, #cbd5e1); border-radius:10px; background:var(--su-surface, #ffffff); font-size:12px; color:var(--su-text-soft, #334155); cursor:pointer; transition:border-color 180ms ease, background-color 180ms ease, transform 180ms ease; }
+  .feature-button:hover:not(:disabled) { border-color:var(--su-primary, #4f8cff); background:var(--su-surface-soft, #f8fbff); }
+  .feature-button:disabled { opacity:.42; cursor:not-allowed; }
+  .feature-button.primary { background:linear-gradient(135deg, var(--su-primary, #4f8cff) 0%, var(--su-primary-end, #6ba3ff) 100%); border-color:transparent; color:#ffffff; font-weight:600; box-shadow:0 4px 12px rgba(79,140,255,0.28); }
+  .feature-button.active-toggle { background:linear-gradient(135deg, var(--su-secondary, #00c9a7) 0%, #059669 100%); border-color:transparent; color:#ffffff; }
   #toast { z-index:100; }
-  .feature-input { width:100%; min-width:0; border:1px solid #cbd5e1; border-radius:6px; padding:6px; font-size:12px; background:white; }
-  .check-card { padding:9px; border:1px solid #e2e8f0; border-radius:8px; background:#f8fafc; display:grid; gap:7px; }
-  .inspection-readonly { white-space:pre-wrap; overflow-wrap:anywhere; font-size:11px; line-height:1.65; }
-  #aiReviewModal { position:fixed; inset:0; z-index:80; padding:12px; background:#0f172a99; align-items:center; justify-content:center; }
+  .feature-input { width:100%; min-width:0; border:1.5px solid var(--su-border, #cbd5e1); border-radius:10px; padding:7px 9px; font-size:12px; background:var(--su-surface-soft, #ffffff); color:var(--su-text, #1e293b); transition:border-color 180ms ease, box-shadow 180ms ease; }
+  .feature-input:focus { outline:none; border-color:var(--su-primary, #4f8cff); box-shadow:0 0 0 3px rgba(79,140,255,0.16); }
+  .check-card { padding:10px; border:1px solid var(--su-border, #e2e8f0); border-radius:12px; background:var(--su-surface-soft, #f8fafc); display:grid; gap:7px; }
+  .inspection-readonly { white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px; line-height:1.65; }
+  #aiReviewModal { position:fixed; inset:0; z-index:80; padding:12px; background:rgba(15,23,42,0.52); backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px); align-items:center; justify-content:center; }
   #aiReviewModal.hidden { display:none; }
-  .review-dialog { background:white; border-radius:14px; width:min(1450px,100%); max-height:94dvh; display:flex; flex-direction:column; overflow:hidden; box-shadow:0 20px 60px #0004; }
-  .review-body { display:grid; grid-template-columns:minmax(0,1fr) minmax(260px,350px); min-height:0; overflow:auto; }
-  .review-plan { padding:10px; background:#f1f5f9; overflow:auto; min-height:230px; max-height:68dvh; }
-  .review-detail { padding:12px; display:grid; gap:8px; align-content:start; overflow:auto; min-width:0; max-height:68dvh; }
-  .review-heading { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; padding:12px; border-bottom:1px solid #e2e8f0; }
-  .review-footer { display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:12px; border-top:1px solid #e2e8f0; }
-  .review-list { display:flex; gap:6px; overflow-x:auto; max-width:100%; padding:8px 12px; flex-shrink:0; cursor:grab; user-select:none; -webkit-user-select:none; }
+  .review-dialog { background:var(--su-surface, #ffffff); color:var(--su-text, #1e293b); border:1px solid var(--su-border, #e2e8f0); border-radius:20px; width:min(1450px,100%); max-height:94dvh; display:flex; flex-direction:column; overflow:hidden; box-shadow:var(--su-shadow-soft, 0 20px 60px rgba(15,23,42,0.24)); }
+  .review-body { display:grid; grid-template-columns:minmax(0,1fr) minmax(260px,360px); min-height:0; overflow:auto; }
+  .review-plan { padding:12px; background:var(--su-bg, #f1f5f9); overflow:auto; min-height:230px; max-height:68dvh; }
+  .review-detail { padding:14px; display:grid; gap:8px; align-content:start; overflow:auto; min-width:0; max-height:68dvh; border-left:3px solid var(--su-ai, #6366f1); background:var(--su-surface, #ffffff); }
+  .review-heading { display:flex; flex-wrap:wrap; gap:8px; align-items:center; justify-content:space-between; padding:14px 16px; border-bottom:1px solid var(--su-border, #e2e8f0); background:var(--su-bg-alt, #eef4ff); }
+  .review-footer { display:flex; flex-wrap:wrap; gap:10px; align-items:center; padding:12px 16px; border-top:1px solid var(--su-border, #e2e8f0); background:var(--su-bg-alt, #eef4ff); }
+  .review-list { display:flex; gap:6px; overflow-x:auto; max-width:100%; padding:8px 14px; flex-shrink:0; cursor:grab; user-select:none; -webkit-user-select:none; background:var(--su-surface, #ffffff); }
   .review-list.is-dragging, .review-list.is-dragging button { cursor:grabbing !important; }
-  .review-progress-stack { height:4px; width:100%; background:#e2e8f0; display:flex; flex-shrink:0; }
-  .review-chip { border-width:1.5px; transition:all .12s ease; flex-shrink:0; }
-  .review-chip.is-verified { background:#ecfdf5; border-color:#10b981; color:#065f46; }
-  .review-chip.is-verified:hover { background:#d1fae5; }
-  .review-chip.is-unclear { background:#fffbeb; border-color:#f59e0b; color:#92400e; }
+  .review-progress-stack { height:4px; width:100%; background:var(--su-track, #e2e8f0); display:flex; flex-shrink:0; }
+  .review-chip { border-width:1.5px; transition:all .15s ease; flex-shrink:0; }
+  .review-chip.is-verified { background:rgba(0,201,167,0.14); border-color:#00c9a7; color:#047857; }
+  .review-chip.is-verified:hover { background:rgba(0,201,167,0.22); }
+  .review-chip.is-unclear { background:var(--su-warn-bg, #fffbeb); border-color:#f59e0b; color:#92400e; }
   .review-chip.is-unclear:hover { background:#fef3c7; }
-  .review-chip.is-selected { box-shadow:0 0 0 2.5px #4f46e5; border-color:#4f46e5; font-weight:700; }
-  .review-chip.is-verified.is-selected { border-color:#059669; box-shadow:0 0 0 2.5px #4f46e5; }
-  .review-chip.is-unclear.is-selected { border-color:#d97706; box-shadow:0 0 0 2.5px #4f46e5; }
-  .feature-button.confirm-btn { background:#059669; border-color:#059669; color:#ffffff; font-weight:700; padding:8px 10px; }
-  .feature-button.confirm-btn:hover:not(:disabled) { background:#047857; border-color:#047857; }
-  .feature-button.skip-btn { background:#fffbeb; border-color:#fcd34d; color:#92400e; font-weight:600; }
-  .feature-button.skip-btn:hover:not(:disabled) { background:#fef3c7; }
-  .review-status-pill { display:inline-block; font-size:11px; font-weight:700; padding:2px 8px; border-radius:999px; border:1px solid; }
-  .review-status-pill.sb-unreviewed { background:#f8fafc; border-color:#cbd5e1; color:#475569; }
-  .review-status-pill.sb-verified { background:#ecfdf5; border-color:#10b981; color:#065f46; }
-  .review-status-pill.sb-unclear { background:#fffbeb; border-color:#f59e0b; color:#92400e; }
-  #polygonDraftBar { padding:8px 12px; background:#eef2ff; color:#312e81; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .review-chip.is-selected { box-shadow:0 0 0 2.5px var(--su-ai, #6366f1); border-color:var(--su-ai, #6366f1); font-weight:700; }
+  .review-chip.is-verified.is-selected { border-color:#059669; box-shadow:0 0 0 2.5px var(--su-ai, #6366f1); }
+  .review-chip.is-unclear.is-selected { border-color:#d97706; box-shadow:0 0 0 2.5px var(--su-ai, #6366f1); }
+  [data-theme="dark"] .review-chip.is-verified { color:#34d399; }
+  [data-theme="dark"] .review-chip.is-unclear { color:#fbbf24; }
+  .feature-button.confirm-btn { background:linear-gradient(135deg, var(--su-secondary, #00c9a7) 0%, #059669 100%); border-color:transparent; color:#ffffff; font-weight:700; padding:8px 12px; box-shadow:0 4px 12px rgba(0,201,167,0.28); }
+  .feature-button.confirm-btn:hover:not(:disabled) { opacity:.94; transform:translateY(-1px); }
+  .feature-button.skip-btn { background:var(--su-warn-bg, #fffbeb); border-color:rgba(245,158,11,0.45); color:#b45309; font-weight:600; }
+  [data-theme="dark"] .feature-button.skip-btn { color:#fbbf24; }
+  .feature-button.skip-btn:hover:not(:disabled) { opacity:.9; }
+  .review-status-pill { display:inline-block; font-size:12px; font-weight:700; padding:2px 9px; border-radius:999px; border:1px solid; }
+  .review-status-pill.sb-unreviewed { background:var(--su-surface-soft, #f8fafc); border-color:var(--su-border, #cbd5e1); color:var(--su-muted, #475569); }
+  .review-status-pill.sb-verified { background:rgba(0,201,167,0.14); border-color:#00c9a7; color:#047857; }
+  .review-status-pill.sb-unclear { background:var(--su-warn-bg, #fffbeb); border-color:#f59e0b; color:#b45309; }
+  [data-theme="dark"] .review-status-pill.sb-verified { color:#34d399; }
+  [data-theme="dark"] .review-status-pill.sb-unclear { color:#fbbf24; }
+  #polygonDraftBar { padding:8px 12px; background:var(--su-ai-bg, #eef2ff); color:var(--su-ai, #4f46e5); display:flex; flex-wrap:wrap; gap:8px; align-items:center; border-bottom:1px solid var(--su-ai-border, rgba(99,102,241,0.22)); }
   #polygonDraftBar[hidden] { display:none; }
   @media(max-width:760px) {
     .review-body { grid-template-columns:minmax(0,1fr); }
     .review-plan { max-height:36dvh; }
-    .review-detail { max-height:none; }
+    .review-detail { max-height:none; border-left:0; border-top:3px solid var(--su-ai, #6366f1); }
     #aiReviewModal { padding:5px; }
   }
 </style>
 <div id="aiReviewModal" class="hidden" role="dialog" aria-modal="true" aria-labelledby="aiReviewTitle">
   <div class="review-dialog">
-    <div class="review-heading"><div><strong id="aiReviewTitle">ตรวจทานห้องจาก AI ก่อนนำเข้า</strong><div id="aiReviewSummary" class="text-xs text-slate-500"></div></div><div class="flex flex-wrap items-center gap-2"><label class="inline-flex items-center gap-1 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 cursor-pointer"><input id="aiReviewAutoNext" type="checkbox" checked onchange="if(aiReviewState){aiReviewState.autoNext=this.checked;renderAiReview(false);}"> <span>ไปห้องถัดไปอัตโนมัติ</span></label><button class="feature-button" onclick="closeAiReview()">ยกเลิก</button></div></div>
+    <div class="review-heading">
+      <div class="flex items-start gap-2.5 min-w-0">
+        <span class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0" style="background:var(--su-ai, #6366f1);color:#ffffff;">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+        </span>
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2"><strong id="aiReviewTitle">ตรวจทานห้องจาก AI ก่อนนำเข้า</strong><span class="px-2 py-0.5 rounded-full text-xs font-semibold" style="background:var(--su-ai-bg, #eef2ff);color:var(--su-ai, #6366f1);">AI-Native Review</span></div>
+          <div id="aiReviewSummary" class="text-xs text-slate-500"></div>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2"><label class="inline-flex items-center gap-1 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1 cursor-pointer"><input id="aiReviewAutoNext" type="checkbox" checked onchange="if(aiReviewState){aiReviewState.autoNext=this.checked;renderAiReview(false);}"> <span>ไปห้องถัดไปอัตโนมัติ</span></label><button class="feature-button" onclick="closeAiReview()">ยกเลิก</button></div>
+    </div>
     <div id="aiReviewProgressStack" class="review-progress-stack"></div>
     <div id="aiReviewList" class="review-list"></div>
     <div class="review-body"><div class="review-plan"><div class="flex flex-wrap gap-2 mb-2"><button class="feature-button" onclick="renderAiReviewPlan(false)">ดูทั้งแปลน</button><button class="feature-button" onclick="renderAiReviewPlan(true)">ขยายห้องที่เลือก</button><span class="text-xs text-slate-500">ฟ้า = ป้ายชื่อ · ดำ = ปลาย Leader (เมื่อ AI ระบุ)</span></div><div id="aiReviewPlan"></div></div><div id="aiReviewDetail" class="review-detail"></div></div>
@@ -2137,7 +2513,7 @@
     document.getElementById('aiReviewSummary').textContent='ยืนยันแล้ว '+verCnt+' · ข้าม '+uncCnt+' · รอตรวจ '+penCnt+' (ทั้งหมด '+total+' ห้อง) · ผล AI ยังไม่ใช่ผลตรวจ Clash';
     const stack=document.getElementById('aiReviewProgressStack');
     if(stack && total>0){
-      stack.innerHTML='<div style="height:100%;background:#10b981;transition:width .2s ease;width:'+((verCnt/total)*100)+'%;"></div>'+
+      stack.innerHTML='<div style="height:100%;background:#00c9a7;transition:width .2s ease;width:'+((verCnt/total)*100)+'%;"></div>'+
         '<div style="height:100%;background:#f59e0b;transition:width .2s ease;width:'+((uncCnt/total)*100)+'%;"></div>';
     }
   }
@@ -2220,8 +2596,8 @@
     navRow.appendChild(stepWrap);navRow.appendChild(status);host.appendChild(navRow);
     const penCnt=s.rooms.filter((r,i)=>(!r.review || r.review.status==='unreviewed') && !s.included.has(i)).length;
     if(penCnt===0 && s.included.size>0){
-      const doneBanner=document.createElement('div');doneBanner.className='px-2.5 py-1.5 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold';
-      doneBanner.textContent='🎉 ตรวจทานครบทุกห้องแล้ว กด "นำเข้าห้องที่ยืนยัน" ด้านล่างได้เลย';
+      const doneBanner=document.createElement('div');doneBanner.className='px-3 py-2 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-semibold';
+      doneBanner.textContent='✓ ตรวจทานครบทุกห้องแล้ว กด "นำเข้าห้องที่ยืนยัน" ด้านล่างได้เลย';
       host.appendChild(doneBanner);
     }
     const field=(label,key,val,handler,type)=>{const wrap=document.createElement('label');wrap.className='grid gap-1 text-xs';wrap.textContent=label;const el=document.createElement(type==='textarea'?'textarea':'input');el.className='feature-input';if(type==='number'){el.type='number';el.step='.1';}el.value=val;el.addEventListener('change',()=>handler(el.value));wrap.appendChild(el);host.appendChild(wrap);};
@@ -6538,13 +6914,19 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
 
     function setAiStatus(msg, isError = false) {
       const box = document.getElementById('aiStatusBox');
-      box.classList.remove('hidden', 'bg-rose-50', 'border-rose-200', 'text-rose-700', 'bg-violet-50', 'border-violet-200', 'text-violet-700');
+      if (!box) return;
+      box.classList.remove('hidden', 'is-ai-thinking', 'bg-rose-50', 'border-rose-200', 'text-rose-700', 'bg-violet-50', 'border-violet-200', 'text-violet-700');
+      const txt = String(msg == null ? '' : msg);
       if (isError) {
         box.classList.add('bg-rose-50', 'border-rose-200', 'text-rose-700');
+        box.textContent = txt;
+      } else if (txt.indexOf('กำลัง') !== -1 || txt.indexOf('...') !== -1) {
+        box.classList.add('is-ai-thinking');
+        box.innerHTML = '<span class="inline-flex items-center gap-1 mr-2 align-middle" aria-hidden="true"><span class="su-ai-dot"></span><span class="su-ai-dot"></span><span class="su-ai-dot"></span></span><span>' + escapeHtml(txt) + '</span>';
       } else {
         box.classList.add('bg-violet-50', 'border-violet-200', 'text-violet-700');
+        box.textContent = txt;
       }
-      box.textContent = msg;
     }
 
     function buildAiSystemPrompt() {
@@ -7513,8 +7895,34 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       });
     }
 
+    const WS_THEME_KEY = 'bim_theme_mode_v1';
+    const WS_SUN_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+    const WS_MOON_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+
+    function applyWsThemeMode(mode) {
+      const next = mode === 'dark' ? 'dark' : 'light';
+      if (document && document.documentElement && typeof document.documentElement.setAttribute === 'function') {
+        document.documentElement.setAttribute('data-theme', next);
+      }
+      try { if (typeof localStorage !== 'undefined') localStorage.setItem(WS_THEME_KEY, next); } catch (_) {}
+      const iconEl = document.getElementById('wsThemeToggleIcon');
+      const labelEl = document.getElementById('wsThemeToggleLabel');
+      if (iconEl) iconEl.innerHTML = next === 'light' ? WS_SUN_SVG : WS_MOON_SVG;
+      if (labelEl) labelEl.textContent = next === 'light' ? 'Light' : 'Dark';
+    }
+
+    function toggleWsThemeMode() {
+      const cur = (document && document.documentElement && typeof document.documentElement.getAttribute === 'function')
+        ? (document.documentElement.getAttribute('data-theme') || 'light')
+        : 'light';
+      const next = cur === 'light' ? 'dark' : 'light';
+      applyWsThemeMode(next);
+      showToast(next === 'light' ? 'เปลี่ยนเป็น Light Soft UI' : 'เปลี่ยนเป็น Dark Slate Soft UI');
+    }
+
     async function bootstrapApp() {
       renderAppVersion(APP_VERSION);
+      applyWsThemeMode((document && document.documentElement && typeof document.documentElement.getAttribute === 'function') ? (document.documentElement.getAttribute('data-theme') || 'light') : 'light');
       initColorPresets();
       attachDelegatedListeners();
 

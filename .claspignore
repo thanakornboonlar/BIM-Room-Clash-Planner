@@ -11,3 +11,4 @@ tools/**
 tests/**
 IMPLEMENTATION_PLAN.md
 tmp/**
+design-system/**

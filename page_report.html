@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="th">
+<html lang="th" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8,12 +8,357 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@500;600;700&family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('bim_theme_mode_v1');
+        if (saved === 'dark' || saved === 'light') {
+          document.documentElement.setAttribute('data-theme', saved);
+        }
+      } catch (_) {}
+    })();
+  </script>
+  <!-- UI_THEME_START -->
+  <style>
+/* Soft UI Evolution + AI-Native UI Shared Theme (BIM Room Clash Planner) */
+[data-theme="light"] {
+  --su-bg: #f8fafc;
+  --su-bg-alt: #eef4ff;
+  --su-surface: #ffffff;
+  --su-surface-soft: #f8fbff;
+  --su-text: #1e293b;
+  --su-text-soft: #334155;
+  --su-muted: #64748b;
+  --su-border: #e2e8f0;
+  --su-nav: rgba(248, 250, 252, 0.92);
+  --su-primary: #4f8cff;
+  --su-primary-end: #6ba3ff;
+  --su-secondary: #00c9a7;
+  --su-secondary-end: #00e0b8;
+  --su-ai: #6366f1;
+  --su-ai-bg: #eef2ff;
+  --su-ai-border: rgba(99, 102, 241, 0.25);
+  --su-hold: #f43f5e;
+  --su-hold-bg: #fff1f2;
+  --su-warn: #f59e0b;
+  --su-warn-bg: #fffbeb;
+  --su-track: #e2e8f0;
+  --su-shadow-soft: 8px 8px 20px rgba(148, 163, 184, 0.15), -8px -8px 20px rgba(255, 255, 255, 0.85);
+  --su-shadow-hover: 0 14px 34px rgba(79, 140, 255, 0.16);
+  --su-skel-a: #e2e8f0;
+  --su-skel-b: #f8fafc;
+}
+
+[data-theme="dark"] {
+  --su-bg: #1e222b;
+  --su-bg-alt: #252a36;
+  --su-surface: #272c37;
+  --su-surface-soft: #2e3441;
+  --su-text: #f1f5f9;
+  --su-text-soft: #cbd5e1;
+  --su-muted: #94a3b8;
+  --su-border: rgba(255, 255, 255, 0.10);
+  --su-nav: rgba(30, 34, 43, 0.90);
+  --su-primary: #5b97ff;
+  --su-primary-end: #4f8cff;
+  --su-secondary: #14d8b8;
+  --su-secondary-end: #00c9a7;
+  --su-ai: #818cf8;
+  --su-ai-bg: rgba(99, 102, 241, 0.16);
+  --su-ai-border: rgba(129, 140, 248, 0.30);
+  --su-hold: #fb7185;
+  --su-hold-bg: rgba(244, 63, 94, 0.16);
+  --su-warn: #fbbf24;
+  --su-warn-bg: rgba(245, 158, 11, 0.16);
+  --su-track: rgba(255, 255, 255, 0.10);
+  --su-shadow-soft: 8px 8px 20px rgba(0, 0, 0, 0.36), -4px -4px 14px rgba(255, 255, 255, 0.03);
+  --su-shadow-hover: 0 16px 36px rgba(0, 0, 0, 0.50);
+  --su-skel-a: #334155;
+  --su-skel-b: #475569;
+}
+
+.su-page-body {
+  background-color: var(--su-bg);
+  color: var(--su-text);
+  transition: background-color 220ms ease, color 220ms ease;
+}
+
+.su-navbar {
+  background: var(--su-nav);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--su-border);
+}
+
+.su-soft-card {
+  background: var(--su-surface);
+  border: 1px solid var(--su-border);
+  border-radius: 20px;
+  box-shadow: var(--su-shadow-soft);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms ease, border-color 240ms ease;
+}
+
+.su-feature-card {
+  background: var(--su-surface);
+  border: 1px solid var(--su-border);
+  border-radius: 20px;
+  box-shadow: var(--su-shadow-soft);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms ease, border-color 240ms ease;
+}
+.su-feature-card:hover {
+  border-color: var(--su-primary);
+  transform: translateY(-2px);
+  box-shadow: var(--su-shadow-hover);
+}
+
+.su-btn-primary {
+  background: linear-gradient(135deg, var(--su-primary) 0%, var(--su-primary-end) 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(79, 140, 255, 0.30);
+  transition: transform 200ms ease, box-shadow 200ms ease, opacity 200ms ease;
+  cursor: pointer;
+}
+.su-btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(79, 140, 255, 0.40);
+}
+.su-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.su-btn-accent {
+  background: linear-gradient(135deg, var(--su-secondary) 0%, var(--su-secondary-end) 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(0, 201, 167, 0.28);
+  transition: transform 200ms ease, box-shadow 200ms ease;
+  cursor: pointer;
+}
+.su-btn-accent:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(0, 201, 167, 0.38);
+}
+
+.su-btn-ai {
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.28);
+  transition: transform 200ms ease, box-shadow 200ms ease;
+  cursor: pointer;
+}
+.su-btn-ai:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(99, 102, 241, 0.40);
+}
+
+.su-chip {
+  background: var(--su-surface-soft);
+  border: 1px solid var(--su-border);
+  color: var(--su-text-soft);
+  border-radius: 12px;
+  transition: border-color 180ms ease, color 180ms ease, background-color 180ms ease;
+  cursor: pointer;
+}
+.su-chip:hover:not(:disabled) {
+  border-color: var(--su-primary);
+  color: var(--su-primary);
+}
+.su-chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.su-input {
+  background: var(--su-surface-soft);
+  border: 1.5px solid var(--su-border);
+  color: var(--su-text);
+  border-radius: 12px;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+.su-input::placeholder { color: var(--su-muted); }
+.su-input:focus {
+  outline: none;
+  border-color: var(--su-primary);
+  box-shadow: 0 0 0 4px rgba(79, 140, 255, 0.14);
+}
+
+.su-ai-context-card {
+  background: var(--su-surface);
+  border: 1px solid var(--su-ai-border);
+  border-left: 4px solid var(--su-ai);
+  border-radius: 18px;
+  box-shadow: var(--su-shadow-soft);
+}
+
+.su-gradient-text {
+  background: linear-gradient(135deg, var(--su-primary) 0%, var(--su-secondary) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+@keyframes suDotPulse {
+  0%, 80%, 100% { transform: scale(0.7); opacity: 0.4; }
+  40% { transform: scale(1.1); opacity: 1; }
+}
+.su-ai-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--su-ai);
+  display: inline-block;
+  animation: suDotPulse 1.3s infinite ease-in-out;
+}
+.su-ai-dot:nth-child(2) { animation-delay: 0.18s; }
+.su-ai-dot:nth-child(3) { animation-delay: 0.36s; }
+
+@keyframes suShimmer {
+  0% { background-position: -400px 0; }
+  100% { background-position: 400px 0; }
+}
+.su-skeleton {
+  background: linear-gradient(90deg, var(--su-skel-a) 25%, var(--su-skel-b) 50%, var(--su-skel-a) 75%);
+  background-size: 800px 100%;
+  animation: suShimmer 1.4s infinite linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .su-feature-card:hover, .su-btn-primary:hover, .su-btn-accent:hover, .su-btn-ai:hover { transform: none; }
+  .su-ai-dot, .su-skeleton { animation: none; }
+  * { transition-duration: 0.01ms !important; }
+}
+
+/* Workspace, CAD Viewport & AI Studio Soft UI + Dark Slate Scoping */
+.su-page-body .cad-viewport {
+  background-color: #e8eef7;
+}
+[data-theme="dark"] .su-page-body .cad-viewport {
+  background-color: #161a22;
+  background-image: radial-gradient(circle, rgba(148, 163, 184, 0.22) 1px, transparent 1px);
+}
+[data-theme="dark"] .su-page-body #workspaceActionStrip {
+  background-color: var(--su-bg-alt) !important;
+  border-color: var(--su-border) !important;
+}
+[data-theme="dark"] .su-page-body #treeDrawer,
+[data-theme="dark"] .su-page-body #canvasCol,
+[data-theme="dark"] .su-page-body #inspectorCol,
+[data-theme="dark"] .su-page-body #canvasDock,
+[data-theme="dark"] .su-page-body #cadHintChip,
+[data-theme="dark"] .su-page-body .header-dd-menu,
+[data-theme="dark"] .su-page-body #zonePopoverWrap,
+[data-theme="dark"] .su-page-body #aiModal > div,
+[data-theme="dark"] .su-page-body #exportModal > div,
+[data-theme="dark"] .su-page-body #floorModal > div,
+[data-theme="dark"] .su-page-body #buildingModal > div,
+[data-theme="dark"] .su-page-body #shareModal > div,
+[data-theme="dark"] .su-page-body #actionModal > div {
+  background-color: var(--su-surface) !important;
+  border-color: var(--su-border) !important;
+  color: var(--su-text) !important;
+}
+[data-theme="dark"] .su-page-body .bg-white:not(.plan-stage):not(.room-label):not(.resize-handle) {
+  background-color: var(--su-surface) !important;
+  color: var(--su-text);
+}
+[data-theme="dark"] .su-page-body .bg-slate-50,
+[data-theme="dark"] .su-page-body .bg-slate-50\/70,
+[data-theme="dark"] .su-page-body .bg-slate-100 {
+  background-color: var(--su-surface-soft) !important;
+}
+[data-theme="dark"] .su-page-body .border-slate-100,
+[data-theme="dark"] .su-page-body .border-slate-200,
+[data-theme="dark"] .su-page-body .border-slate-300 {
+  border-color: var(--su-border) !important;
+}
+[data-theme="dark"] .su-page-body .text-slate-900,
+[data-theme="dark"] .su-page-body .text-slate-800,
+[data-theme="dark"] .su-page-body .text-slate-700 {
+  color: var(--su-text) !important;
+}
+[data-theme="dark"] .su-page-body .text-slate-600,
+[data-theme="dark"] .su-page-body .text-slate-500,
+[data-theme="dark"] .su-page-body .text-slate-400 {
+  color: var(--su-muted) !important;
+}
+[data-theme="dark"] .su-page-body input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+[data-theme="dark"] .su-page-body select,
+[data-theme="dark"] .su-page-body textarea {
+  background-color: var(--su-surface-soft) !important;
+  color: var(--su-text) !important;
+  border-color: var(--su-border) !important;
+}
+/* Protect Floor Plan Canvas contrast in every theme */
+.su-page-body .plan-stage {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+.su-page-body .plan-stage.is-empty-stage {
+  background-color: #f8fafc !important;
+}
+.su-page-body #aiStatusBox.is-ai-thinking {
+  background: var(--su-ai-bg) !important;
+  border-color: var(--su-ai-border) !important;
+  border-left: 4px solid var(--su-ai) !important;
+  color: var(--su-text) !important;
+}
+
+/* Schedule Gantt, Viewer & Report Print Safeguards */
+[data-theme="dark"] .su-page-body .gantt-header-row,
+[data-theme="dark"] .su-page-body .gantt-zone-row {
+  background-color: var(--su-bg-alt) !important;
+  border-color: var(--su-border) !important;
+  color: var(--su-text) !important;
+}
+[data-theme="dark"] .su-page-body .gantt-row {
+  border-color: var(--su-border) !important;
+}
+[data-theme="dark"] .su-page-body #viewerZonePopover,
+[data-theme="dark"] .su-page-body #viewerDrawer,
+[data-theme="dark"] .su-page-body #schKpiStrip,
+[data-theme="dark"] .su-page-body #planPanel,
+[data-theme="dark"] .su-page-body #roomEditModal > div,
+[data-theme="dark"] .su-page-body #exportScheduleModal > div {
+  background-color: var(--su-surface) !important;
+  border-color: var(--su-border) !important;
+  color: var(--su-text) !important;
+}
+@media print {
+  [data-theme="dark"] .su-page-body,
+  .su-page-body {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+  }
+  [data-theme="dark"] .su-page-body .su-soft-card,
+  [data-theme="dark"] .su-page-body .bg-white {
+    background-color: #ffffff !important;
+    border-color: #cbd5e1 !important;
+    color: #0f172a !important;
+    box-shadow: none !important;
+  }
+  [data-theme="dark"] .su-page-body .text-slate-900,
+  [data-theme="dark"] .su-page-body .text-slate-800,
+  [data-theme="dark"] .su-page-body .text-slate-700,
+  [data-theme="dark"] .su-page-body .text-slate-600,
+  [data-theme="dark"] .su-page-body .text-slate-500 {
+    color: #1e293b !important;
+  }
+}
+  </style>
+  <!-- UI_THEME_END -->
   <style>
     body {
-      font-family: 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
-      background-color: #f1f5f9;
-      color: #0f172a;
+      font-family: 'DM Sans', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
     }
     .zone-overflow-hidden {
       display: none;
@@ -29,13 +374,13 @@
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="su-page-body min-h-screen flex flex-col">
 
   <!-- Top Filter & Action Bar (Hidden when printing) -->
-  <header class="no-print bg-white border-b border-slate-200 sticky top-0 z-30">
+  <header class="no-print su-navbar sticky top-0 z-30">
     <div class="max-w-[1600px] mx-auto px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-1.5 min-w-0">
-        <span class="px-2 py-1 rounded-md bg-emerald-600 text-white text-[11px] font-bold tracking-wide shrink-0">REPORT</span>
+        <span class="px-2.5 py-1 rounded-lg text-white text-xs font-bold tracking-wide shrink-0 shadow-sm" style="background: linear-gradient(135deg, var(--su-secondary, #00c9a7) 0%, var(--su-primary, #4f8cff) 100%);">REPORT</span>
         <a id="btnReportHome" href="#" target="_top" class="hidden px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium transition whitespace-nowrap">
           ← Home
         </a>
@@ -61,11 +406,15 @@
 
       <div class="flex flex-wrap items-center gap-2">
         <span id="repLoadStatus" class="text-xs text-slate-500 font-medium">กำลังโหลด...</span>
-        <button type="button" onclick="exportReportCsv()" class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium transition whitespace-nowrap">
-          📊 ส่งออก CSV
+        <button id="btnReportThemeToggle" type="button" onclick="toggleReportThemeMode()" class="su-chip px-2.5 py-1.5 text-xs font-medium inline-flex items-center gap-1 whitespace-nowrap" title="สลับโหมด Light Soft / Dark Slate">
+          <span id="reportThemeIcon" class="inline-flex items-center"></span>
+          <span id="reportThemeLabel" class="hidden sm:inline">Light</span>
         </button>
-        <button type="button" onclick="window.print()" class="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold shadow-sm transition whitespace-nowrap">
-          🖨 พิมพ์ / บันทึก PDF
+        <button type="button" onclick="exportReportCsv()" class="su-chip px-2.5 py-1.5 text-xs font-medium whitespace-nowrap">
+          ส่งออก CSV
+        </button>
+        <button type="button" onclick="window.print()" class="su-btn-primary px-3 py-1.5 text-xs whitespace-nowrap">
+          พิมพ์ / บันทึก PDF
         </button>
       </div>
     </div>
@@ -75,7 +424,7 @@
     <div class="print-sheet flex flex-col gap-3.5">
 
       <!-- Executive Hero Card (Donut + Title + Master Bar + 7 Compact KPIs) -->
-      <section class="bg-white border border-slate-200 rounded-xl shadow-sm p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4 print-break-avoid">
+      <section class="su-soft-card p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4 print-break-avoid">
         <div class="flex items-center gap-3.5 min-w-0 flex-1">
           <div id="repDonutWrap" class="relative w-[68px] h-[68px] shrink-0"></div>
           <div class="min-w-0 flex-1 flex flex-col gap-1.5">
@@ -98,17 +447,17 @@
 
       <!-- Balanced 1/3 Building+Floor & 2/3 Compact 3-Col Zone Grid -->
       <div class="grid grid-cols-1 lg:grid-cols-[340px_minmax(0,1fr)] gap-3.5 print-break-avoid">
-        <section class="bg-white border border-slate-200 rounded-xl shadow-sm p-3.5 flex flex-col gap-2.5 min-w-0">
+        <section class="su-soft-card p-3.5 flex flex-col gap-2.5 min-w-0">
           <div class="flex items-center justify-between gap-2">
-            <h2 class="text-[11px] font-bold uppercase tracking-wide text-slate-600">แยกตามอาคาร &amp; ชั้น (คลิกเพื่อกรอง)</h2>
+            <h2 class="text-xs font-bold uppercase tracking-wide text-slate-600">แยกตามอาคาร &amp; ชั้น (คลิกเพื่อกรอง)</h2>
           </div>
           <div id="repBldFloorList" class="flex flex-col gap-2"></div>
         </section>
 
-        <section class="bg-white border border-slate-200 rounded-xl shadow-sm p-3.5 flex flex-col gap-2.5 min-w-0">
+        <section class="su-soft-card p-3.5 flex flex-col gap-2.5 min-w-0">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="repZoneTitle" class="text-[11px] font-bold uppercase tracking-wide text-slate-600">ความคืบหน้าแยกตาม Zone (คลิกเพื่อกรอง)</h2>
-            <button id="btnToggleZones" type="button" onclick="toggleShowAllZones()" class="no-print hidden px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-[11px] font-semibold transition"></button>
+            <h2 id="repZoneTitle" class="text-xs font-bold uppercase tracking-wide text-slate-600">ความคืบหน้าแยกตาม Zone (คลิกเพื่อกรอง)</h2>
+            <button id="btnToggleZones" type="button" onclick="toggleShowAllZones()" class="no-print hidden su-chip px-2.5 py-1 text-xs font-semibold"></button>
           </div>
           <div id="repZoneGrid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-2"></div>
         </section>
@@ -1022,8 +1371,32 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       }
     }
 
+    const REP_THEME_KEY = 'bim_theme_mode_v1';
+    const REP_SUN_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>';
+    const REP_MOON_SVG = '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>';
+
+    function applyReportThemeMode(mode) {
+      const next = mode === 'dark' ? 'dark' : 'light';
+      if (document && document.documentElement && typeof document.documentElement.setAttribute === 'function') {
+        document.documentElement.setAttribute('data-theme', next);
+      }
+      try { if (typeof localStorage !== 'undefined') localStorage.setItem(REP_THEME_KEY, next); } catch (_) {}
+      const iconEl = document.getElementById('reportThemeIcon');
+      const labelEl = document.getElementById('reportThemeLabel');
+      if (iconEl) iconEl.innerHTML = next === 'light' ? REP_SUN_SVG : REP_MOON_SVG;
+      if (labelEl) labelEl.textContent = next === 'light' ? 'Light' : 'Dark';
+    }
+
+    function toggleReportThemeMode() {
+      const cur = (document && document.documentElement && typeof document.documentElement.getAttribute === 'function')
+        ? (document.documentElement.getAttribute('data-theme') || 'light')
+        : 'light';
+      applyReportThemeMode(cur === 'light' ? 'dark' : 'light');
+    }
+
     async function bootstrapReport() {
       initParams = readInitParams();
+      applyReportThemeMode((document && document.documentElement && typeof document.documentElement.getAttribute === 'function') ? (document.documentElement.getAttribute('data-theme') || 'light') : 'light');
       if (initParams.webAppUrl) {
         const homeBtn = document.getElementById('btnReportHome');
         homeBtn.href = initParams.webAppUrl;

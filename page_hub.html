@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="th">
+<html lang="th" data-theme="light">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -8,59 +8,454 @@
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@500;600;700&family=Noto+Sans+Thai:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('bim_theme_mode_v1');
+        if (saved === 'dark' || saved === 'light') {
+          document.documentElement.setAttribute('data-theme', saved);
+        }
+      } catch (_) {}
+    })();
+  </script>
+  <!-- UI_THEME_START -->
+  <style>
+/* Soft UI Evolution + AI-Native UI Shared Theme (BIM Room Clash Planner) */
+[data-theme="light"] {
+  --su-bg: #f8fafc;
+  --su-bg-alt: #eef4ff;
+  --su-surface: #ffffff;
+  --su-surface-soft: #f8fbff;
+  --su-text: #1e293b;
+  --su-text-soft: #334155;
+  --su-muted: #64748b;
+  --su-border: #e2e8f0;
+  --su-nav: rgba(248, 250, 252, 0.92);
+  --su-primary: #4f8cff;
+  --su-primary-end: #6ba3ff;
+  --su-secondary: #00c9a7;
+  --su-secondary-end: #00e0b8;
+  --su-ai: #6366f1;
+  --su-ai-bg: #eef2ff;
+  --su-ai-border: rgba(99, 102, 241, 0.25);
+  --su-hold: #f43f5e;
+  --su-hold-bg: #fff1f2;
+  --su-warn: #f59e0b;
+  --su-warn-bg: #fffbeb;
+  --su-track: #e2e8f0;
+  --su-shadow-soft: 8px 8px 20px rgba(148, 163, 184, 0.15), -8px -8px 20px rgba(255, 255, 255, 0.85);
+  --su-shadow-hover: 0 14px 34px rgba(79, 140, 255, 0.16);
+  --su-skel-a: #e2e8f0;
+  --su-skel-b: #f8fafc;
+}
+
+[data-theme="dark"] {
+  --su-bg: #1e222b;
+  --su-bg-alt: #252a36;
+  --su-surface: #272c37;
+  --su-surface-soft: #2e3441;
+  --su-text: #f1f5f9;
+  --su-text-soft: #cbd5e1;
+  --su-muted: #94a3b8;
+  --su-border: rgba(255, 255, 255, 0.10);
+  --su-nav: rgba(30, 34, 43, 0.90);
+  --su-primary: #5b97ff;
+  --su-primary-end: #4f8cff;
+  --su-secondary: #14d8b8;
+  --su-secondary-end: #00c9a7;
+  --su-ai: #818cf8;
+  --su-ai-bg: rgba(99, 102, 241, 0.16);
+  --su-ai-border: rgba(129, 140, 248, 0.30);
+  --su-hold: #fb7185;
+  --su-hold-bg: rgba(244, 63, 94, 0.16);
+  --su-warn: #fbbf24;
+  --su-warn-bg: rgba(245, 158, 11, 0.16);
+  --su-track: rgba(255, 255, 255, 0.10);
+  --su-shadow-soft: 8px 8px 20px rgba(0, 0, 0, 0.36), -4px -4px 14px rgba(255, 255, 255, 0.03);
+  --su-shadow-hover: 0 16px 36px rgba(0, 0, 0, 0.50);
+  --su-skel-a: #334155;
+  --su-skel-b: #475569;
+}
+
+.su-page-body {
+  background-color: var(--su-bg);
+  color: var(--su-text);
+  transition: background-color 220ms ease, color 220ms ease;
+}
+
+.su-navbar {
+  background: var(--su-nav);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--su-border);
+}
+
+.su-soft-card {
+  background: var(--su-surface);
+  border: 1px solid var(--su-border);
+  border-radius: 20px;
+  box-shadow: var(--su-shadow-soft);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms ease, border-color 240ms ease;
+}
+
+.su-feature-card {
+  background: var(--su-surface);
+  border: 1px solid var(--su-border);
+  border-radius: 20px;
+  box-shadow: var(--su-shadow-soft);
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms ease, border-color 240ms ease;
+}
+.su-feature-card:hover {
+  border-color: var(--su-primary);
+  transform: translateY(-2px);
+  box-shadow: var(--su-shadow-hover);
+}
+
+.su-btn-primary {
+  background: linear-gradient(135deg, var(--su-primary) 0%, var(--su-primary-end) 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(79, 140, 255, 0.30);
+  transition: transform 200ms ease, box-shadow 200ms ease, opacity 200ms ease;
+  cursor: pointer;
+}
+.su-btn-primary:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(79, 140, 255, 0.40);
+}
+.su-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.su-btn-accent {
+  background: linear-gradient(135deg, var(--su-secondary) 0%, var(--su-secondary-end) 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(0, 201, 167, 0.28);
+  transition: transform 200ms ease, box-shadow 200ms ease;
+  cursor: pointer;
+}
+.su-btn-accent:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(0, 201, 167, 0.38);
+}
+
+.su-btn-ai {
+  background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+  color: #ffffff;
+  border: none;
+  border-radius: 12px;
+  font-weight: 600;
+  box-shadow: 0 4px 14px rgba(99, 102, 241, 0.28);
+  transition: transform 200ms ease, box-shadow 200ms ease;
+  cursor: pointer;
+}
+.su-btn-ai:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(99, 102, 241, 0.40);
+}
+
+.su-chip {
+  background: var(--su-surface-soft);
+  border: 1px solid var(--su-border);
+  color: var(--su-text-soft);
+  border-radius: 12px;
+  transition: border-color 180ms ease, color 180ms ease, background-color 180ms ease;
+  cursor: pointer;
+}
+.su-chip:hover:not(:disabled) {
+  border-color: var(--su-primary);
+  color: var(--su-primary);
+}
+.su-chip:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.su-input {
+  background: var(--su-surface-soft);
+  border: 1.5px solid var(--su-border);
+  color: var(--su-text);
+  border-radius: 12px;
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+.su-input::placeholder { color: var(--su-muted); }
+.su-input:focus {
+  outline: none;
+  border-color: var(--su-primary);
+  box-shadow: 0 0 0 4px rgba(79, 140, 255, 0.14);
+}
+
+.su-ai-context-card {
+  background: var(--su-surface);
+  border: 1px solid var(--su-ai-border);
+  border-left: 4px solid var(--su-ai);
+  border-radius: 18px;
+  box-shadow: var(--su-shadow-soft);
+}
+
+.su-gradient-text {
+  background: linear-gradient(135deg, var(--su-primary) 0%, var(--su-secondary) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+@keyframes suDotPulse {
+  0%, 80%, 100% { transform: scale(0.7); opacity: 0.4; }
+  40% { transform: scale(1.1); opacity: 1; }
+}
+.su-ai-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 9999px;
+  background: var(--su-ai);
+  display: inline-block;
+  animation: suDotPulse 1.3s infinite ease-in-out;
+}
+.su-ai-dot:nth-child(2) { animation-delay: 0.18s; }
+.su-ai-dot:nth-child(3) { animation-delay: 0.36s; }
+
+@keyframes suShimmer {
+  0% { background-position: -400px 0; }
+  100% { background-position: 400px 0; }
+}
+.su-skeleton {
+  background: linear-gradient(90deg, var(--su-skel-a) 25%, var(--su-skel-b) 50%, var(--su-skel-a) 75%);
+  background-size: 800px 100%;
+  animation: suShimmer 1.4s infinite linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .su-feature-card:hover, .su-btn-primary:hover, .su-btn-accent:hover, .su-btn-ai:hover { transform: none; }
+  .su-ai-dot, .su-skeleton { animation: none; }
+  * { transition-duration: 0.01ms !important; }
+}
+
+/* Workspace, CAD Viewport & AI Studio Soft UI + Dark Slate Scoping */
+.su-page-body .cad-viewport {
+  background-color: #e8eef7;
+}
+[data-theme="dark"] .su-page-body .cad-viewport {
+  background-color: #161a22;
+  background-image: radial-gradient(circle, rgba(148, 163, 184, 0.22) 1px, transparent 1px);
+}
+[data-theme="dark"] .su-page-body #workspaceActionStrip {
+  background-color: var(--su-bg-alt) !important;
+  border-color: var(--su-border) !important;
+}
+[data-theme="dark"] .su-page-body #treeDrawer,
+[data-theme="dark"] .su-page-body #canvasCol,
+[data-theme="dark"] .su-page-body #inspectorCol,
+[data-theme="dark"] .su-page-body #canvasDock,
+[data-theme="dark"] .su-page-body #cadHintChip,
+[data-theme="dark"] .su-page-body .header-dd-menu,
+[data-theme="dark"] .su-page-body #zonePopoverWrap,
+[data-theme="dark"] .su-page-body #aiModal > div,
+[data-theme="dark"] .su-page-body #exportModal > div,
+[data-theme="dark"] .su-page-body #floorModal > div,
+[data-theme="dark"] .su-page-body #buildingModal > div,
+[data-theme="dark"] .su-page-body #shareModal > div,
+[data-theme="dark"] .su-page-body #actionModal > div {
+  background-color: var(--su-surface) !important;
+  border-color: var(--su-border) !important;
+  color: var(--su-text) !important;
+}
+[data-theme="dark"] .su-page-body .bg-white:not(.plan-stage):not(.room-label):not(.resize-handle) {
+  background-color: var(--su-surface) !important;
+  color: var(--su-text);
+}
+[data-theme="dark"] .su-page-body .bg-slate-50,
+[data-theme="dark"] .su-page-body .bg-slate-50\/70,
+[data-theme="dark"] .su-page-body .bg-slate-100 {
+  background-color: var(--su-surface-soft) !important;
+}
+[data-theme="dark"] .su-page-body .border-slate-100,
+[data-theme="dark"] .su-page-body .border-slate-200,
+[data-theme="dark"] .su-page-body .border-slate-300 {
+  border-color: var(--su-border) !important;
+}
+[data-theme="dark"] .su-page-body .text-slate-900,
+[data-theme="dark"] .su-page-body .text-slate-800,
+[data-theme="dark"] .su-page-body .text-slate-700 {
+  color: var(--su-text) !important;
+}
+[data-theme="dark"] .su-page-body .text-slate-600,
+[data-theme="dark"] .su-page-body .text-slate-500,
+[data-theme="dark"] .su-page-body .text-slate-400 {
+  color: var(--su-muted) !important;
+}
+[data-theme="dark"] .su-page-body input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+[data-theme="dark"] .su-page-body select,
+[data-theme="dark"] .su-page-body textarea {
+  background-color: var(--su-surface-soft) !important;
+  color: var(--su-text) !important;
+  border-color: var(--su-border) !important;
+}
+/* Protect Floor Plan Canvas contrast in every theme */
+.su-page-body .plan-stage {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
+.su-page-body .plan-stage.is-empty-stage {
+  background-color: #f8fafc !important;
+}
+.su-page-body #aiStatusBox.is-ai-thinking {
+  background: var(--su-ai-bg) !important;
+  border-color: var(--su-ai-border) !important;
+  border-left: 4px solid var(--su-ai) !important;
+  color: var(--su-text) !important;
+}
+
+/* Schedule Gantt, Viewer & Report Print Safeguards */
+[data-theme="dark"] .su-page-body .gantt-header-row,
+[data-theme="dark"] .su-page-body .gantt-zone-row {
+  background-color: var(--su-bg-alt) !important;
+  border-color: var(--su-border) !important;
+  color: var(--su-text) !important;
+}
+[data-theme="dark"] .su-page-body .gantt-row {
+  border-color: var(--su-border) !important;
+}
+[data-theme="dark"] .su-page-body #viewerZonePopover,
+[data-theme="dark"] .su-page-body #viewerDrawer,
+[data-theme="dark"] .su-page-body #schKpiStrip,
+[data-theme="dark"] .su-page-body #planPanel,
+[data-theme="dark"] .su-page-body #roomEditModal > div,
+[data-theme="dark"] .su-page-body #exportScheduleModal > div {
+  background-color: var(--su-surface) !important;
+  border-color: var(--su-border) !important;
+  color: var(--su-text) !important;
+}
+@media print {
+  [data-theme="dark"] .su-page-body,
+  .su-page-body {
+    background-color: #ffffff !important;
+    color: #0f172a !important;
+  }
+  [data-theme="dark"] .su-page-body .su-soft-card,
+  [data-theme="dark"] .su-page-body .bg-white {
+    background-color: #ffffff !important;
+    border-color: #cbd5e1 !important;
+    color: #0f172a !important;
+    box-shadow: none !important;
+  }
+  [data-theme="dark"] .su-page-body .text-slate-900,
+  [data-theme="dark"] .su-page-body .text-slate-800,
+  [data-theme="dark"] .su-page-body .text-slate-700,
+  [data-theme="dark"] .su-page-body .text-slate-600,
+  [data-theme="dark"] .su-page-body .text-slate-500 {
+    color: #1e293b !important;
+  }
+}
+  </style>
+  <!-- UI_THEME_END -->
   <style>
     body {
-      font-family: 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
-      background-color: #f8fafc;
-      color: #0f172a;
+      font-family: 'DM Sans', 'Noto Sans Thai', -apple-system, BlinkMacSystemFont, sans-serif;
     }
   </style>
 </head>
-<body class="min-h-screen flex flex-col">
+<body class="su-page-body min-h-screen flex flex-col">
 
-  <!-- Slim 1-Row Standalone Project Hub Header -->
-  <header class="bg-white border-b border-slate-200 sticky top-0 z-40">
-    <div class="max-w-[1600px] mx-auto px-4 py-2 flex flex-wrap items-center justify-between gap-2">
-      <div class="flex flex-wrap items-center gap-2 min-w-0">
-        <div class="w-7 h-7 rounded-md bg-slate-900 text-white flex items-center justify-center font-bold text-[11px] shrink-0" title="BIM Room Highlighter &amp; Clash Sequence Planner">
-          BIM
+  <!-- Slim 1-Row Soft UI Project Hub Header -->
+  <header class="su-navbar sticky top-0 z-40">
+    <div class="max-w-[1600px] mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+      <div class="flex flex-wrap items-center gap-2.5 min-w-0">
+        <div class="w-8 h-8 rounded-xl text-white flex items-center justify-center shadow-sm shrink-0" style="background: linear-gradient(135deg, var(--su-primary) 0%, var(--su-secondary) 100%);" title="BIM Room Highlighter &amp; Clash Sequence Planner">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z" />
+            <path d="M12 12 20 7.5" />
+            <path d="M12 12v9" />
+            <path d="M12 12 4 7.5" />
+          </svg>
         </div>
-        <span id="appVersionBadge" class="inline-flex items-center px-1.5 py-0.5 rounded-full text-[10px] font-semibold bg-slate-100 text-slate-600 border border-slate-200 shrink-0">
-          v3.1.0
-        </span>
-        <span class="text-xs sm:text-sm font-semibold text-slate-800 truncate">Project Hub — โครงการทั้งหมด</span>
+        <div class="flex flex-wrap items-center gap-2 min-w-0">
+          <span class="text-xs sm:text-sm font-bold tracking-tight truncate">Project Hub — โครงการทั้งหมด</span>
+          <span id="appVersionBadge" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold shrink-0" style="background: rgba(79, 140, 255, 0.14); color: var(--su-primary);">
+            v3.2.0
+          </span>
+        </div>
       </div>
 
       <div class="flex flex-wrap items-center gap-2">
-        <button id="btnEditorAuth" type="button" onclick="onEditorAuthClick()" class="hidden px-2.5 py-1.5 rounded-lg border text-xs font-medium transition whitespace-nowrap">
-          🔒 ล็อกสิทธิ์แก้ไข
+        <button id="btnThemeToggle" type="button" onclick="toggleHubThemeMode()" class="su-chip px-2.5 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap" title="สลับโหมด Light Soft / Dark Slate">
+          <span id="themeToggleIcon" class="inline-flex items-center"></span>
+          <span id="themeToggleLabel">Light Soft</span>
         </button>
-        <button id="btnHubOpenSheet" type="button" onclick="openBoundGoogleSheet()" class="hidden px-3 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-50 text-slate-700 text-xs font-medium transition whitespace-nowrap">
-          📄 เปิด Sheet
+        <button id="btnEditorAuth" type="button" onclick="onEditorAuthClick()" class="hidden px-3 py-1.5 rounded-xl border text-xs font-semibold transition cursor-pointer inline-flex items-center gap-1.5 whitespace-nowrap">
         </button>
-        <button id="btnCreateProject" type="button" onclick="openProjectModal(null)" class="px-3.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition whitespace-nowrap">
-          + สร้างโครงการใหม่
+        <button id="btnHubOpenSheet" type="button" onclick="openBoundGoogleSheet()" class="hidden su-chip px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5 whitespace-nowrap">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+            <path d="M14 2v6h6M8 13h8M8 17h8" />
+          </svg>
+          <span>เปิด Sheet</span>
+        </button>
+        <button id="btnCreateProject" type="button" onclick="openProjectModal(null)" class="su-btn-primary px-3.5 py-1.5 text-xs inline-flex items-center gap-1.5 whitespace-nowrap">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          <span>สร้างโครงการใหม่</span>
         </button>
       </div>
     </div>
   </header>
 
-  <main class="max-w-[1600px] w-full mx-auto px-4 py-5 flex-1 flex flex-col gap-4">
-    <!-- Filter & Search Bar -->
-    <div class="bg-white border border-slate-200 rounded-xl shadow-sm p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+  <main class="max-w-[1600px] w-full mx-auto px-4 py-5 flex-1 flex flex-col gap-4 min-w-0">
+    <!-- AI-Native Clash Summary Strip -->
+    <section id="hubAiInsightStrip" class="su-ai-context-card p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background: var(--su-ai-bg); color: var(--su-ai);">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true">
+            <path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-2 py-0.5 rounded-full text-xs font-semibold" style="background: var(--su-ai-bg); color: var(--su-ai);">BIM Clash Summary</span>
+            <span id="hubAiDots" class="inline-flex items-center gap-1" aria-hidden="true">
+              <span class="su-ai-dot"></span><span class="su-ai-dot"></span><span class="su-ai-dot"></span>
+            </span>
+            <span id="hubAiHeadline" class="text-xs font-semibold">กำลังซิงก์ข้อมูลโครงการและวิเคราะห์รายการติดปัญหา (Hold)...</span>
+          </div>
+          <div id="hubAiSubtext" class="text-xs mt-0.5" style="color: var(--su-muted)">ตรวจสอบสถานะห้องและความคืบหน้าจาก Google Sheets</div>
+        </div>
+      </div>
+      <div id="hubAiActions" class="flex items-center gap-2 shrink-0"></div>
+    </section>
+
+    <!-- Soft Filter & Search Bar -->
+    <section class="su-soft-card p-3.5 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
       <div class="flex flex-wrap items-center gap-2 flex-1 min-w-0">
-        <input id="hubSearchInput" type="text" placeholder="ค้นหารหัสโครงการ, ชื่อโครงการ หรือลูกค้า..." oninput="renderHub()" class="w-full sm:w-72 px-3 py-1.5 text-xs bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-400" />
+        <div class="relative w-full sm:w-72">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style="color: var(--su-muted)" aria-hidden="true">
+            <circle cx="11" cy="11" r="8" />
+            <path d="m21 21-4.3-4.3" />
+          </svg>
+          <input id="hubSearchInput" type="text" placeholder="ค้นหารหัสโครงการ, ชื่อโครงการ หรือลูกค้า..." oninput="renderHub()" class="w-full pl-9 pr-3 py-1.5 text-xs su-input" />
+        </div>
         <div id="hubStatusFilters" class="flex items-center gap-1.5 flex-wrap"></div>
-        <label class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-rose-200 bg-rose-50/70 text-rose-700 text-xs font-medium cursor-pointer whitespace-nowrap">
-          <input id="hubOnlyHoldCheck" type="checkbox" onchange="renderHub()" class="rounded border-rose-300" />
-          เฉพาะที่มี Hold
+        <label class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border text-xs font-medium cursor-pointer transition whitespace-nowrap" style="background: var(--su-hold-bg); border-color: rgba(244, 63, 94, 0.28); color: var(--su-hold);">
+          <input id="hubOnlyHoldCheck" type="checkbox" onchange="renderHub()" class="rounded accent-rose-500 cursor-pointer" />
+          <span>เฉพาะที่มี Hold</span>
         </label>
       </div>
-      <div class="flex items-center gap-2 shrink-0">
-        <span id="hubStatusText" class="text-xs text-slate-500">กำลังโหลดรายชื่อโครงการ...</span>
+      <div class="flex flex-wrap items-center justify-between sm:justify-end gap-3 shrink-0 text-xs">
+        <div class="inline-flex items-center gap-2.5" style="color: var(--su-muted)">
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full" style="background: var(--su-secondary)"></span>Cleared</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full" style="background: var(--su-primary)"></span>In Progress</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2.5 h-2.5 rounded-full" style="background: var(--su-hold)"></span>Hold</span>
+        </div>
+        <span id="hubStatusText" class="px-2.5 py-1 rounded-xl text-xs font-semibold tabular-nums" style="background: var(--su-bg-alt); color: var(--su-primary);">กำลังโหลดรายชื่อโครงการ...</span>
       </div>
-    </div>
+    </section>
 
     <!-- 5 Executive KPIs -->
     <div id="hubKpiGrid" class="grid grid-cols-2 md:grid-cols-5 gap-3"></div>
@@ -70,21 +465,23 @@
   </main>
 
   <!-- Project Create / Edit Modal -->
-  <div id="projectModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-[1px] z-50 hidden items-center justify-center p-4">
-    <div class="bg-white rounded-xl shadow-xl border border-slate-200 max-w-md w-full overflow-hidden">
-      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between">
-        <h3 id="projectModalTitle" class="text-sm font-semibold text-slate-900">สร้างโครงการใหม่</h3>
-        <button type="button" onclick="closeModalById('projectModal')" class="text-slate-400 hover:text-slate-700 text-lg leading-none">&times;</button>
+  <div id="projectModal" class="fixed inset-0 bg-slate-900/45 backdrop-blur-sm z-50 hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="projectModalTitle">
+    <div class="su-soft-card max-w-md w-full overflow-hidden">
+      <div class="px-5 py-3.5 flex items-center justify-between" style="border-bottom: 1px solid var(--su-border); background: var(--su-bg-alt);">
+        <h3 id="projectModalTitle" class="text-sm font-bold">สร้างโครงการใหม่</h3>
+        <button type="button" onclick="closeModalById('projectModal')" aria-label="ปิดหน้าต่าง" class="su-chip w-7 h-7 flex items-center justify-center">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+        </button>
       </div>
       <div class="p-5 flex flex-col gap-3 text-xs">
-        <div class="grid grid-cols-3 gap-2">
+        <div class="grid grid-cols-3 gap-2.5">
           <div>
-            <label for="pmCode" class="block font-medium text-slate-700 mb-1">รหัสโครงการ</label>
-            <input id="pmCode" type="text" placeholder="PRJ-01" class="w-full px-3 py-2 border border-slate-300 rounded-lg" />
+            <label for="pmCode" class="block font-semibold mb-1">รหัสโครงการ</label>
+            <input id="pmCode" type="text" placeholder="PRJ-01" class="w-full px-3 py-2 su-input font-mono" />
           </div>
           <div class="col-span-2">
-            <label for="pmStatus" class="block font-medium text-slate-700 mb-1">สถานะโครงการ</label>
-            <select id="pmStatus" class="w-full px-3 py-2 border border-slate-300 rounded-lg bg-white">
+            <label for="pmStatus" class="block font-semibold mb-1">สถานะโครงการ</label>
+            <select id="pmStatus" class="w-full px-3 py-2 su-input">
               <option value="Active">Active (กำลังดำเนินการ)</option>
               <option value="Completed">Completed (เสร็จสิ้น)</option>
               <option value="Archived">Archived (เก็บถาวร)</option>
@@ -92,85 +489,95 @@
           </div>
         </div>
         <div>
-          <label for="pmName" class="block font-medium text-slate-700 mb-1">ชื่อโครงการ</label>
-          <input id="pmName" type="text" placeholder="เช่น อาคารผู้ป่วยนอก รพ. ศิริสุข" class="w-full px-3 py-2 border border-slate-300 rounded-lg" />
+          <label for="pmName" class="block font-semibold mb-1">ชื่อโครงการ</label>
+          <input id="pmName" type="text" placeholder="เช่น อาคารผู้ป่วยนอก รพ. ศิริสุข" class="w-full px-3 py-2 su-input" />
         </div>
         <div>
-          <label for="pmClient" class="block font-medium text-slate-700 mb-1">ลูกค้า / เจ้าของโครงการ</label>
-          <input id="pmClient" type="text" placeholder="ระบุชื่อลูกค้า (ถ้ามี)" class="w-full px-3 py-2 border border-slate-300 rounded-lg" />
+          <label for="pmClient" class="block font-semibold mb-1">ลูกค้า / เจ้าของโครงการ</label>
+          <input id="pmClient" type="text" placeholder="ระบุชื่อลูกค้า (ถ้ามี)" class="w-full px-3 py-2 su-input" />
         </div>
-        <div id="pmInitialBuildingWrap" class="grid grid-cols-3 gap-2 pt-2 border-t border-slate-100">
+        <div id="pmInitialBuildingWrap" class="grid grid-cols-3 gap-2.5 pt-2.5" style="border-top: 1px solid var(--su-border);">
           <div>
-            <label for="pmBldCode" class="block font-medium text-slate-700 mb-1">รหัสอาคารแรก</label>
-            <input id="pmBldCode" type="text" value="BLD-01" class="w-full px-3 py-2 border border-slate-300 rounded-lg" />
+            <label for="pmBldCode" class="block font-semibold mb-1">รหัสอาคารแรก</label>
+            <input id="pmBldCode" type="text" value="BLD-01" class="w-full px-3 py-2 su-input font-mono" />
           </div>
           <div class="col-span-2">
-            <label for="pmBldName" class="block font-medium text-slate-700 mb-1">ชื่ออาคารแรก</label>
-            <input id="pmBldName" type="text" value="อาคารหลัก (Building 1)" class="w-full px-3 py-2 border border-slate-300 rounded-lg" />
+            <label for="pmBldName" class="block font-semibold mb-1">ชื่ออาคารแรก</label>
+            <input id="pmBldName" type="text" value="อาคารหลัก (Building 1)" class="w-full px-3 py-2 su-input" />
           </div>
         </div>
       </div>
-      <div class="px-5 py-3 border-t border-slate-200 bg-slate-50 flex items-center justify-end gap-2">
-        <button type="button" onclick="closeModalById('projectModal')" class="px-3.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-medium">ยกเลิก</button>
-        <button id="btnSaveProjectModal" type="button" onclick="submitProjectModal()" class="px-4 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium">บันทึก</button>
+      <div class="px-5 py-3 flex items-center justify-end gap-2" style="border-top: 1px solid var(--su-border); background: var(--su-bg-alt);">
+        <button type="button" onclick="closeModalById('projectModal')" class="su-chip px-3.5 py-1.5 text-xs font-medium">ยกเลิก</button>
+        <button id="btnSaveProjectModal" type="button" onclick="submitProjectModal()" class="su-btn-primary px-4 py-1.5 text-xs">บันทึก</button>
       </div>
     </div>
   </div>
 
   <!-- Editor Passcode Modal -->
-  <div id="passcodeModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-sm w-full overflow-hidden">
-      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
-        <div class="flex items-center gap-2">
-          <span class="w-7 h-7 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center text-sm">🔒</span>
+  <div id="passcodeModal" class="hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm items-center justify-center p-4" role="dialog" aria-modal="true">
+    <div class="su-soft-card max-w-sm w-full overflow-hidden">
+      <div class="px-5 py-3.5 flex items-center justify-between" style="border-bottom: 1px solid var(--su-border); background: var(--su-bg-alt);">
+        <div class="flex items-center gap-2.5">
+          <span class="w-8 h-8 rounded-xl flex items-center justify-center" style="background: var(--su-warn-bg); color: var(--su-warn);">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <rect width="18" height="11" x="3" y="11" rx="2" />
+              <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+            </svg>
+          </span>
           <div>
-            <h3 class="text-sm font-bold text-slate-900">ยืนยันสิทธิ์ผู้แก้ไข</h3>
-            <p class="text-[11px] text-slate-500">กรุณากรอกรหัสผ่านผู้แก้ไข (Editor Passcode)</p>
+            <h3 class="text-sm font-bold">ยืนยันสิทธิ์ผู้แก้ไข</h3>
+            <p class="text-xs" style="color: var(--su-muted)">กรุณากรอกรหัสผ่านผู้แก้ไข (Editor Passcode)</p>
           </div>
         </div>
-        <button type="button" onclick="cancelPasscodeModal()" class="text-slate-400 hover:text-slate-700 text-sm px-1">✕</button>
+        <button type="button" onclick="cancelPasscodeModal()" aria-label="ปิด" class="su-chip w-7 h-7 flex items-center justify-center">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+        </button>
       </div>
       <div class="p-5 flex flex-col gap-3">
         <div>
-          <label for="editorPasscodeInput" class="block text-xs font-semibold text-slate-700 mb-1">รหัสผ่านผู้แก้ไข</label>
-          <input id="editorPasscodeInput" type="password" autocomplete="current-password" placeholder="กรอกรหัสผ่าน..." class="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500" />
+          <label for="editorPasscodeInput" class="block text-xs font-semibold mb-1">รหัสผ่านผู้แก้ไข</label>
+          <input id="editorPasscodeInput" type="password" autocomplete="current-password" placeholder="กรอกรหัสผ่าน..." class="w-full px-3 py-2 su-input text-sm" />
         </div>
-        <div id="passcodeErrorBox" class="hidden text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></div>
-        <p class="text-[11px] text-slate-500 leading-relaxed">
+        <div id="passcodeErrorBox" class="hidden text-xs rounded-xl px-3 py-2 border" style="background: var(--su-hold-bg); border-color: rgba(244, 63, 94, 0.30); color: var(--su-hold);"></div>
+        <p class="text-xs leading-relaxed" style="color: var(--su-muted)">
           เมื่อยืนยันแล้ว เบราว์เซอร์จะจำสิทธิ์ชั่วคราวระหว่างที่เปิดแท็บนี้เพื่อใช้งานสร้าง/แก้ไขโครงการและเปิด Google Sheet
         </p>
       </div>
-      <div class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
-        <button type="button" onclick="cancelPasscodeModal()" class="px-3.5 py-1.5 rounded-lg bg-white border border-slate-300 text-slate-700 text-xs font-medium hover:bg-slate-100">ยกเลิก</button>
-        <button id="btnSubmitPasscode" type="button" onclick="submitPasscodeModal()" class="px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold">ยืนยันรหัสผ่าน</button>
+      <div class="px-5 py-3 flex items-center justify-end gap-2" style="border-top: 1px solid var(--su-border); background: var(--su-bg-alt);">
+        <button type="button" onclick="cancelPasscodeModal()" class="su-chip px-3.5 py-1.5 text-xs font-medium">ยกเลิก</button>
+        <button id="btnSubmitPasscode" type="button" onclick="submitPasscodeModal()" class="su-btn-primary px-4 py-1.5 text-xs">ยืนยันรหัสผ่าน</button>
       </div>
     </div>
   </div>
 
   <!-- Generic In-App Action / Fallback Modal -->
-  <div id="actionModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[1px] items-center justify-center p-4">
-    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 max-w-md w-full overflow-hidden">
-      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+  <div id="actionModal" class="hidden fixed inset-0 z-50 bg-slate-900/45 backdrop-blur-sm items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="actionModalTitle">
+    <div class="su-soft-card max-w-md w-full overflow-hidden">
+      <div class="px-5 py-3.5 flex items-center justify-between" style="border-bottom: 1px solid var(--su-border); background: var(--su-bg-alt);">
         <div>
-          <h3 id="actionModalTitle" class="text-sm font-bold text-slate-900">ยืนยันการดำเนินการ</h3>
-          <p id="actionModalSubtitle" class="text-[11px] text-slate-500 mt-0.5"></p>
+          <h3 id="actionModalTitle" class="text-sm font-bold">ยืนยันการดำเนินการ</h3>
+          <p id="actionModalSubtitle" class="text-xs mt-0.5" style="color: var(--su-muted)"></p>
         </div>
-        <button type="button" onclick="resolveActionModal('cancel')" class="text-slate-400 hover:text-slate-700 text-sm px-1">✕</button>
+        <button type="button" onclick="resolveActionModal('cancel')" aria-label="ปิด" class="su-chip w-7 h-7 flex items-center justify-center">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12" /></svg>
+        </button>
       </div>
       <div class="p-5 flex flex-col gap-3">
-        <p id="actionModalMessage" class="text-xs text-slate-700 leading-relaxed"></p>
+        <p id="actionModalMessage" class="text-xs leading-relaxed" style="color: var(--su-text-soft)"></p>
         <div id="actionModalDetail" class="hidden"></div>
       </div>
-      <div id="actionModalActions" class="px-5 py-3 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-end gap-2"></div>
+      <div id="actionModalActions" class="px-5 py-3 flex flex-wrap items-center justify-end gap-2" style="border-top: 1px solid var(--su-border); background: var(--su-bg-alt);"></div>
     </div>
   </div>
 
   <!-- Toast Notification -->
-  <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-lg bg-slate-900 text-white text-xs font-medium shadow-lg"></div>
+  <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-xl bg-slate-900 text-white text-xs font-medium shadow-xl"></div>
 
   <script>
     const APP_VERSION = 'v3.2.0';
     const PASSCODE_SESSION_KEY = 'bim_editor_passcode_v2';
+    const THEME_STORAGE_KEY = 'bim_theme_mode_v1';
 
     let initParams = {};
     let webAppBaseUrl = '';
@@ -182,6 +589,42 @@
     let editingProjectId = null;
     let passcodeModalResolver = null;
     let actionModalResolver = null;
+    let hasLoadedCatalog = false;
+    let currentThemeMode = 'light';
+
+    const HUB_ICONS = {
+      sun: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>',
+      moon: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>',
+      folder: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>',
+      building: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M6 22V4a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v18Z"/><path d="M6 12H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2M18 9h2a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-2M10 6h4M10 10h4M10 14h4M10 18h4"/></svg>',
+      layers: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 12-8.6 3.91a2 2 0 0 1-1.66 0L2 12"/><path d="m22 17-8.6 3.91a2 2 0 0 1-1.66 0L2 17"/></svg>',
+      check: '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><path d="m9 11 3 3L22 4"/></svg>',
+      alert: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><path d="M12 9v4M12 17h.01"/></svg>',
+      sheet: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6M8 13h8M8 17h8"/></svg>',
+      edit: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg>',
+      eye: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>',
+      calendar: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>',
+      chart: '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><path d="M3 3v18h18"/><path d="M18 17V9M13 17V5M8 17v-3"/></svg>',
+      arrow: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg>',
+      lock: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>',
+      unlock: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" aria-hidden="true"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>'
+    };
+
+    function applyHubThemeMode(mode) {
+      currentThemeMode = mode === 'dark' ? 'dark' : 'light';
+      document.documentElement.setAttribute('data-theme', currentThemeMode);
+      try { localStorage.setItem(THEME_STORAGE_KEY, currentThemeMode); } catch (_) {}
+      const iconEl = document.getElementById('themeToggleIcon');
+      const labelEl = document.getElementById('themeToggleLabel');
+      if (iconEl) iconEl.innerHTML = currentThemeMode === 'light' ? HUB_ICONS.sun : HUB_ICONS.moon;
+      if (labelEl) labelEl.textContent = currentThemeMode === 'light' ? 'Light Soft' : 'Dark Slate';
+    }
+
+    function toggleHubThemeMode() {
+      applyHubThemeMode(currentThemeMode === 'light' ? 'dark' : 'light');
+      renderEditorAuthBadge();
+      showToast(currentThemeMode === 'light' ? 'เปลี่ยนเป็น Light Soft UI' : 'เปลี่ยนเป็น Dark Slate Soft UI');
+    }
 
     function readInitParams() {
       try {
@@ -299,8 +742,8 @@
         detailEl.classList.add('hidden');
       }
       const variantCls = {
-        primary: 'px-4 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition',
-        neutral: 'px-3.5 py-1.5 rounded-lg bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium transition'
+        primary: 'su-btn-primary px-4 py-1.5 text-xs',
+        neutral: 'su-chip px-3.5 py-1.5 text-xs font-medium'
       };
       const actEl = document.getElementById('actionModalActions');
       actEl.innerHTML = '';
@@ -324,7 +767,7 @@
       const sheetBtn = document.getElementById('btnHubOpenSheet');
       const locked = Boolean(serverRequiresEditorPasscode && !editorPasscode);
       if (sheetBtn) {
-        sheetBtn.textContent = locked ? '🔒 เปิด Sheet' : '📄 เปิด Sheet';
+        sheetBtn.innerHTML = (locked ? HUB_ICONS.lock : HUB_ICONS.sheet) + '<span>เปิด Sheet</span>';
         sheetBtn.title = locked
           ? 'ต้องระบุรหัสผ่านผู้แก้ไข (EDITOR_PASSCODE) ก่อนเปิด Google Sheet'
           : 'เปิดฐานข้อมูล Google Sheet';
@@ -334,14 +777,18 @@
         btn.classList.add('hidden');
         return;
       }
-      btn.classList.remove('hidden', 'bg-emerald-50', 'border-emerald-200', 'text-emerald-700', 'hover:bg-emerald-100', 'bg-amber-50', 'border-amber-200', 'text-amber-800', 'hover:bg-amber-100');
+      btn.classList.remove('hidden');
       if (editorPasscode) {
-        btn.classList.add('bg-emerald-50', 'border-emerald-200', 'text-emerald-700', 'hover:bg-emerald-100');
-        btn.textContent = '🔓 ปลดล็อกแก้ไขแล้ว';
+        btn.style.background = 'rgba(0, 201, 167, 0.14)';
+        btn.style.borderColor = 'rgba(0, 201, 167, 0.35)';
+        btn.style.color = 'var(--su-secondary)';
+        btn.innerHTML = HUB_ICONS.unlock + '<span>ปลดล็อกแก้ไขแล้ว</span>';
         btn.title = 'คลิกเพื่อล็อกสิทธิ์แก้ไขกลับคืน';
       } else {
-        btn.classList.add('bg-amber-50', 'border-amber-200', 'text-amber-800', 'hover:bg-amber-100');
-        btn.textContent = '🔒 ล็อกสิทธิ์แก้ไข';
+        btn.style.background = 'var(--su-warn-bg)';
+        btn.style.borderColor = 'rgba(245, 158, 11, 0.35)';
+        btn.style.color = 'var(--su-warn)';
+        btn.innerHTML = HUB_ICONS.lock + '<span>ล็อกสิทธิ์แก้ไข</span>';
         btn.title = 'คลิกเพื่อกรอกรหัสผ่านผู้แก้ไข';
       }
     }
@@ -486,7 +933,7 @@
           title: 'ยืนยันสิทธิ์เปิด Google Sheet แล้ว',
           subtitle: 'เบราว์เซอร์บล็อกการเปิดแท็บอัตโนมัติ',
           message: 'คลิกปุ่มด้านล่างเพื่อเปิดฐานข้อมูล Google Sheet ในแท็บใหม่',
-          detailHtml: '<a href="' + escapeHtml(boundSheetUrl) + '" target="_blank" rel="noopener noreferrer" class="inline-flex items-center justify-center w-full px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">📄 เปิด Google Sheet ในแท็บใหม่ ↗</a>',
+          detailHtml: '<a href="' + escapeHtml(boundSheetUrl) + '" target="_blank" rel="noopener noreferrer" class="su-btn-accent inline-flex items-center justify-center w-full px-4 py-2 text-xs gap-1.5">' + HUB_ICONS.sheet + '<span>เปิด Google Sheet ในแท็บใหม่</span></a>',
           actions: [{ label: 'ปิด', value: 'close', variant: 'neutral' }]
         });
       }
@@ -560,7 +1007,7 @@
                 title: 'สร้างโครงการสำเร็จแล้ว',
                 subtitle: (res.project.code || '') + ' — ' + (res.project.name || ''),
                 message: 'คลิกปุ่มด้านล่างเพื่อเปิด Workspace ของอาคารแรก',
-                detailHtml: '<a href="' + escapeHtml(wsUrl) + '" target="_top" class="inline-flex items-center justify-center w-full px-4 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold transition">เปิด Workspace →</a>',
+                detailHtml: '<a href="' + escapeHtml(wsUrl) + '" target="_top" class="su-btn-primary inline-flex items-center justify-center w-full px-4 py-2 text-xs gap-1.5"><span>เปิด Workspace</span>' + HUB_ICONS.arrow + '</a>',
                 actions: [{ label: 'อยู่ที่ Project Hub ต่อ', value: 'close', variant: 'neutral' }]
               });
             }
@@ -580,13 +1027,82 @@
       }
     }
 
+    function toggleHoldFilterQuick() {
+      const chk = document.getElementById('hubOnlyHoldCheck');
+      if (!chk) return;
+      chk.checked = !chk.checked;
+      renderHub();
+    }
+
+    function renderAiInsightStrip(totalRooms, totalCleared, totalHold) {
+      const dots = document.getElementById('hubAiDots');
+      const head = document.getElementById('hubAiHeadline');
+      const sub = document.getElementById('hubAiSubtext');
+      const act = document.getElementById('hubAiActions');
+      if (!head || !sub || !act) return;
+
+      if (!hasLoadedCatalog) {
+        if (dots) dots.style.display = 'inline-flex';
+        head.textContent = 'กำลังซิงก์ข้อมูลโครงการและวิเคราะห์รายการติดปัญหา (Hold)...';
+        sub.textContent = 'ตรวจสอบสถานะห้องและความคืบหน้าจาก Google Sheets';
+        act.innerHTML = '';
+        return;
+      }
+
+      if (dots) dots.style.display = 'none';
+      const overallPct = totalRooms > 0 ? Math.round((totalCleared / totalRooms) * 100) : 0;
+      const holdProjects = catalogProjects
+        .filter(p => (Number(p.holdCount) || 0) > 0)
+        .sort((a, b) => (Number(b.holdCount) || 0) - (Number(a.holdCount) || 0));
+
+      if (totalHold > 0) {
+        const topNames = holdProjects.slice(0, 2).map(p => (p.code || '') + ' (' + (Number(p.holdCount) || 0) + ')').join(', ');
+        head.textContent = 'พบ ' + totalHold + ' จุดติดปัญหา (Hold) ใน ' + holdProjects.length + ' โครงการ — เคลียร์รวมแล้ว ' + overallPct + '%';
+        sub.textContent = 'ลำดับเร่งด่วน: ' + topNames + (holdProjects.length > 2 ? ' และอีก ' + (holdProjects.length - 2) + ' โครงการ' : '');
+        const chk = document.getElementById('hubOnlyHoldCheck');
+        const onlyHoldActive = Boolean(chk && chk.checked);
+        act.innerHTML = '<button type="button" onclick="toggleHoldFilterQuick()" class="su-chip px-3 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap" style="color:' + (onlyHoldActive ? 'var(--su-primary)' : 'var(--su-hold)') + ';">' +
+          HUB_ICONS.alert +
+          '<span>' + (onlyHoldActive ? 'แสดงทุกโครงการ' : 'โฟกัสโครงการที่มี Hold') + '</span>' +
+          '</button>';
+      } else {
+        head.textContent = catalogProjects.length
+          ? 'ไม่มีรายการ Hold ค้างอยู่ — ความคืบหน้าเคลียร์รวม ' + overallPct + '% (' + totalCleared + '/' + totalRooms + ' ห้อง)'
+          : 'พร้อมเริ่มโครงการแรกของคุณ — สร้างโครงการและนำเข้าแปลนเพื่อวิเคราะห์ด้วย AI';
+        sub.textContent = catalogProjects.length
+          ? 'ทุกโครงการอยู่ในสถานะปกติ สามารถเปิด Workspace หรือดูแผนงาน Revit ได้ทันที'
+          : 'กดปุ่ม + สร้างโครงการใหม่ ด้านบนขวาเพื่อเริ่มต้น';
+        act.innerHTML = '';
+      }
+    }
+
+    function renderHubLoadingSkeleton() {
+      const kpiGrid = document.getElementById('hubKpiGrid');
+      const projGrid = document.getElementById('hubProjectGrid');
+      if (kpiGrid) {
+        kpiGrid.innerHTML = [1, 2, 3, 4, 5].map(() =>
+          '<div class="su-soft-card p-4 space-y-2">' +
+          '  <div class="h-3 w-20 rounded su-skeleton"></div>' +
+          '  <div class="h-5 w-24 rounded su-skeleton"></div>' +
+          '</div>'
+        ).join('');
+      }
+      if (projGrid) {
+        projGrid.innerHTML = [1, 2, 3].map(() =>
+          '<div class="su-soft-card p-4 space-y-3">' +
+          '  <div class="flex justify-between gap-3"><div class="space-y-2 flex-1"><div class="h-3 w-16 rounded su-skeleton"></div><div class="h-4 w-3/4 rounded su-skeleton"></div><div class="h-3 w-1/2 rounded su-skeleton"></div></div><div class="h-6 w-16 rounded-full su-skeleton"></div></div>' +
+          '  <div class="flex gap-2"><div class="h-6 w-24 rounded-lg su-skeleton"></div><div class="h-6 w-24 rounded-lg su-skeleton"></div></div>' +
+          '  <div class="h-2.5 w-full rounded-full su-skeleton"></div>' +
+          '</div>'
+        ).join('');
+      }
+    }
+
     function renderHub() {
       const filters = ['ALL', 'Active', 'Completed', 'Archived'];
       document.getElementById('hubStatusFilters').innerHTML = filters.map(f => {
         const isAct = hubStatusFilter === f;
-        const cls = isAct
-          ? 'px-3 py-1 rounded-lg text-xs font-semibold bg-slate-900 text-white'
-          : 'px-3 py-1 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-600 hover:bg-slate-50';
+        const cls = isAct ? 'su-btn-primary px-3 py-1.5 text-xs' : 'su-chip px-3 py-1.5 text-xs font-medium';
         const lbl = f === 'ALL' ? 'ทั้งหมด' : f;
         return '<button type="button" data-action="hub-filter" data-status="' + escapeHtml(f) + '" class="' + cls + '">' + lbl + '</button>';
       }).join('');
@@ -601,16 +1117,26 @@
       });
       const overallPct = totalRooms > 0 ? Math.round((totalCleared / totalRooms) * 100) : 0;
 
+      renderAiInsightStrip(totalRooms, totalCleared, totalHold);
+
+      if (!hasLoadedCatalog) {
+        renderHubLoadingSkeleton();
+        return;
+      }
+
       document.getElementById('hubKpiGrid').innerHTML = [
-        { label: 'โครงการทั้งหมด', value: catalogProjects.length + ' โครงการ', cardCls: 'bg-white border-slate-200', valCls: 'text-slate-900' },
-        { label: 'อาคารรวม', value: totalBuildings + ' อาคาร', cardCls: 'bg-white border-slate-200', valCls: 'text-slate-900' },
-        { label: 'ชั้นแปลนรวม', value: totalFloors + ' ชั้น', cardCls: 'bg-white border-slate-200', valCls: 'text-slate-900' },
-        { label: 'ตรวจ Clash ผ่านแล้ว', value: overallPct + '% (' + totalCleared + '/' + totalRooms + ')', cardCls: 'bg-white border-slate-200', valCls: 'text-emerald-700' },
-        { label: '⚠️ รายการติดปัญหา (Hold)', value: totalHold + ' จุด', cardCls: totalHold > 0 ? 'bg-rose-50 border-rose-200' : 'bg-white border-slate-200', valCls: totalHold > 0 ? 'text-rose-700' : 'text-slate-500' }
+        { label: 'โครงการทั้งหมด', value: catalogProjects.length + ' โครงการ', icon: HUB_ICONS.folder, iconBg: 'rgba(79, 140, 255, 0.14)', iconColor: 'var(--su-primary)', valColor: 'var(--su-text)', holdHighlight: false },
+        { label: 'อาคารรวม', value: totalBuildings + ' อาคาร', icon: HUB_ICONS.building, iconBg: 'var(--su-ai-bg)', iconColor: 'var(--su-ai)', valColor: 'var(--su-text)', holdHighlight: false },
+        { label: 'ชั้นแปลนรวม', value: totalFloors + ' ชั้น', icon: HUB_ICONS.layers, iconBg: 'rgba(100, 116, 139, 0.14)', iconColor: 'var(--su-text-soft)', valColor: 'var(--su-text)', holdHighlight: false },
+        { label: 'ตรวจ Clash ผ่านแล้ว', value: overallPct + '% (' + totalCleared + '/' + totalRooms + ')', icon: HUB_ICONS.check, iconBg: 'rgba(0, 201, 167, 0.14)', iconColor: 'var(--su-secondary)', valColor: 'var(--su-secondary)', holdHighlight: false },
+        { label: 'รายการติดปัญหา (Hold)', value: totalHold + ' จุด', icon: HUB_ICONS.alert, iconBg: totalHold > 0 ? 'var(--su-hold-bg)' : 'rgba(100,116,139,0.12)', iconColor: totalHold > 0 ? 'var(--su-hold)' : 'var(--su-muted)', valColor: totalHold > 0 ? 'var(--su-hold)' : 'var(--su-muted)', holdHighlight: totalHold > 0 }
       ].map(k => [
-        '<div class="border rounded-xl p-3.5 shadow-sm ' + k.cardCls + '">',
-        '  <div class="text-xs text-slate-500">' + k.label + '</div>',
-        '  <div class="text-lg font-bold mt-0.5 ' + k.valCls + '">' + k.value + '</div>',
+        '<div class="su-soft-card p-3.5 flex items-center justify-between gap-2.5" style="' + (k.holdHighlight ? 'background: var(--su-hold-bg); border-color: rgba(244, 63, 94, 0.30);' : '') + '">',
+        '  <div class="min-w-0">',
+        '    <div class="text-xs truncate" style="color: var(--su-muted)">' + k.label + '</div>',
+        '    <div class="text-lg font-bold mt-0.5 tabular-nums truncate" style="color:' + k.valColor + '">' + k.value + '</div>',
+        '  </div>',
+        '  <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background:' + k.iconBg + '; color:' + k.iconColor + ';">' + k.icon + '</div>',
         '</div>'
       ].join('\n')).join('');
 
@@ -623,9 +1149,14 @@
         return ((p.code || '') + ' ' + (p.name || '') + ' ' + (p.client || '')).toLowerCase().includes(q);
       });
 
+      const statusTextEl = document.getElementById('hubStatusText');
+      if (statusTextEl) {
+        statusTextEl.textContent = 'แสดง ' + filtered.length + ' / ' + catalogProjects.length + ' โครงการ';
+      }
+
       const grid = document.getElementById('hubProjectGrid');
       if (filtered.length === 0) {
-        grid.innerHTML = '<div class="col-span-full bg-white border border-slate-200 rounded-xl p-10 text-center text-xs text-slate-400">ไม่พบโครงการที่ตรงกับการค้นหา</div>';
+        grid.innerHTML = '<div class="col-span-full su-soft-card p-10 text-center text-xs" style="color: var(--su-muted)">ไม่พบโครงการที่ตรงกับการค้นหา</div>';
         return;
       }
 
@@ -637,17 +1168,22 @@
         const pct = rTotal > 0 ? Math.round((rClear / rTotal) * 100) : 0;
         const pctProg = rTotal > 0 ? Math.round((rProg / rTotal) * 100) : 0;
         const pctHold = rTotal > 0 ? Math.min(100 - pct - pctProg, Math.round((rHold / rTotal) * 100)) : 0;
-        const statusCls = p.status === 'Completed'
-          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-          : (p.status === 'Archived' ? 'bg-slate-100 text-slate-600 border-slate-200' : 'bg-blue-50 text-blue-700 border-blue-200');
+
+        const statusStyle = p.status === 'Completed'
+          ? 'background: rgba(0, 201, 167, 0.14); color: var(--su-secondary);'
+          : (p.status === 'Archived'
+            ? 'background: rgba(100, 116, 139, 0.16); color: var(--su-muted);'
+            : 'background: rgba(79, 140, 255, 0.14); color: var(--su-primary);');
+
         const holdPill = rHold > 0
-          ? '<span class="px-2 py-0.5 rounded-full text-[10.5px] font-semibold border bg-rose-50 text-rose-700 border-rose-200 whitespace-nowrap">⚠️ Hold ' + rHold + '</span>'
-          : '<span class="px-2 py-0.5 rounded-full text-[10.5px] font-medium border bg-emerald-50 text-emerald-700 border-emerald-200 whitespace-nowrap">ไม่มี Hold</span>';
+          ? '<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap" style="background: var(--su-hold-bg); color: var(--su-hold);">' + HUB_ICONS.alert + 'Hold ' + rHold + '</span>'
+          : '<span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium whitespace-nowrap" style="background: rgba(0, 201, 167, 0.14); color: var(--su-secondary);">ไม่มี Hold</span>';
 
         const bldPills = (p.buildings || []).map(b => {
           const wsUrl = buildPageUrl('workspace', { project: p.id, building: b.id });
-          return '<a href="' + escapeHtml(wsUrl) + '" target="_top" class="px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 hover:bg-slate-900 hover:text-white text-slate-700 border border-slate-200 transition">' +
-            escapeHtml(b.code) + ' (' + (Number(b.floorCount) || 0) + ' ชั้น)' +
+          return '<a href="' + escapeHtml(wsUrl) + '" target="_top" class="su-chip px-2.5 py-1 text-xs font-medium inline-flex items-center gap-1">' +
+            '<span class="font-mono">' + escapeHtml(b.code) + '</span>' +
+            '<span class="opacity-75 tabular-nums">(' + (Number(b.floorCount) || 0) + ' ชั้น)</span>' +
           '</a>';
         }).join('');
 
@@ -658,41 +1194,39 @@
         const reportUrl = buildPageUrl('report', { project: p.id });
 
         return [
-          '<article class="bg-white border border-slate-200 rounded-xl shadow-sm p-4 flex flex-col justify-between gap-3">',
-          '  <div class="flex flex-col gap-2">',
+          '<article class="su-feature-card p-4 sm:p-5 flex flex-col justify-between gap-3.5 min-w-0">',
+          '  <div class="flex flex-col gap-2.5">',
           '    <div class="flex items-start justify-between gap-2">',
           '      <div class="min-w-0">',
-          '        <div class="text-[11px] font-mono font-semibold text-slate-500">' + escapeHtml(p.code) + '</div>',
-          '        <h3 class="text-sm font-bold text-slate-900 truncate">' + escapeHtml(p.name) + '</h3>',
-          '        <div class="text-xs text-slate-500 truncate">' + (p.client ? 'ลูกค้า: ' + escapeHtml(p.client) : 'ไม่ระบุลูกค้า') + '</div>',
+          '        <div class="text-xs font-mono font-semibold" style="color: var(--su-primary)">' + escapeHtml(p.code) + '</div>',
+          '        <h3 class="text-sm font-bold truncate mt-0.5">' + escapeHtml(p.name) + '</h3>',
+          '        <div class="text-xs truncate mt-0.5" style="color: var(--su-muted)">' + (p.client ? 'ลูกค้า: ' + escapeHtml(p.client) : 'ไม่ระบุลูกค้า') + '</div>',
           '      </div>',
           '      <div class="flex flex-col items-end gap-1 shrink-0">',
-          '        <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border whitespace-nowrap ' + statusCls + '">',
-          '          ' + escapeHtml(p.status),
-          '        </span>',
+          '        <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold whitespace-nowrap" style="' + statusStyle + '">' + escapeHtml(p.status) + '</span>',
           '        ' + holdPill,
           '      </div>',
           '    </div>',
-          '    <div class="flex flex-wrap gap-1.5 pt-1">' + bldPills + '</div>',
+          '    <div class="flex flex-wrap gap-1.5 pt-0.5">' + bldPills + '</div>',
           '  </div>',
-          '  <div class="flex flex-col gap-2 pt-2.5 border-t border-slate-100">',
-          '    <div class="flex items-center justify-between text-xs">',
-          '      <span class="text-slate-500">' + (p.buildings || []).length + ' อาคาร · ' + (Number(p.floorCount) || 0) + ' ชั้น · ' + rTotal + ' ห้อง</span>',
-          '      <span class="font-semibold text-emerald-700">' + pct + '% Cleared</span>',
+          '  <div class="flex flex-col gap-2.5 pt-3" style="border-top: 1px solid var(--su-border)">',
+          '    <div class="flex items-center justify-between text-xs gap-2">',
+          '      <span class="tabular-nums" style="color: var(--su-muted)">' + (p.buildings || []).length + ' อาคาร · ' + (Number(p.floorCount) || 0) + ' ชั้น · ' + rTotal + ' ห้อง</span>',
+          '      <span class="font-bold tabular-nums shrink-0" style="color: var(--su-secondary)">' + pct + '% Cleared</span>',
           '    </div>',
-          '    <div class="w-full h-2 rounded-full bg-slate-100 overflow-hidden flex">',
-          '      <div class="h-full bg-emerald-500 transition-all" style="width:' + pct + '%"></div>',
-          '      <div class="h-full bg-blue-500 transition-all" style="width:' + Math.max(0, pctProg) + '%"></div>',
-          '      <div class="h-full bg-rose-500 transition-all" style="width:' + Math.max(0, pctHold) + '%"></div>',
+          '    <div class="w-full h-2.5 rounded-full overflow-hidden flex" style="background: var(--su-track)">',
+          '      <div class="h-full transition-all" style="width:' + pct + '%; background: var(--su-secondary)"></div>',
+          '      <div class="h-full transition-all" style="width:' + Math.max(0, pctProg) + '%; background: var(--su-primary)"></div>',
+          '      <div class="h-full transition-all" style="width:' + Math.max(0, pctHold) + '%; background: var(--su-hold)"></div>',
           '    </div>',
-          '    <div class="flex flex-wrap items-center justify-between gap-2 pt-1 text-xs">',
-          '      <div class="flex items-center gap-2.5">',
-          '        <button type="button" data-action="edit-project" data-project-id="' + escapeHtml(p.id) + '" class="text-slate-500 hover:text-slate-900 font-medium">✎ แก้ไข</button>',
-          '        <a href="' + escapeHtml(viewerUrl) + '" target="_blank" rel="noopener noreferrer" class="text-sky-700 hover:underline font-medium">👁 Viewer</a>',
-          '        <a href="' + escapeHtml(scheduleUrl) + '" target="_blank" rel="noopener noreferrer" class="text-indigo-700 hover:underline font-medium">📅 แผนงาน</a>',
-          '        <a href="' + escapeHtml(reportUrl) + '" target="_blank" rel="noopener noreferrer" class="text-emerald-700 hover:underline font-medium">📊 รายงาน</a>',
+          '    <div class="flex flex-wrap items-center justify-between gap-2 pt-0.5 text-xs">',
+          '      <div class="flex flex-wrap items-center gap-1">',
+          '        <button type="button" data-action="edit-project" data-project-id="' + escapeHtml(p.id) + '" class="px-2 py-1 rounded-lg font-medium inline-flex items-center gap-1 cursor-pointer transition hover:opacity-80" style="color: var(--su-muted)">' + HUB_ICONS.edit + '<span>แก้ไข</span></button>',
+          '        <a href="' + escapeHtml(viewerUrl) + '" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg font-medium inline-flex items-center gap-1 transition hover:opacity-80" style="color: var(--su-primary)">' + HUB_ICONS.eye + '<span>Viewer</span></a>',
+          '        <a href="' + escapeHtml(scheduleUrl) + '" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg font-medium inline-flex items-center gap-1 transition hover:opacity-80" style="color: var(--su-ai)">' + HUB_ICONS.calendar + '<span>แผนงาน</span></a>',
+          '        <a href="' + escapeHtml(reportUrl) + '" target="_blank" rel="noopener noreferrer" class="px-2 py-1 rounded-lg font-medium inline-flex items-center gap-1 transition hover:opacity-80" style="color: var(--su-secondary)">' + HUB_ICONS.chart + '<span>รายงาน</span></a>',
           '      </div>',
-          '      <a href="' + escapeHtml(firstWsUrl) + '" target="_top" class="text-blue-600 hover:underline font-semibold">เปิด Workspace →</a>',
+          '      <a href="' + escapeHtml(firstWsUrl) + '" target="_top" class="su-btn-primary px-3 py-1 text-xs inline-flex items-center gap-1 whitespace-nowrap"><span>เปิด Workspace</span>' + HUB_ICONS.arrow + '</a>',
           '    </div>',
           '  </div>',
           '</article>'
@@ -704,6 +1238,7 @@
       initParams = readInitParams();
       if (initParams.webAppUrl) webAppBaseUrl = initParams.webAppUrl;
       document.getElementById('appVersionBadge').textContent = APP_VERSION;
+      applyHubThemeMode(document.documentElement.getAttribute('data-theme') || 'light');
 
       document.getElementById('hubStatusFilters').addEventListener('click', e => {
         const btn = e.target.closest('[data-action="hub-filter"]');
@@ -718,6 +1253,14 @@
         if (btn) openProjectModal(btn.dataset.projectId);
       });
 
+      document.addEventListener('keydown', e => {
+        if (e.key === 'Escape') {
+          closeModalById('projectModal');
+          cancelPasscodeModal();
+          resolveActionModal('cancel');
+        }
+      });
+
       const passInput = document.getElementById('editorPasscodeInput');
       if (passInput) {
         passInput.addEventListener('keydown', e => {
@@ -729,6 +1272,8 @@
       }
 
       document.getElementById('btnHubOpenSheet').classList.remove('hidden');
+      renderEditorAuthBadge();
+      renderHub();
 
       try {
         const status = await runGas('getServerStatus');
@@ -752,11 +1297,12 @@
           catalogProjects = cat.projects;
           if (cat.spreadsheetUrl) boundSheetUrl = cat.spreadsheetUrl;
         }
+        hasLoadedCatalog = true;
         renderHub();
-        document.getElementById('hubStatusText').textContent = 'พร้อมใช้งาน (' + catalogProjects.length + ' โครงการ)';
       } catch (err) {
-        document.getElementById('hubStatusText').textContent = 'โหลดรายชื่อโครงการไม่สำเร็จ: ' + err.message;
+        hasLoadedCatalog = true;
         renderHub();
+        document.getElementById('hubStatusText').textContent = 'โหลดรายชื่อโครงการไม่สำเร็จ: ' + err.message;
       }
     }
 

@@ -23,4 +23,20 @@ for (const name of ['index.html', 'page_viewer.html', 'page_report.html', 'page_
     if (!process.argv.includes('--check')) fs.writeFileSync(file, next);
   }
 }
+const uiThemePath = path.join(root, 'tools', 'ui-theme.css');
+if (fs.existsSync(uiThemePath)) {
+  const themeBlock = '<!-- UI_THEME_START -->\n  <style>\n' + fs.readFileSync(uiThemePath, 'utf8').trim() + '\n  </style>\n  <!-- UI_THEME_END -->';
+  const themePattern = /<!-- UI_THEME_START -->[\s\S]*?<!-- UI_THEME_END -->/;
+  for (const name of ['page_hub.html', 'index.html', 'page_viewer.html', 'page_report.html', 'page_schedule.html']) {
+    const file = path.join(root, name);
+    if (!fs.existsSync(file)) continue;
+    const html = fs.readFileSync(file, 'utf8');
+    if (!themePattern.test(html)) continue;
+    const next = html.replace(themePattern, themeBlock);
+    if (html !== next) {
+      stale = true;
+      if (!process.argv.includes('--check')) fs.writeFileSync(file, next);
+    }
+  }
+}
 if (process.argv.includes('--check') && stale) { console.error('Embedded room contract is stale'); process.exitCode = 1; }
