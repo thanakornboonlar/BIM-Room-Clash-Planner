@@ -1825,7 +1825,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       const selAlpha = Math.min(0.6, (opacityPct + 12) / 100);
 
       visible.forEach(room => {
-        const isSel = String(room.id) === String(selectedRoomId);
+        const isSel = Boolean(selectedRoomId) && String(room.id) === String(selectedRoomId);
         const areaText = viewerAreaLabel(room, floor);
         if ((room.polygons || []).length) { renderPolygonRooms(layer,room,isSel,isSel?selAlpha:alpha,true,(id,open)=>{if(!panTool&&!spaceHeld)selectRoom(id,open);},null,{density:labelDensity,showZone:true,area:areaText}); return; }
         const isTiny = Number(room.w) < 5 || Number(room.h) < 4.5;
@@ -1985,6 +1985,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       if (openDrawerFlag) setDrawerOpen(true);
     }
 
+    function deselectRoom() {
+      if (!selectedRoomId) return false;
+      selectedRoomId = '';
+      renderOverlay();
+      renderDrawer();
+      return true;
+    }
+
     async function ensureFloorImg(floor) {
       if (!floor || floor.imageData || !floor.driveFileId) return;
       document.getElementById('viewerStatusText').textContent = 'กำลังโหลดรูปแปลน ' + floor.name + '...';
@@ -2121,9 +2129,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       document.addEventListener('keydown', e => {
         const tag = (e.target && e.target.tagName) || '';
         const inInp = tag === 'INPUT' || tag === 'SELECT';
-        if (e.code === 'Escape') {
+        if (e.code === 'Escape' || e.key === 'Escape') {
           if (viewerZonePopoverOpen) { e.preventDefault(); toggleViewerZonePopover(false); return; }
-          if (drawerOpen) { setDrawerOpen(false); return; }
+          if (drawerOpen || selectedRoomId) {
+            e.preventDefault();
+            if (drawerOpen) setDrawerOpen(false);
+            if (selectedRoomId) deselectRoom();
+            return;
+          }
           if (isFullscreen) { toggleFullscreen(false); return; }
         }
         if (inInp) return;

@@ -497,3 +497,35 @@ test('tools menu removes sort buttons, table headers support sorting without mut
 
   assert.deepEqual(ctx.sampleRooms.map(r=>r.id),beforeOrder);
 });
+
+test('deselectRoom clears selectedRoomId and Escape handlers unselect rooms in workspace and viewer',()=>{
+  const ctx=editorContext(c=>{
+    c.document={
+      addEventListener(){},
+      querySelector(){return null;},
+      querySelectorAll(){return [];},
+      getElementById(){return null;}
+    };
+  });
+  vm.runInContext(`
+    floors=[{id:'fl1',name:'F1',rooms:[{id:'r1',code:'R1',name:'Room 1',x:10,y:10,w:10,h:10}]}];
+    activeFloorId='fl1';
+    selectedRoomId='r1';
+    renderOverlayBoxes=function(){};
+    renderInspector=function(){};
+    renderTable=function(){};
+  `,ctx);
+  assert.equal(ctx.getSelectedRoom().id,'r1');
+  assert.equal(ctx.deselectRoom(),true);
+  assert.equal(vm.runInContext('selectedRoomId',ctx),null);
+  assert.equal(ctx.getSelectedRoom(),null);
+  assert.equal(ctx.deselectRoom(),false);
+
+  const indexHtml=fs.readFileSync('index.html','utf8');
+  assert.equal(indexHtml.includes('if (selectedRoomId != null && selectedRoomId !== \'\') deselectRoom();'),true);
+  const viewerHtml=fs.readFileSync('page_viewer.html','utf8');
+  assert.equal(viewerHtml.includes('if (selectedRoomId) deselectRoom();'),true);
+  for(const m of viewerHtml.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)){
+    assert.equal(m[1].includes('`'),false,'page_viewer.html must not contain backticks');
+  }
+});

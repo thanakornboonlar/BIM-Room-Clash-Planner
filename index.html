@@ -4021,7 +4021,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
 
     function getSelectedRoom() {
       const floor = getActiveFloor();
-      if (!floor) return null;
+      if (!floor || selectedRoomId == null || selectedRoomId === '') return null;
       return floor.rooms.find(r => String(r.id) === String(selectedRoomId)) || null;
     }
 
@@ -5286,7 +5286,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
 
       floor.rooms.filter(roomMatchesZoneFilter).forEach(room => {
         const box = document.createElement('div');
-        const isSel = String(room.id) === String(selectedRoomId);
+        const isSel = selectedRoomId != null && selectedRoomId !== '' && String(room.id) === String(selectedRoomId);
         if ((room.polygons || []).length) {
           renderPolygonRooms(layer, room, isSel, isSel ? selAlpha : baseAlpha, isViewerMode, (id,open)=>{if(!canvasPanTool&&!canvasSpaceHeld)selectRoom(id,open);}, startDrag, {density:canvasLabelDensity,showZone:showZonePrefixOnCanvas,area:areaLabel(room)});
           return;
@@ -5505,7 +5505,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       }
 
       list.forEach(room => {
-        const isSel = String(room.id) === String(selectedRoomId);
+        const isSel = selectedRoomId != null && selectedRoomId !== '' && String(room.id) === String(selectedRoomId);
         const st = STATUS_META[room.status] || STATUS_META['Pending'];
         const tr = document.createElement('tr');
         tr.className = isSel ? 'bg-slate-100/90' : 'hover:bg-slate-50';
@@ -5768,6 +5768,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       if (openDrawer) {
         setInspectorDrawerOpen(true);
       }
+    }
+
+    function deselectRoom() {
+      if (selectedRoomId == null || selectedRoomId === '') return false;
+      selectedRoomId = null;
+      renderOverlayBoxes();
+      renderInspector();
+      renderTable();
+      return true;
     }
 
     function renumberFloorRooms(floor) {
@@ -7957,7 +7966,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
           return m && !m.classList.contains('hidden');
         });
 
-        if (e.code === 'Escape' && !hasOpenModal) {
+        const isEsc = e.code === 'Escape' || e.key === 'Escape';
+        if (isEsc && !hasOpenModal) {
           if (zonePopoverOpen) {
             e.preventDefault();
             toggleZonePopover(false);
@@ -7971,10 +7981,12 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
           }
         }
 
-        if (e.code === 'Escape' && !hasOpenModal && mainView === 'workspace') {
-          if (inspectorDrawerOpen) {
+        if (isEsc && !hasOpenModal && mainView === 'workspace') {
+          if (inspectorDrawerOpen || (selectedRoomId != null && selectedRoomId !== '')) {
             e.preventDefault();
-            setInspectorDrawerOpen(false);
+            if (inInput && e.target && typeof e.target.blur === 'function') e.target.blur();
+            if (inspectorDrawerOpen) setInspectorDrawerOpen(false);
+            if (selectedRoomId != null && selectedRoomId !== '') deselectRoom();
             return;
           }
           if (canvasFullscreen) {
