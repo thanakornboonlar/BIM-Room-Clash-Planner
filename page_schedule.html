@@ -550,6 +550,50 @@ th.su-sort-th[aria-sort="descending"] .su-sort-icon {
       background: #f1f5f9;
       color: #94a3b8;
     }
+    :root { --sch-lane-grid: rgba(226, 232, 240, 0.55); }
+    [data-theme="dark"] { --sch-lane-grid: rgba(255, 255, 255, 0.08); }
+    [data-theme="dark"] .gantt-header-row {
+      background: var(--su-bg-alt);
+      border-bottom-color: var(--su-border);
+      color: var(--su-text-soft);
+    }
+    [data-theme="dark"] .gantt-cell { border-right-color: var(--su-border); }
+    [data-theme="dark"] .gantt-row { border-bottom-color: var(--su-border); }
+    [data-theme="dark"] .gantt-row-group {
+      background: var(--su-bg-alt);
+      color: var(--su-text);
+    }
+    [data-theme="dark"] .gantt-row-group:hover { background: var(--su-surface-soft); }
+    [data-theme="dark"] .gantt-row-room {
+      background: var(--su-surface);
+      color: var(--su-text);
+    }
+    [data-theme="dark"] .gantt-row-room:hover { background: var(--su-hover-accent); }
+    [data-theme="dark"] .gantt-row.selected {
+      background: var(--su-row-selected) !important;
+      box-shadow: inset 3px 0 0 var(--su-primary);
+    }
+    [data-theme="dark"] .tl-tick {
+      border-right-color: rgba(255, 255, 255, 0.08);
+      color: var(--su-muted);
+    }
+    [data-theme="dark"] .tl-tick.today {
+      background: rgba(244, 63, 94, 0.20);
+      color: #fda4af;
+    }
+    [data-theme="dark"] .tl-tick.weekend {
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--su-muted);
+    }
+    .sch-plan-viewport {
+      background-color: #e8eef7;
+      background-image: radial-gradient(circle, rgba(100, 116, 139, 0.20) 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+    [data-theme="dark"] .sch-plan-viewport {
+      background-color: #161a22;
+      background-image: radial-gradient(circle, rgba(148, 163, 184, 0.22) 1px, transparent 1px);
+    }
     .tl-lane {
       position: relative;
       width: 100%;
@@ -609,6 +653,8 @@ th.su-sort-th[aria-sort="descending"] .su-sort-icon {
       position: relative;
       width: 100%;
       aspect-ratio: 4 / 3;
+      margin: auto;
+      flex-shrink: 0;
       background-color: #ffffff;
       background-image:
         linear-gradient(to right, rgba(226, 232, 240, 0.85) 1px, transparent 1px),
@@ -679,7 +725,7 @@ th.su-sort-th[aria-sort="descending"] .su-sort-icon {
 
   <!-- Sticky Soft UI Header -->
   <header class="su-navbar sticky top-0 z-30 shadow-sm">
-    <div class="max-w-[1640px] mx-auto px-3 sm:px-4 py-2 flex flex-wrap items-center justify-between gap-2">
+    <div class="w-full px-2 sm:px-3 py-2 flex flex-wrap items-center justify-between gap-2">
       <div class="flex flex-wrap items-center gap-1.5 min-w-0">
         <div class="w-7 h-7 rounded-lg text-white flex items-center justify-center shadow-sm shrink-0" style="background: linear-gradient(135deg, var(--su-primary, #4f8cff) 0%, var(--su-secondary, #00c9a7) 100%);" title="BIM">
           <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3 4 7.5v9L12 21l8-4.5v-9L12 3Z"/><path d="M12 12 20 7.5M12 12v9M12 12 4 7.5"/></svg>
@@ -719,7 +765,7 @@ th.su-sort-th[aria-sort="descending"] .su-sort-icon {
     </div>
   </header>
 
-  <main class="max-w-[1640px] w-full mx-auto px-3 sm:px-4 py-3 flex-1 flex flex-col gap-3">
+  <main class="w-full px-2 sm:px-3 py-2 flex-1 flex flex-col gap-2 min-w-0">
     <!-- Top Compact 6-Card KPI Strip -->
     <section id="schKpiStrip" class="su-soft-card overflow-hidden"></section>
 
@@ -745,7 +791,7 @@ th.su-sort-th[aria-sort="descending"] .su-sort-icon {
         <div id="schZoneChips" class="flex flex-wrap items-center gap-1"></div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-1.5 shrink-0">
+      <div class="flex flex-wrap items-center gap-1.5 min-w-0 max-w-full xl:shrink-0">
         <div class="inline-flex rounded-lg border border-slate-300 overflow-hidden text-[11px] font-semibold">
           <button id="btnScaleDay" type="button" onclick="setTimelineScale('day')" class="px-2.5 py-1 bg-slate-900 text-white transition">รายวัน</button>
           <button id="btnScaleWeek" type="button" onclick="setTimelineScale('week')" class="px-2.5 py-1 bg-white text-slate-700 hover:bg-slate-50 transition">รายสัปดาห์</button>
@@ -760,40 +806,47 @@ th.su-sort-th[aria-sort="descending"] .su-sort-icon {
     </section>
 
     <!-- Main Split Workspace: Gantt Left + Linked 2D Floor Plan Right -->
-    <section id="schMainSplit" class="grid grid-cols-1 xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)] gap-3 items-start">
+    <section id="schMainSplit" class="grid grid-cols-1 xl:grid-cols-[minmax(0,1.38fr)_minmax(380px,1fr)] gap-2.5 items-stretch flex-1 min-w-0">
       <!-- Left: Revit Modeling Timeline -->
-      <div class="su-soft-card overflow-hidden min-w-0 flex flex-col">
-        <div class="px-3 py-2 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+      <div id="ganttPanel" class="su-soft-card overflow-hidden min-w-0 flex flex-col xl:h-[calc(100dvh-228px)] xl:min-h-[540px]">
+        <div class="px-3 py-2 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <h2 id="ganttPanelTitle" class="text-xs sm:text-sm font-bold text-slate-900">ไทม์ไลน์ขึ้นโมเดล Revit</h2>
           <span class="text-[11px] text-slate-500">คลิกหมวดโซนหรือห้องเพื่อแก้กำหนดส่ง / เชื่อมตำแหน่งบนแปลน 2D</span>
         </div>
 
-        <div class="overflow-x-auto relative max-h-[540px] overflow-y-auto">
+        <div class="flex-1 min-h-0 overflow-auto relative max-h-[540px] xl:max-h-none">
           <div id="ganttTable" class="gantt-table"></div>
         </div>
 
         <!-- Inline Quick Edit / Batch Zone Bar -->
-        <div id="quickEditBar" class="px-3 py-2.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center gap-2.5"></div>
+        <div id="quickEditBar" class="px-3 py-2.5 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center gap-2.5 shrink-0"></div>
       </div>
 
       <!-- Right: Linked Real 2D Floor Plan -->
-      <div id="planPanel" class="su-soft-card overflow-hidden min-w-0 flex flex-col">
-        <div class="px-3 py-2 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2">
+      <div id="planPanel" class="su-soft-card overflow-hidden min-w-0 flex flex-col xl:h-[calc(100dvh-228px)] xl:min-h-[540px]">
+        <div class="px-3 py-2 border-b border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2 shrink-0">
           <h2 id="planPanelTitle" class="text-xs sm:text-sm font-bold text-slate-900">แปลน 2D เชื่อมแผนงาน</h2>
           <div class="flex items-center gap-2">
             <label class="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 cursor-pointer whitespace-nowrap"><input id="schShowPlanArea" type="checkbox" checked onchange="toggleSchedulePlanArea(this.checked)"> แสดง ตร.ม.</label>
             <span class="text-[11px] text-slate-500">คลิกกรอบห้องเพื่อกระโดดไปแถวแผนงาน</span>
           </div>
         </div>
-        <div class="p-2.5 bg-slate-100">
+        <div id="planViewport" class="sch-plan-viewport flex-1 min-h-[380px] xl:min-h-0 p-2.5 overflow-auto flex relative">
           <div id="planStage" class="plan-stage">
             <img id="planImageEl" alt="Floor plan" class="hidden block w-full h-full object-contain pointer-events-none select-none" />
             <div id="planOverlayLayer" class="absolute inset-0"></div>
             <div id="planLoadingHint" class="hidden absolute top-2 right-2 px-2 py-1 rounded bg-white/90 border border-slate-200 text-[10.5px] font-semibold text-slate-700 shadow-sm">กำลังโหลดรูปแปลน...</div>
           </div>
-          <div class="mt-2 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600">
+        </div>
+        <div id="planFooterBar" class="px-3 py-2 border-t border-slate-200 bg-slate-50 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-600 shrink-0">
+          <div class="flex flex-wrap items-center gap-2 min-w-0">
             <span>● สีจุดบนป้าย = สถานะงานปั้นโมเดล · เส้นแดง = วันนี้</span>
             <span id="planHintTxt" class="font-bold text-blue-700"></span>
+          </div>
+          <div class="inline-flex items-center gap-1 shrink-0">
+            <button type="button" onclick="stepSchedulePlanZoom(-0.15)" class="su-chip w-6 h-6 rounded-md font-bold inline-flex items-center justify-center text-xs" title="ซูมออก" aria-label="ซูมออก">−</button>
+            <button id="btnSchPlanFit" type="button" onclick="resetSchedulePlanZoom()" class="su-chip px-2 h-6 rounded-md text-[11px] font-semibold inline-flex items-center justify-center tabular-nums" title="พอดีกรอบ (100%)">Fit</button>
+            <button type="button" onclick="stepSchedulePlanZoom(0.15)" class="su-chip w-6 h-6 rounded-md font-bold inline-flex items-center justify-center text-xs" title="ซูมเข้า" aria-label="ซูมเข้า">+</button>
           </div>
         </div>
       </div>
@@ -1448,6 +1501,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       selectedZoneGroup: '',
       showPlan: true,
       showPlanArea: true,
+      planAspect: 4 / 3,
+      planZoom: 1,
       exportTab: 'xml',
       exportScope: 'building'
     };
@@ -2095,7 +2150,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
 
       const rows = [headHtml];
       const bgStep = (100 / Math.max(1, win.ticks.length)).toFixed(4) + '%';
-      const laneGridStyle = 'background-image:linear-gradient(to right, rgba(226,232,240,0.55) 1px, transparent 1px);background-size:' + bgStep + ' 100%;';
+      const laneGridStyle = 'background-image:linear-gradient(to right, var(--sch-lane-grid, rgba(226,232,240,0.55)) 1px, transparent 1px);background-size:' + bgStep + ' 100%;';
 
       orderedKeys.forEach(zKey => {
         const list = grouped[zKey];
@@ -2358,6 +2413,36 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       }
     }
 
+    function fitSchedulePlanStage() {
+      const vp = document.getElementById('planViewport');
+      const stageEl = document.getElementById('planStage');
+      const fitBtn = document.getElementById('btnSchPlanFit');
+      if (fitBtn) fitBtn.textContent = state.planZoom === 1 ? 'Fit' : (Math.round(state.planZoom * 100) + '%');
+      if (!vp || !stageEl || vp.clientWidth <= 0 || vp.clientHeight <= 0) return;
+      const vw = Math.max(180, vp.clientWidth - 20);
+      const vh = Math.max(180, vp.clientHeight - 20);
+      const aspect = (state.planAspect && state.planAspect > 0) ? state.planAspect : (4 / 3);
+      let baseW = vw;
+      let baseH = vw / aspect;
+      if (baseH > vh) {
+        baseH = vh;
+        baseW = vh * aspect;
+      }
+      stageEl.style.aspectRatio = '';
+      stageEl.style.width = Math.max(160, Math.round(baseW * state.planZoom)) + 'px';
+      stageEl.style.height = Math.max(120, Math.round(baseH * state.planZoom)) + 'px';
+    }
+
+    function stepSchedulePlanZoom(delta) {
+      state.planZoom = Math.max(0.75, Math.min(2.5, Math.round((state.planZoom + delta) * 100) / 100));
+      fitSchedulePlanStage();
+    }
+
+    function resetSchedulePlanZoom() {
+      state.planZoom = 1;
+      fitSchedulePlanStage();
+    }
+
     function renderLinkedPlan(filteredEntries) {
       if (!state.showPlan) return;
       const selEnt = findEntryByRoomId(state.selectedRoomId);
@@ -2376,7 +2461,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       if (!activeFloor) {
         if (titleEl) titleEl.textContent = 'แปลน 2D เชื่อมแผนงาน';
         if (imgEl) imgEl.classList.add('hidden');
-        stageEl.style.aspectRatio = '4 / 3';
+        state.planAspect = 4 / 3;
+        fitSchedulePlanStage();
         layer.innerHTML = '<div class="h-full flex items-center justify-center text-xs text-slate-400">ยังไม่มีข้อมูลชั้น</div>';
         return;
       }
@@ -2387,15 +2473,18 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
         if (imgEl.src !== activeFloor.imageData) {
           imgEl.onload = () => {
             if (imgEl.naturalWidth && imgEl.naturalHeight) {
-              stageEl.style.aspectRatio = imgEl.naturalWidth + ' / ' + imgEl.naturalHeight;
+              state.planAspect = imgEl.naturalWidth / imgEl.naturalHeight;
+              fitSchedulePlanStage();
             }
           };
           imgEl.src = activeFloor.imageData;
+        } else if (imgEl.complete && imgEl.naturalWidth && imgEl.naturalHeight) {
+          state.planAspect = imgEl.naturalWidth / imgEl.naturalHeight;
         }
         imgEl.classList.remove('hidden');
       } else {
         imgEl.classList.add('hidden');
-        stageEl.style.aspectRatio = '4 / 3';
+        state.planAspect = 4 / 3;
         if (activeFloor.driveFileId) ensureFloorImageLoaded(activeFloor);
       }
 
@@ -2445,6 +2534,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
           hintEl.textContent = '';
         }
       }
+      fitSchedulePlanStage();
     }
 
     function toggleSchedulePlanArea(checked) {
@@ -2506,10 +2596,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       const btn = document.getElementById('btnTogglePlan');
       if (panel) panel.classList.toggle('hidden', !state.showPlan);
       if (split) {
-        split.classList.toggle('xl:grid-cols-[minmax(0,1.55fr)_minmax(340px,1fr)]', state.showPlan);
+        split.classList.toggle('xl:grid-cols-[minmax(0,1.38fr)_minmax(380px,1fr)]', state.showPlan);
       }
-      if (btn) btn.textContent = state.showPlan ? '🗺 ซ่อนแปลน 2D' : '🗺 แสดงแปลน 2D';
-      if (state.showPlan) renderLinkedPlan(getFilteredEntries());
+      if (btn) btn.textContent = state.showPlan ? 'ซ่อนแปลน 2D' : 'แสดงแปลน 2D';
+      if (state.showPlan) {
+        renderLinkedPlan(getFilteredEntries());
+        requestAnimationFrame(fitSchedulePlanStage);
+      }
     }
 
     async function promptAutoSchedule() {
@@ -2978,6 +3071,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
         passInput.addEventListener('keydown', e => {
           if (e.key === 'Enter') { e.preventDefault(); submitPasscodeModal(); }
         });
+      }
+
+      window.addEventListener('resize', fitSchedulePlanStage);
+      const vpEl = document.getElementById('planViewport');
+      if (vpEl && typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(() => fitSchedulePlanStage());
+        ro.observe(vpEl);
       }
     }
 

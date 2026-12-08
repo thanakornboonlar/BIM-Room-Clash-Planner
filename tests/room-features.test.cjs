@@ -529,3 +529,16 @@ test('deselectRoom clears selectedRoomId and Escape handlers unselect rooms in w
     assert.equal(m[1].includes('`'),false,'page_viewer.html must not contain backticks');
   }
 });
+
+test('page_schedule uses full-width edge-to-edge split layout, equal panel heights, dark gantt rows, and plan zoom controls',()=>{
+  const schHtml=fs.readFileSync('page_schedule.html','utf8');
+  assert.equal(schHtml.includes('max-w-[1640px]'),false);
+  assert.equal(schHtml.includes('items-stretch'),true);
+  assert.equal(schHtml.includes('xl:grid-cols-[minmax(0,1.38fr)_minmax(380px,1fr)]'),true);
+  for(const token of ['id="ganttPanel"','id="planViewport"','id="planFooterBar"','id="btnSchPlanFit"','[data-theme="dark"] .gantt-row-room']){
+    assert.equal(schHtml.includes(token),true,'missing '+token);
+  }
+  for(const m of schHtml.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)){
+    assert.equal(m[1].includes('`'),false,'page_schedule.html must not contain backticks inside <script>');
+  }
+});
