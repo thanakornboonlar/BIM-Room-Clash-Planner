@@ -844,7 +844,14 @@ th.su-sort-th[aria-sort="descending"] .su-sort-icon {
             <button id="btnToolsMenu" type="button" onclick="toggleHeaderMenu('menuToolsDropdown', event)" class="px-2.5 py-1 rounded-md bg-white border border-slate-300 hover:bg-slate-100 text-slate-700 text-xs font-medium transition whitespace-nowrap">
               เครื่องมือ ▾
             </button>
-            <div id="menuToolsDropdown" class="header-dd-menu hidden absolute right-0 top-full mt-1.5 w-60 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 z-50 flex-col gap-0.5 text-xs">
+            <div id="menuToolsDropdown" class="header-dd-menu hidden absolute right-0 top-full mt-1.5 w-64 bg-white border border-slate-200 rounded-xl shadow-xl p-1.5 z-50 flex-col gap-0.5 text-xs">
+              <div class="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">สเกล &amp; พื้นที่</div>
+              <button id="btnPlanScale" type="button" onclick="closeAllHeaderMenus(); startScaleTool()" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 font-medium flex items-center gap-2">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></svg>
+                <span>ตั้งสเกลแปลน</span>
+              </button>
+              <div id="scaleStatus" class="px-2.5 py-1 text-[11px] text-slate-500 font-medium tabular-nums"></div>
+              <div class="my-1 border-t border-slate-100"></div>
               <div class="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-slate-400">การแสดงผล</div>
               <button id="btnToggleHighlights" type="button" onclick="closeAllHeaderMenus(); toggleHighlightVisibility()" class="w-full text-left px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 font-medium">
                 ซ่อนกรอบสี
@@ -852,6 +859,10 @@ th.su-sort-th[aria-sort="descending"] .su-sort-icon {
               <label class="w-full px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 font-medium cursor-pointer flex items-center justify-between gap-2">
                 <span>แสดงป้ายโซน [A] บนแปลน</span>
                 <input id="chkShowZoneBadge" type="checkbox" checked onchange="toggleShowZonePrefix(this.checked)" class="rounded border-slate-300" />
+              </label>
+              <label class="w-full px-2.5 py-1.5 rounded-lg hover:bg-slate-100 text-slate-800 font-medium cursor-pointer flex items-center justify-between gap-2">
+                <span>แสดง ตร.ม. บนแปลน</span>
+                <input id="showRoomArea" type="checkbox" onchange="toggleShowRoomArea(this.checked)" class="rounded border-slate-300" />
               </label>
             </div>
           </div>
@@ -933,11 +944,6 @@ th.su-sort-th[aria-sort="descending"] .su-sort-icon {
             </button>
           </div>
 
-          <div class="flex flex-wrap items-center gap-2 px-3 py-1.5 border-b text-xs min-w-0 bg-slate-50/70">
-            <button id="btnPlanScale" type="button" class="feature-button" onclick="startScaleTool()">📏 ตั้งสเกลแปลน</button>
-            <span id="scaleStatus" class="text-slate-600 font-medium"></span>
-            <label class="inline-flex items-center gap-1 text-slate-700 cursor-pointer"><input id="showRoomArea" type="checkbox" onchange="toggleShowRoomArea(this.checked)"> แสดง ตร.ม. บนแปลน</label>
-          </div>
           <div id="scaleTools" hidden class="relative z-30 border-b px-3 py-2 bg-indigo-50">
             <div class="flex flex-wrap items-center gap-2 text-xs">
               <span id="scaleHint" role="status" class="font-semibold text-indigo-900"></span>

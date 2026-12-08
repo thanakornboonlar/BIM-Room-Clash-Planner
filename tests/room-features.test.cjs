@@ -440,6 +440,13 @@ test('tools menu removes sort buttons, table headers support sorting without mut
   const indexHtml=fs.readFileSync('index.html','utf8');
   assert.equal(indexHtml.includes('btnAutoSortRooms'),false);
   assert.equal(indexHtml.includes('btnAutoSortByZone'),false);
+  const toolsStart=indexHtml.indexOf('id="menuToolsDropdown"');
+  const toolsEnd=indexHtml.indexOf('id="btnToggleInspector"');
+  const toolsMenuSlice=indexHtml.slice(toolsStart,toolsEnd);
+  for(const id of ['btnPlanScale','scaleStatus','showRoomArea']){
+    assert.equal(toolsMenuSlice.includes('id="'+id+'"'),true,id+' must live inside menuToolsDropdown');
+    assert.equal(indexHtml.split('id="'+id+'"').length-1,1,id+' must exist exactly once in index.html');
+  }
   assert.equal(indexHtml.includes('id="roomTableHead"'),true);
   for(const key of ['zone','code','name','area','grid','phase','status']){
     assert.equal(indexHtml.includes('data-sort-key="'+key+'"'),true);
