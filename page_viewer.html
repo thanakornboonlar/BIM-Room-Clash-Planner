@@ -48,6 +48,13 @@
   --su-shadow-hover: 0 14px 34px rgba(79, 140, 255, 0.16);
   --su-skel-a: #e2e8f0;
   --su-skel-b: #f8fafc;
+  --su-hover: rgba(15, 23, 42, 0.05);
+  --su-hover-strong: rgba(15, 23, 42, 0.09);
+  --su-hover-accent: #eef4ff;
+  --su-hover-accent-text: #1d4ed8;
+  --su-hover-text: #0f172a;
+  --su-active-text: #1d4ed8;
+  --su-row-selected: rgba(79, 140, 255, 0.10);
 }
 
 [data-theme="dark"] {
@@ -76,6 +83,13 @@
   --su-shadow-hover: 0 16px 36px rgba(0, 0, 0, 0.50);
   --su-skel-a: #334155;
   --su-skel-b: #475569;
+  --su-hover: rgba(255, 255, 255, 0.08);
+  --su-hover-strong: rgba(255, 255, 255, 0.13);
+  --su-hover-accent: rgba(91, 151, 255, 0.18);
+  --su-hover-accent-text: #ffffff;
+  --su-hover-text: #ffffff;
+  --su-active-text: #93c5fd;
+  --su-row-selected: rgba(91, 151, 255, 0.16);
 }
 
 .su-page-body {
@@ -170,8 +184,9 @@
   cursor: pointer;
 }
 .su-chip:hover:not(:disabled) {
+  background-color: var(--su-hover-accent);
   border-color: var(--su-primary);
-  color: var(--su-primary);
+  color: var(--su-hover-accent-text);
 }
 .su-chip:disabled {
   opacity: 0.45;
@@ -291,6 +306,65 @@
 [data-theme="dark"] .su-page-body .text-slate-400 {
   color: var(--su-muted) !important;
 }
+/* Hybrid Dark Mode Hover & State Layers */
+[data-theme="dark"] .su-page-body .hover\:bg-slate-50:hover,
+[data-theme="dark"] .su-page-body .hover\:bg-slate-100:hover {
+  background-color: var(--su-hover) !important;
+}
+[data-theme="dark"] .su-page-body button.hover\:bg-slate-50:hover:not(:disabled),
+[data-theme="dark"] .su-page-body button.hover\:bg-slate-100:hover:not(:disabled),
+[data-theme="dark"] .su-page-body label.hover\:bg-slate-50:hover,
+[data-theme="dark"] .su-page-body label.hover\:bg-slate-100:hover,
+[data-theme="dark"] .su-page-body a.hover\:bg-slate-50:hover,
+[data-theme="dark"] .su-page-body a.hover\:bg-slate-100:hover {
+  color: var(--su-hover-text) !important;
+}
+[data-theme="dark"] .su-page-body .hover\:bg-slate-200:hover {
+  background-color: var(--su-hover-strong) !important;
+  color: var(--su-hover-text) !important;
+}
+[data-theme="dark"] .su-page-body .bg-slate-100\/90 {
+  background-color: var(--su-row-selected) !important;
+}
+.su-page-body .header-dd-menu button.hover\:bg-slate-100:hover:not(:disabled),
+.su-page-body .header-dd-menu button.hover\:bg-slate-50:hover:not(:disabled),
+.su-page-body .header-dd-menu label.hover\:bg-slate-100:hover,
+.su-page-body .header-dd-menu label.hover\:bg-slate-50:hover {
+  background-color: var(--su-hover-accent) !important;
+  color: var(--su-hover-accent-text) !important;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+[data-theme="dark"] .su-page-body .hover\:text-slate-700:hover,
+[data-theme="dark"] .su-page-body .hover\:text-slate-900:hover {
+  color: var(--su-hover-text) !important;
+}
+[data-theme="dark"] .su-page-body .hover\:border-slate-200:hover,
+[data-theme="dark"] .su-page-body .hover\:border-slate-300:hover {
+  border-color: rgba(255, 255, 255, 0.22) !important;
+}
+[data-theme="dark"] .su-page-body .hover\:bg-rose-50:hover,
+[data-theme="dark"] .su-page-body .hover\:bg-rose-100:hover {
+  background-color: rgba(244, 63, 94, 0.20) !important;
+  color: #fda4af !important;
+}
+[data-theme="dark"] .su-page-body .hover\:bg-emerald-50:hover,
+[data-theme="dark"] .su-page-body .hover\:bg-emerald-100:hover {
+  background-color: rgba(16, 185, 129, 0.20) !important;
+  color: #6ee7b7 !important;
+}
+[data-theme="dark"] .su-page-body .hover\:bg-amber-100:hover {
+  background-color: rgba(245, 158, 11, 0.22) !important;
+  color: #fde68a !important;
+}
+[data-theme="dark"] .su-page-body .hover\:bg-blue-50:hover {
+  background-color: var(--su-hover-accent) !important;
+  color: #93c5fd !important;
+}
+[data-theme="dark"] .su-page-body .hover\:bg-indigo-100:hover,
+[data-theme="dark"] .su-page-body .hover\:bg-violet-100:hover {
+  background-color: rgba(129, 140, 248, 0.22) !important;
+  color: #c7d2fe !important;
+}
 [data-theme="dark"] .su-page-body input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
 [data-theme="dark"] .su-page-body select,
 [data-theme="dark"] .su-page-body textarea {
@@ -333,7 +407,56 @@
   border-color: var(--su-border) !important;
   color: var(--su-text) !important;
 }
+
+/* Sortable Table Headers */
+th.su-sort-th {
+  transition: background-color 150ms ease, color 150ms ease;
+}
+th.su-sort-th:hover {
+  background-color: var(--su-hover-accent) !important;
+  color: var(--su-hover-accent-text) !important;
+}
+th.su-sort-th[aria-sort="ascending"],
+th.su-sort-th[aria-sort="descending"] {
+  color: var(--su-active-text) !important;
+}
+.su-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.su-sort-btn:focus-visible {
+  outline: 2px solid var(--su-primary);
+  outline-offset: 2px;
+}
+.su-sort-icon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  opacity: 0.45;
+  transition: opacity 150ms ease;
+}
+th.su-sort-th:hover .su-sort-icon,
+th.su-sort-th[aria-sort="ascending"] .su-sort-icon,
+th.su-sort-th[aria-sort="descending"] .su-sort-icon {
+  opacity: 1;
+}
+
 @media print {
+  .su-sort-icon {
+    display: none !important;
+  }
   [data-theme="dark"] .su-page-body,
   .su-page-body {
     background-color: #ffffff !important;
@@ -625,13 +748,13 @@
       </div>
       <div id="viewerTableWrap" class="hidden overflow-x-auto">
         <table class="w-full text-left border-collapse text-xs">
-          <thead>
+          <thead id="viewerTableHead">
             <tr class="bg-slate-50 border-b border-slate-200 text-slate-500">
-              <th class="py-2 px-3">Zone</th>
-              <th class="py-2 px-3">รหัส</th>
-              <th class="py-2 px-3">ชื่อห้อง</th>
-              <th class="py-2 px-3">แนวเสา</th>
-              <th class="py-2 px-3">สถานะ</th>
+              <th class="py-2 px-3 su-sort-th" data-sort-key="zone" aria-sort="none"><button type="button" class="su-sort-btn" onclick="toggleViewerTableSort('zone')"><span>Zone</span><span class="su-sort-icon" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4.5L6 2l2.5 2.5M3.5 7.5L6 10l2.5-2.5"/></svg></span></button></th>
+              <th class="py-2 px-3 su-sort-th" data-sort-key="code" aria-sort="none"><button type="button" class="su-sort-btn" onclick="toggleViewerTableSort('code')"><span>รหัส</span><span class="su-sort-icon" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4.5L6 2l2.5 2.5M3.5 7.5L6 10l2.5-2.5"/></svg></span></button></th>
+              <th class="py-2 px-3 su-sort-th" data-sort-key="name" aria-sort="none"><button type="button" class="su-sort-btn" onclick="toggleViewerTableSort('name')"><span>ชื่อห้อง</span><span class="su-sort-icon" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4.5L6 2l2.5 2.5M3.5 7.5L6 10l2.5-2.5"/></svg></span></button></th>
+              <th class="py-2 px-3 su-sort-th" data-sort-key="grid" aria-sort="none"><button type="button" class="su-sort-btn" onclick="toggleViewerTableSort('grid')"><span>แนวเสา</span><span class="su-sort-icon" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4.5L6 2l2.5 2.5M3.5 7.5L6 10l2.5-2.5"/></svg></span></button></th>
+              <th class="py-2 px-3 su-sort-th" data-sort-key="status" aria-sort="none"><button type="button" class="su-sort-btn" onclick="toggleViewerTableSort('status')"><span>สถานะ</span><span class="su-sort-icon" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4.5L6 2l2.5 2.5M3.5 7.5L6 10l2.5-2.5"/></svg></span></button></th>
               <th class="py-2 px-3">เช็กลิสต์</th>
             </tr>
           </thead>
@@ -1760,13 +1883,82 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       ].join('\n');
     }
 
+    let viewerTableSort = { key: null, dir: 'asc' };
+    const VIEWER_STATUS_RANK = { 'Pending': 0, 'In Progress': 1, 'Cleared': 2, 'Hold': 3 };
+    const VIEWER_SORT_SVG = {
+      none: '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4.5L6 2l2.5 2.5M3.5 7.5L6 10l2.5-2.5"/></svg>',
+      asc: '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5L6 4.5l3 3"/></svg>',
+      desc: '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5L6 7.5l3-3"/></svg>'
+    };
+
+    function toggleViewerTableSort(key) {
+      if (viewerTableSort.key !== key) {
+        viewerTableSort = { key: key, dir: 'asc' };
+      } else if (viewerTableSort.dir === 'asc') {
+        viewerTableSort = { key: key, dir: 'desc' };
+      } else {
+        viewerTableSort = { key: null, dir: 'asc' };
+      }
+      renderRoomTable();
+    }
+
+    function updateViewerSortHeaders() {
+      const headEl = document.getElementById('viewerTableHead');
+      if (!headEl) return;
+      headEl.querySelectorAll('th[data-sort-key]').forEach(th => {
+        const k = th.getAttribute('data-sort-key');
+        const active = viewerTableSort && viewerTableSort.key === k;
+        th.setAttribute('aria-sort', active ? (viewerTableSort.dir === 'desc' ? 'descending' : 'ascending') : 'none');
+        const iconEl = th.querySelector('.su-sort-icon');
+        if (iconEl) iconEl.innerHTML = active ? VIEWER_SORT_SVG[viewerTableSort.dir === 'desc' ? 'desc' : 'asc'] : VIEWER_SORT_SVG.none;
+      });
+    }
+
+    function sortViewerRows(rows) {
+      const items = Array.isArray(rows) ? rows.slice() : [];
+      if (!viewerTableSort || !viewerTableSort.key) return items;
+      const key = viewerTableSort.key;
+      const sign = viewerTableSort.dir === 'desc' ? -1 : 1;
+      const decorated = items.map((r, idx) => ({ r: r, idx: idx }));
+      decorated.sort((aWrap, bWrap) => {
+        const ra = aWrap.r;
+        const rb = bWrap.r;
+        let va = null;
+        let vb = null;
+        if (key === 'status') {
+          const sa = (ra && ra.status) || 'Pending';
+          const sb = (rb && rb.status) || 'Pending';
+          va = Object.prototype.hasOwnProperty.call(VIEWER_STATUS_RANK, sa) ? VIEWER_STATUS_RANK[sa] : 99;
+          vb = Object.prototype.hasOwnProperty.call(VIEWER_STATUS_RANK, sb) ? VIEWER_STATUS_RANK[sb] : 99;
+        } else {
+          const ta = ra && ra[key] != null ? String(ra[key]).trim() : '';
+          const tb = rb && rb[key] != null ? String(rb[key]).trim() : '';
+          va = ta ? ta : null;
+          vb = tb ? tb : null;
+        }
+        const aEmpty = va === null || va === undefined || va === '';
+        const bEmpty = vb === null || vb === undefined || vb === '';
+        if (aEmpty !== bEmpty) return aEmpty ? 1 : -1;
+        let cmp = 0;
+        if (!aEmpty && !bEmpty) {
+          cmp = key === 'status' ? (va - vb) : String(va).localeCompare(String(vb), 'th', { numeric: true, sensitivity: 'base' });
+        }
+        if (cmp !== 0) return cmp * sign;
+        const codeCmp = String((ra && ra.code) || '').localeCompare(String((rb && rb.code) || ''), 'th', { numeric: true, sensitivity: 'base' });
+        return codeCmp !== 0 ? codeCmp : (aWrap.idx - bWrap.idx);
+      });
+      return decorated.map(e => e.r);
+    }
+
     function renderRoomTable() {
       const floor = getActiveFloor();
       const tbody = document.getElementById('viewerTableBody');
       const stFilter = document.getElementById('tblStatusFilter').value;
-      const rows = (floor && floor.rooms ? floor.rooms : []).filter(r =>
+      updateViewerSortHeaders();
+      const filtered = (floor && floor.rooms ? floor.rooms : []).filter(r =>
         roomVisible(r) && (stFilter === 'ALL' || (r.status || 'Pending') === stFilter)
       );
+      const rows = sortViewerRows(filtered);
       if (rows.length === 0) {
         tbody.innerHTML = '<tr><td colspan="6" class="py-6 text-center text-slate-400">ไม่พบห้องตามเงื่อนไข</td></tr>';
         return;

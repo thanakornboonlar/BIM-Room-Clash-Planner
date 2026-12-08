@@ -31,6 +31,12 @@
 | `--su-warn` | `#F59E0B` (bg `#FFFBEB`) | `#FBBF24` (bg `rgba(245, 158, 11, 0.16)`) | Passcode lock, Unclear review state |
 | `--su-shadow-soft` | `8px 8px 20px rgba(148, 163, 184, 0.15), -8px -8px 20px rgba(255, 255, 255, 0.80)` | `8px 8px 20px rgba(0, 0, 0, 0.38), -4px -4px 14px rgba(255, 255, 255, 0.03)` | Dual-direction Soft UI Evolution shadow |
 | `--su-shadow-hover` | `0 12px 32px rgba(79, 140, 255, 0.15)` | `0 14px 36px rgba(0, 0, 0, 0.50)` | Soft card hover elevation (`200–300ms`) |
+| `--su-hover` | `rgba(15, 23, 42, 0.05)` | `rgba(255, 255, 255, 0.08)` | Neutral button/row hover surface |
+| `--su-hover-strong` | `rgba(15, 23, 42, 0.09)` | `rgba(255, 255, 255, 0.13)` | Stronger neutral hover surface (`slate-200`) |
+| `--su-hover-accent` | `#EEF4FF` | `rgba(91, 151, 255, 0.18)` | Dropdown/popover & sortable header hover tint |
+| `--su-hover-accent-text` | `#1D4ED8` | `#FFFFFF` | Foreground color on `--su-hover-accent` |
+| `--su-active-text` | `#1D4ED8` | `#93C5FD` | Active sortable column header foreground |
+| `--su-row-selected` | `rgba(79, 140, 255, 0.10)` | `rgba(91, 151, 255, 0.16)` | Selected table row highlight |
 
 ### 2. Core Component Classes (`tools/ui-theme.css`)
 
@@ -40,6 +46,7 @@
 - **`.su-input`**: Clean rounded inputs (`12px` radius) with visible focus halo (`0 0 0 4px rgba(79, 140, 255, 0.14)`).
 - **`.su-ai-context-card`**: Minimal-chrome AI insight container with left semantic border (`border-left: 3px solid var(--su-ai)`), confidence badge, and inline feedback controls.
 - **`.su-ai-dots`**: 3-dot pulse indicator + staged progress copy during AI plan detection instead of static blocking spinners.
+- **`.su-sort-th` & `.su-sort-btn`**: Interactive table header cells using `aria-sort` (`none` / `ascending` / `descending`), inline SVG sort chevrons (`.su-sort-icon`), `--su-hover-accent` hover tint, and `--su-active-text` active indicator (`.su-sort-icon` hidden in `@media print`).
 
 ### 3. CAD Canvas & Print Safeguards
 

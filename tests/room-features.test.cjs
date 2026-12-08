@@ -435,3 +435,58 @@ test('undo/redo tracks per-floor polygon, vertex, scale, area, draft, drag, and 
   assert.equal(ctx.redoFloorChange(),true);
   assert.notEqual(vm.runInContext('floors[0].rooms[0].x',ctx),beforeDragX);
 });
+
+test('tools menu removes sort buttons, table headers support sorting without mutating rooms, and dark hover tokens sync cleanly',()=>{
+  const indexHtml=fs.readFileSync('index.html','utf8');
+  assert.equal(indexHtml.includes('btnAutoSortRooms'),false);
+  assert.equal(indexHtml.includes('btnAutoSortByZone'),false);
+  assert.equal(indexHtml.includes('id="roomTableHead"'),true);
+  for(const key of ['zone','code','name','area','grid','phase','status']){
+    assert.equal(indexHtml.includes('data-sort-key="'+key+'"'),true);
+  }
+
+  const themeCss=fs.readFileSync('tools/ui-theme.css','utf8');
+  for(const token of ['--su-hover','--su-hover-accent','--su-hover-accent-text','.su-sort-th']){
+    assert.equal(themeCss.includes(token),true);
+  }
+  for(const page of ['page_hub.html','index.html','page_viewer.html','page_report.html','page_schedule.html']){
+    const html=fs.readFileSync(page,'utf8');
+    assert.equal(html.includes('--su-hover-accent: rgba(91, 151, 255, 0.18)'),true);
+    assert.equal(html.includes('th.su-sort-th:hover'),true);
+  }
+
+  for(const page of ['page_viewer.html','page_report.html']){
+    const html=fs.readFileSync(page,'utf8');
+    for(const m of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)){
+      assert.equal(m[1].includes('`'),false,page+' must not contain backticks inside <script>');
+    }
+  }
+  const sortSlice=indexHtml.slice(indexHtml.indexOf('let tableSortState'),indexHtml.indexOf('function renderTable()'));
+  assert.equal(sortSlice.includes('`'),false,'new table sorting helper in index.html must not contain backticks');
+
+  const ctx=editorContext();
+  ctx.sampleRooms=[
+    {id:'a',code:'R10',name:'Pump Room',zone:'MEP',grid:'B1',phase:'P2',status:'Hold',x:0,y:0,w:10,h:10,area:{manualSqm:42.5}},
+    {id:'b',code:'R2',name:'Lobby',zone:'',grid:'A1',phase:'P1',status:'Cleared',x:0,y:0,w:10,h:10,area:{manualSqm:12}},
+    {id:'c',code:'R1',name:'Chiller',zone:'CORE',grid:'A2',phase:'P1',status:'Pending',x:0,y:0,w:10,h:10}
+  ];
+  const beforeOrder=ctx.sampleRooms.map(r=>r.id);
+
+  const byCodeAsc=vm.runInContext(`sortRoomListForTable(sampleRooms,{key:'code',dir:'asc'},null).map(r=>r.code)`,ctx);
+  assert.deepEqual(Array.from(byCodeAsc),['R1','R2','R10']);
+
+  const byZoneAsc=vm.runInContext(`sortRoomListForTable(sampleRooms,{key:'zone',dir:'asc'},null).map(r=>r.id)`,ctx);
+  assert.deepEqual(Array.from(byZoneAsc),['c','a','b']);
+  const byZoneDesc=vm.runInContext(`sortRoomListForTable(sampleRooms,{key:'zone',dir:'desc'},null).map(r=>r.id)`,ctx);
+  assert.deepEqual(Array.from(byZoneDesc),['a','c','b']);
+
+  const byAreaAsc=vm.runInContext(`sortRoomListForTable(sampleRooms,{key:'area',dir:'asc'},null).map(r=>r.id)`,ctx);
+  assert.deepEqual(Array.from(byAreaAsc),['b','a','c']);
+  const byAreaDesc=vm.runInContext(`sortRoomListForTable(sampleRooms,{key:'area',dir:'desc'},null).map(r=>r.id)`,ctx);
+  assert.deepEqual(Array.from(byAreaDesc),['a','b','c']);
+
+  const byStatusAsc=vm.runInContext(`sortRoomListForTable(sampleRooms,{key:'status',dir:'asc'},null).map(r=>r.status)`,ctx);
+  assert.deepEqual(Array.from(byStatusAsc),['Pending','Cleared','Hold']);
+
+  assert.deepEqual(ctx.sampleRooms.map(r=>r.id),beforeOrder);
+});

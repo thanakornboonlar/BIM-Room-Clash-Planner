@@ -48,6 +48,13 @@
   --su-shadow-hover: 0 14px 34px rgba(79, 140, 255, 0.16);
   --su-skel-a: #e2e8f0;
   --su-skel-b: #f8fafc;
+  --su-hover: rgba(15, 23, 42, 0.05);
+  --su-hover-strong: rgba(15, 23, 42, 0.09);
+  --su-hover-accent: #eef4ff;
+  --su-hover-accent-text: #1d4ed8;
+  --su-hover-text: #0f172a;
+  --su-active-text: #1d4ed8;
+  --su-row-selected: rgba(79, 140, 255, 0.10);
 }
 
 [data-theme="dark"] {
@@ -76,6 +83,13 @@
   --su-shadow-hover: 0 16px 36px rgba(0, 0, 0, 0.50);
   --su-skel-a: #334155;
   --su-skel-b: #475569;
+  --su-hover: rgba(255, 255, 255, 0.08);
+  --su-hover-strong: rgba(255, 255, 255, 0.13);
+  --su-hover-accent: rgba(91, 151, 255, 0.18);
+  --su-hover-accent-text: #ffffff;
+  --su-hover-text: #ffffff;
+  --su-active-text: #93c5fd;
+  --su-row-selected: rgba(91, 151, 255, 0.16);
 }
 
 .su-page-body {
@@ -170,8 +184,9 @@
   cursor: pointer;
 }
 .su-chip:hover:not(:disabled) {
+  background-color: var(--su-hover-accent);
   border-color: var(--su-primary);
-  color: var(--su-primary);
+  color: var(--su-hover-accent-text);
 }
 .su-chip:disabled {
   opacity: 0.45;
@@ -291,6 +306,65 @@
 [data-theme="dark"] .su-page-body .text-slate-400 {
   color: var(--su-muted) !important;
 }
+/* Hybrid Dark Mode Hover & State Layers */
+[data-theme="dark"] .su-page-body .hover\:bg-slate-50:hover,
+[data-theme="dark"] .su-page-body .hover\:bg-slate-100:hover {
+  background-color: var(--su-hover) !important;
+}
+[data-theme="dark"] .su-page-body button.hover\:bg-slate-50:hover:not(:disabled),
+[data-theme="dark"] .su-page-body button.hover\:bg-slate-100:hover:not(:disabled),
+[data-theme="dark"] .su-page-body label.hover\:bg-slate-50:hover,
+[data-theme="dark"] .su-page-body label.hover\:bg-slate-100:hover,
+[data-theme="dark"] .su-page-body a.hover\:bg-slate-50:hover,
+[data-theme="dark"] .su-page-body a.hover\:bg-slate-100:hover {
+  color: var(--su-hover-text) !important;
+}
+[data-theme="dark"] .su-page-body .hover\:bg-slate-200:hover {
+  background-color: var(--su-hover-strong) !important;
+  color: var(--su-hover-text) !important;
+}
+[data-theme="dark"] .su-page-body .bg-slate-100\/90 {
+  background-color: var(--su-row-selected) !important;
+}
+.su-page-body .header-dd-menu button.hover\:bg-slate-100:hover:not(:disabled),
+.su-page-body .header-dd-menu button.hover\:bg-slate-50:hover:not(:disabled),
+.su-page-body .header-dd-menu label.hover\:bg-slate-100:hover,
+.su-page-body .header-dd-menu label.hover\:bg-slate-50:hover {
+  background-color: var(--su-hover-accent) !important;
+  color: var(--su-hover-accent-text) !important;
+  transition: background-color 150ms ease, color 150ms ease;
+}
+[data-theme="dark"] .su-page-body .hover\:text-slate-700:hover,
+[data-theme="dark"] .su-page-body .hover\:text-slate-900:hover {
+  color: var(--su-hover-text) !important;
+}
+[data-theme="dark"] .su-page-body .hover\:border-slate-200:hover,
+[data-theme="dark"] .su-page-body .hover\:border-slate-300:hover {
+  border-color: rgba(255, 255, 255, 0.22) !important;
+}
+[data-theme="dark"] .su-page-body .hover\:bg-rose-50:hover,
+[data-theme="dark"] .su-page-body .hover\:bg-rose-100:hover {
+  background-color: rgba(244, 63, 94, 0.20) !important;
+  color: #fda4af !important;
+}
+[data-theme="dark"] .su-page-body .hover\:bg-emerald-50:hover,
+[data-theme="dark"] .su-page-body .hover\:bg-emerald-100:hover {
+  background-color: rgba(16, 185, 129, 0.20) !important;
+  color: #6ee7b7 !important;
+}
+[data-theme="dark"] .su-page-body .hover\:bg-amber-100:hover {
+  background-color: rgba(245, 158, 11, 0.22) !important;
+  color: #fde68a !important;
+}
+[data-theme="dark"] .su-page-body .hover\:bg-blue-50:hover {
+  background-color: var(--su-hover-accent) !important;
+  color: #93c5fd !important;
+}
+[data-theme="dark"] .su-page-body .hover\:bg-indigo-100:hover,
+[data-theme="dark"] .su-page-body .hover\:bg-violet-100:hover {
+  background-color: rgba(129, 140, 248, 0.22) !important;
+  color: #c7d2fe !important;
+}
 [data-theme="dark"] .su-page-body input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
 [data-theme="dark"] .su-page-body select,
 [data-theme="dark"] .su-page-body textarea {
@@ -333,7 +407,56 @@
   border-color: var(--su-border) !important;
   color: var(--su-text) !important;
 }
+
+/* Sortable Table Headers */
+th.su-sort-th {
+  transition: background-color 150ms ease, color 150ms ease;
+}
+th.su-sort-th:hover {
+  background-color: var(--su-hover-accent) !important;
+  color: var(--su-hover-accent-text) !important;
+}
+th.su-sort-th[aria-sort="ascending"],
+th.su-sort-th[aria-sort="descending"] {
+  color: var(--su-active-text) !important;
+}
+.su-sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-transform: inherit;
+  letter-spacing: inherit;
+  text-align: left;
+  cursor: pointer;
+  border-radius: 6px;
+}
+.su-sort-btn:focus-visible {
+  outline: 2px solid var(--su-primary);
+  outline-offset: 2px;
+}
+.su-sort-icon {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  opacity: 0.45;
+  transition: opacity 150ms ease;
+}
+th.su-sort-th:hover .su-sort-icon,
+th.su-sort-th[aria-sort="ascending"] .su-sort-icon,
+th.su-sort-th[aria-sort="descending"] .su-sort-icon {
+  opacity: 1;
+}
+
 @media print {
+  .su-sort-icon {
+    display: none !important;
+  }
   [data-theme="dark"] .su-page-body,
   .su-page-body {
     background-color: #ffffff !important;
@@ -495,17 +618,17 @@
         <details id="reportAreaDetails" class="report-area-details px-3 py-2 text-xs bg-slate-50/60 border-b border-slate-100"><summary id="reportAreaTotal" class="cursor-pointer font-medium text-slate-700">พื้นที่รวมตามตัวกรอง</summary><div id="reportAreaZones" class="py-1 break-words text-slate-600"></div></details>
         <div class="overflow-x-auto">
           <table class="w-full text-left border-collapse text-xs">
-            <thead>
+            <thead id="repTableHead">
               <tr class="bg-slate-50 border-b border-slate-200 text-slate-600 text-[11px]">
-                <th class="py-2 px-3 whitespace-nowrap">อาคาร</th>
-                <th class="py-2 px-3 whitespace-nowrap">ชั้น</th>
-                <th class="py-2 px-3 whitespace-nowrap">Zone</th>
-                <th class="py-2 px-3 whitespace-nowrap">รหัส</th>
-                <th class="py-2 px-3">ชื่อห้อง</th>
-                <th class="py-2 px-3">ตร.ม.</th>
-                <th class="py-2 px-3 whitespace-nowrap">แนวเสา</th>
-                <th class="py-2 px-3 whitespace-nowrap">เฟสงาน</th>
-                <th class="py-2 px-3 whitespace-nowrap">สถานะ</th>
+                <th class="py-2 px-3 whitespace-nowrap su-sort-th" data-sort-key="buildingCode" aria-sort="none"><button type="button" class="su-sort-btn" onclick="toggleReportTableSort('buildingCode')"><span>อาคาร</span><span class="su-sort-icon" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4.5L6 2l2.5 2.5M3.5 7.5L6 10l2.5-2.5"/></svg></span></button></th>
+                <th class="py-2 px-3 whitespace-nowrap su-sort-th" data-sort-key="floorName" aria-sort="none"><button type="button" class="su-sort-btn" onclick="toggleReportTableSort('floorName')"><span>ชั้น</span><span class="su-sort-icon" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4.5L6 2l2.5 2.5M3.5 7.5L6 10l2.5-2.5"/></svg></span></button></th>
+                <th class="py-2 px-3 whitespace-nowrap su-sort-th" data-sort-key="zone" aria-sort="none"><button type="button" class="su-sort-btn" onclick="toggleReportTableSort('zone')"><span>Zone</span><span class="su-sort-icon" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4.5L6 2l2.5 2.5M3.5 7.5L6 10l2.5-2.5"/></svg></span></button></th>
+                <th class="py-2 px-3 whitespace-nowrap su-sort-th" data-sort-key="code" aria-sort="none"><button type="button" class="su-sort-btn" onclick="toggleReportTableSort('code')"><span>รหัส</span><span class="su-sort-icon" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4.5L6 2l2.5 2.5M3.5 7.5L6 10l2.5-2.5"/></svg></span></button></th>
+                <th class="py-2 px-3 su-sort-th" data-sort-key="name" aria-sort="none"><button type="button" class="su-sort-btn" onclick="toggleReportTableSort('name')"><span>ชื่อห้อง</span><span class="su-sort-icon" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4.5L6 2l2.5 2.5M3.5 7.5L6 10l2.5-2.5"/></svg></span></button></th>
+                <th class="py-2 px-3 su-sort-th" data-sort-key="area" aria-sort="none"><button type="button" class="su-sort-btn" onclick="toggleReportTableSort('area')"><span>ตร.ม.</span><span class="su-sort-icon" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4.5L6 2l2.5 2.5M3.5 7.5L6 10l2.5-2.5"/></svg></span></button></th>
+                <th class="py-2 px-3 whitespace-nowrap su-sort-th" data-sort-key="grid" aria-sort="none"><button type="button" class="su-sort-btn" onclick="toggleReportTableSort('grid')"><span>แนวเสา</span><span class="su-sort-icon" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4.5L6 2l2.5 2.5M3.5 7.5L6 10l2.5-2.5"/></svg></span></button></th>
+                <th class="py-2 px-3 whitespace-nowrap su-sort-th" data-sort-key="phase" aria-sort="none"><button type="button" class="su-sort-btn" onclick="toggleReportTableSort('phase')"><span>เฟสงาน</span><span class="su-sort-icon" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4.5L6 2l2.5 2.5M3.5 7.5L6 10l2.5-2.5"/></svg></span></button></th>
+                <th class="py-2 px-3 whitespace-nowrap su-sort-th" data-sort-key="status" aria-sort="none"><button type="button" class="su-sort-btn" onclick="toggleReportTableSort('status')"><span>สถานะ</span><span class="su-sort-icon" aria-hidden="true"><svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4.5L6 2l2.5 2.5M3.5 7.5L6 10l2.5-2.5"/></svg></span></button></th>
                 <th class="py-2 px-3">เช็กลิสต์</th>
               </tr>
             </thead>
@@ -1188,6 +1311,77 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       ].join('\n');
     }
 
+    let repTableSort = { key: null, dir: 'asc' };
+    const REP_STATUS_RANK = { 'Pending': 0, 'In Progress': 1, 'Cleared': 2, 'Hold': 3 };
+    const REP_SORT_SVG = {
+      none: '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 4.5L6 2l2.5 2.5M3.5 7.5L6 10l2.5-2.5"/></svg>',
+      asc: '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5L6 4.5l3 3"/></svg>',
+      desc: '<svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5L6 7.5l3-3"/></svg>'
+    };
+
+    function toggleReportTableSort(key) {
+      if (repTableSort.key !== key) {
+        repTableSort = { key: key, dir: 'asc' };
+      } else if (repTableSort.dir === 'asc') {
+        repTableSort = { key: key, dir: 'desc' };
+      } else {
+        repTableSort = { key: null, dir: 'asc' };
+      }
+      renderReport();
+    }
+
+    function updateReportSortHeaders() {
+      const headEl = document.getElementById('repTableHead');
+      if (!headEl) return;
+      headEl.querySelectorAll('th[data-sort-key]').forEach(th => {
+        const k = th.getAttribute('data-sort-key');
+        const active = repTableSort && repTableSort.key === k;
+        th.setAttribute('aria-sort', active ? (repTableSort.dir === 'desc' ? 'descending' : 'ascending') : 'none');
+        const iconEl = th.querySelector('.su-sort-icon');
+        if (iconEl) iconEl.innerHTML = active ? REP_SORT_SVG[repTableSort.dir === 'desc' ? 'desc' : 'asc'] : REP_SORT_SVG.none;
+      });
+    }
+
+    function sortReportRows(rows) {
+      const items = Array.isArray(rows) ? rows.slice() : [];
+      if (!repTableSort || !repTableSort.key) return items;
+      const key = repTableSort.key;
+      const sign = repTableSort.dir === 'desc' ? -1 : 1;
+      const decorated = items.map((r, idx) => ({ r: r, idx: idx }));
+
+      function getSortValue(r) {
+        if (!r) return null;
+        if (key === 'area') {
+          const m = RoomCore.roomMetrics(r, r.scale);
+          return (m && m.areaSqm !== null && m.areaSqm !== undefined) ? Number(m.areaSqm) : null;
+        }
+        if (key === 'status') {
+          const st = r.status || 'Pending';
+          return Object.prototype.hasOwnProperty.call(REP_STATUS_RANK, st) ? REP_STATUS_RANK[st] : 99;
+        }
+        const txt = r[key] != null ? String(r[key]).trim() : '';
+        return txt ? txt : null;
+      }
+
+      decorated.sort((aWrap, bWrap) => {
+        const va = getSortValue(aWrap.r);
+        const vb = getSortValue(bWrap.r);
+        const aEmpty = va === null || va === undefined || va === '';
+        const bEmpty = vb === null || vb === undefined || vb === '';
+        if (aEmpty !== bEmpty) return aEmpty ? 1 : -1;
+        let cmp = 0;
+        if (!aEmpty && !bEmpty) {
+          cmp = (key === 'area' || key === 'status')
+            ? (va - vb)
+            : String(va).localeCompare(String(vb), 'th', { numeric: true, sensitivity: 'base' });
+        }
+        if (cmp !== 0) return cmp * sign;
+        const codeCmp = String((aWrap.r && aWrap.r.code) || '').localeCompare(String((bWrap.r && bWrap.r.code) || ''), 'th', { numeric: true, sensitivity: 'base' });
+        return codeCmp !== 0 ? codeCmp : (aWrap.idx - bWrap.idx);
+      });
+      return decorated.map(e => e.r);
+    }
+
     function renderReport() {
       if (!activeProject) return;
       const bldFilter = document.getElementById('repBuildingFilter').value;
@@ -1283,6 +1477,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       });
 
       // Schedule Table
+      updateReportSortHeaders();
       document.getElementById('repRowCount').textContent = filtered.length + ' รายการ';
       const allBody = document.getElementById('repAllBody');
       if (filtered.length === 0) {
@@ -1291,7 +1486,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       }
 
       if (groupByMode === 'none') {
-        allBody.innerHTML = filtered.map(renderRoomRowHtml).join('');
+        allBody.innerHTML = sortReportRows(filtered).map(renderRoomRowHtml).join('');
       } else {
         const groups = {};
         filtered.forEach(r => {
@@ -1302,7 +1497,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
           groups[gk].push(r);
         });
         allBody.innerHTML = Object.keys(groups).map(gk => {
-          const list = groups[gk];
+          const list = sortReportRows(groups[gk]);
           const gs = calcStats(list);
           const groupHdr = '<tr class="bg-slate-100 border-y border-slate-200"><td colspan="10" class="py-1.5 px-3 font-bold text-slate-800 text-[11.5px]">' +
             escapeHtml(gk) + ' — <span class="text-emerald-700">' + gs.cleared + '/' + gs.total + ' Cleared (' + gs.pct + '%)</span></td></tr>';
