@@ -542,3 +542,65 @@ test('page_schedule uses full-width edge-to-edge split layout, equal panel heigh
     assert.equal(m[1].includes('`'),false,'page_schedule.html must not contain backticks inside <script>');
   }
 });
+
+test('multi-filter zone supports selecting multiple zones across Workspace, Viewer, Schedule, and Report with synced dark styles',()=>{
+  const ctx=editorContext(c=>{
+    c.document={
+      addEventListener(){},
+      querySelector(){return null;},
+      querySelectorAll(){return [];},
+      getElementById(){return null;}
+    };
+  });
+  vm.runInContext(`
+    floors=[{id:'fl1',name:'F1',rooms:[
+      {id:'r1',code:'R1',name:'Chiller',zone:'MEP - ห้องเครื่อง',x:10,y:10,w:10,h:10},
+      {id:'r2',code:'R2',name:'Toilet',zone:'WET - พื้นที่เปียก',x:20,y:10,w:10,h:10},
+      {id:'r3',code:'R3',name:'Office',zone:'OFF - สำนักงาน',x:30,y:10,w:10,h:10},
+      {id:'r4',code:'R4',name:'Unassigned',zone:'',x:40,y:10,w:10,h:10}
+    ]}];
+    activeFloorId='fl1';
+    renderZoneSummaryAndFilters=function(){};
+    renderOverlayBoxes=function(){};
+    renderTable=function(){};
+  `,ctx);
+
+  assert.equal(ctx.roomMatchesZoneFilter({zone:'MEP - ห้องเครื่อง'}),true);
+  ctx.toggleZoneFilter('MEP - ห้องเครื่อง');
+  assert.equal(ctx.roomMatchesZoneFilter({zone:'MEP - ห้องเครื่อง'}),true);
+  assert.equal(ctx.roomMatchesZoneFilter({zone:'WET - พื้นที่เปียก'}),false);
+
+  ctx.toggleZoneFilter('WET - พื้นที่เปียก');
+  assert.equal(ctx.roomMatchesZoneFilter({zone:'MEP - ห้องเครื่อง'}),true);
+  assert.equal(ctx.roomMatchesZoneFilter({zone:'WET - พื้นที่เปียก'}),true);
+  assert.equal(ctx.roomMatchesZoneFilter({zone:'OFF - สำนักงาน'}),false);
+
+  ctx.toggleZoneFilter('__UNASSIGNED__');
+  assert.equal(ctx.roomMatchesZoneFilter({zone:''}),true);
+  assert.equal(ctx.roomMatchesZoneFilter({zone:'OFF - สำนักงาน'}),false);
+
+  ctx.toggleZoneFilter('MEP - ห้องเครื่อง');
+  assert.equal(ctx.roomMatchesZoneFilter({zone:'MEP - ห้องเครื่อง'}),false);
+  assert.equal(ctx.roomMatchesZoneFilter({zone:'WET - พื้นที่เปียก'}),true);
+
+  ctx.clearZoneFilter(null,true);
+  assert.equal(vm.runInContext('selectedZoneFilters.length',ctx),0);
+  assert.equal(ctx.roomMatchesZoneFilter({zone:'OFF - สำนักงาน'}),true);
+
+  for(const page of ['page_hub.html','index.html','page_viewer.html','page_report.html','page_schedule.html']){
+    const html=fs.readFileSync(page,'utf8');
+    assert.equal(html.includes('.su-zone-card-active'),true,page+' must include synced .su-zone-card-active CSS');
+  }
+  const viewerHtml=fs.readFileSync('page_viewer.html','utf8');
+  const schHtml=fs.readFileSync('page_schedule.html','utf8');
+  const repHtml=fs.readFileSync('page_report.html','utf8');
+  assert.equal(viewerHtml.includes('toggleViewerZone'),true);
+  assert.equal(schHtml.includes('zoneKeys: []'),true);
+  assert.equal(repHtml.includes('activeZoneFilters'),true);
+
+  for(const [name,html] of [['page_viewer.html',viewerHtml],['page_schedule.html',schHtml],['page_report.html',repHtml]]){
+    for(const m of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)){
+      assert.equal(m[1].includes('`'),false,name+' must not contain backticks inside <script>');
+    }
+  }
+});

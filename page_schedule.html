@@ -453,6 +453,55 @@ th.su-sort-th[aria-sort="descending"] .su-sort-icon {
   opacity: 1;
 }
 
+/* Multi-Filter Zone Active Cards & Checkboxes */
+.su-page-body .su-zone-card-active {
+  background-color: #eef4ff !important;
+  border-color: #2563eb !important;
+  box-shadow: 0 0 0 1px #2563eb;
+}
+[data-theme="dark"] .su-page-body .su-zone-card-active,
+[data-theme="dark"] .su-page-body #zonePopoverWrap .bg-blue-50,
+[data-theme="dark"] .su-page-body #viewerZonePopover .bg-blue-50 {
+  background-color: rgba(91, 151, 255, 0.22) !important;
+  border-color: #5b97ff !important;
+  box-shadow: 0 0 0 1px #5b97ff;
+  color: #ffffff !important;
+}
+.su-zone-check {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+[data-theme="dark"] .su-zone-check {
+  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.06);
+}
+.su-zone-check.is-checked {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+[data-theme="dark"] .su-zone-check.is-checked {
+  background: #5b97ff;
+  border-color: #5b97ff;
+  color: #ffffff;
+}
+[data-theme="dark"] .su-page-body #btnZoneFilterClear,
+[data-theme="dark"] .su-page-body #btnViewerZoneClear,
+[data-theme="dark"] .su-page-body #btnZoneClearInPopover,
+[data-theme="dark"] .su-page-body #btnViewerZoneClearInPopover {
+  background-color: rgba(244, 63, 94, 0.16) !important;
+  border-color: rgba(251, 113, 133, 0.38) !important;
+  color: #fda4af !important;
+}
+
 @media print {
   .su-sort-icon {
     display: none !important;
@@ -1491,7 +1540,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
 
     const state = {
       floorId: 'ALL',
-      zoneKey: 'ALL',
+      zoneKeys: [],
       assignee: 'ALL',
       status: 'ALL',
       search: '',
@@ -1836,7 +1885,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
         const fl = ent.floor;
         if (state.floorId !== 'ALL' && fl.id !== state.floorId) return false;
         const zKey = getZoneKeyForRoom(rm);
-        if (state.zoneKey !== 'ALL' && zKey !== state.zoneKey) return false;
+        if (Array.isArray(state.zoneKeys) && state.zoneKeys.length > 0 && state.zoneKeys.indexOf(zKey) === -1) return false;
         const assignee = getEffectiveAssignee(rm);
         if (state.assignee === '__UNASSIGNED__') {
           if (assignee) return false;
@@ -1955,23 +2004,30 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       });
 
       const chips = ['<button type="button" data-zchip="ALL" class="px-2 py-0.5 rounded-md border text-[11px] font-semibold transition ' +
-        (state.zoneKey === 'ALL' ? 'bg-slate-900 border-slate-900 text-white' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100') +
+        (state.zoneKeys.length === 0 ? 'bg-slate-900 border-slate-900 text-white' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100') +
         '">ทุกหมวด (' + all.length + ')</button>'];
 
       presentKeys.forEach(k => {
         const col = getZoneColor(k);
-        const active = state.zoneKey === k;
+        const active = state.zoneKeys.indexOf(k) !== -1;
         const cnt = all.filter(e => getZoneKeyForRoom(e.room) === k).length;
         const label = k === 'UNASSIGNED' ? 'ยังไม่ระบุ' : k;
         chips.push(
-          '<button type="button" data-zchip="' + escapeHtml(k) + '" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-semibold transition ' +
-          (active ? 'bg-slate-900 border-slate-900 text-white' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100') +
+          '<button type="button" data-zchip="' + escapeHtml(k) + '" aria-pressed="' + (active ? 'true' : 'false') + '" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border text-[11px] font-semibold transition ' +
+          (active ? 'bg-blue-600 border-blue-600 text-white' : 'bg-slate-50 border-slate-200 text-slate-700 hover:bg-slate-100') +
           '">' +
-          '<span class="w-1.5 h-1.5 rounded-full shrink-0" style="background-color:' + col + ';"></span>' +
+          '<span class="w-1.5 h-1.5 rounded-full shrink-0" style="background-color:' + (active ? '#ffffff' : col) + ';"></span>' +
           '<span>' + escapeHtml(label) + ' (' + cnt + ')</span>' +
           '</button>'
         );
       });
+      if (state.zoneKeys.length > 0) {
+        chips.push(
+          '<button type="button" data-zchip="ALL" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-md border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-semibold transition">' +
+          '✕ ล้าง (' + state.zoneKeys.length + ')' +
+          '</button>'
+        );
+      }
       wrap.innerHTML = chips.join('');
     }
 
@@ -3045,7 +3101,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
 
       document.getElementById('schZoneChips').addEventListener('click', e => {
         const b = e.target.closest('[data-zchip]');
-        if (b) { state.zoneKey = b.dataset.zchip; renderAll(); }
+        if (!b) return;
+        const zk = b.dataset.zchip;
+        if (!zk || zk === 'ALL') {
+          state.zoneKeys = [];
+        } else {
+          const idx = state.zoneKeys.indexOf(zk);
+          if (idx === -1) state.zoneKeys.push(zk);
+          else state.zoneKeys.splice(idx, 1);
+        }
+        renderAll();
       });
 
       document.getElementById('ganttTable').addEventListener('click', e => {

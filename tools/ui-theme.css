@@ -430,6 +430,55 @@ th.su-sort-th[aria-sort="descending"] .su-sort-icon {
   opacity: 1;
 }
 
+/* Multi-Filter Zone Active Cards & Checkboxes */
+.su-page-body .su-zone-card-active {
+  background-color: #eef4ff !important;
+  border-color: #2563eb !important;
+  box-shadow: 0 0 0 1px #2563eb;
+}
+[data-theme="dark"] .su-page-body .su-zone-card-active,
+[data-theme="dark"] .su-page-body #zonePopoverWrap .bg-blue-50,
+[data-theme="dark"] .su-page-body #viewerZonePopover .bg-blue-50 {
+  background-color: rgba(91, 151, 255, 0.22) !important;
+  border-color: #5b97ff !important;
+  box-shadow: 0 0 0 1px #5b97ff;
+  color: #ffffff !important;
+}
+.su-zone-check {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+[data-theme="dark"] .su-zone-check {
+  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.06);
+}
+.su-zone-check.is-checked {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+[data-theme="dark"] .su-zone-check.is-checked {
+  background: #5b97ff;
+  border-color: #5b97ff;
+  color: #ffffff;
+}
+[data-theme="dark"] .su-page-body #btnZoneFilterClear,
+[data-theme="dark"] .su-page-body #btnViewerZoneClear,
+[data-theme="dark"] .su-page-body #btnZoneClearInPopover,
+[data-theme="dark"] .su-page-body #btnViewerZoneClearInPopover {
+  background-color: rgba(244, 63, 94, 0.16) !important;
+  border-color: rgba(251, 113, 133, 0.38) !important;
+  color: #fda4af !important;
+}
+
 @media print {
   .su-sort-icon {
     display: none !important;

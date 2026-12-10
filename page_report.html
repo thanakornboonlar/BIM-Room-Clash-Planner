@@ -453,6 +453,55 @@ th.su-sort-th[aria-sort="descending"] .su-sort-icon {
   opacity: 1;
 }
 
+/* Multi-Filter Zone Active Cards & Checkboxes */
+.su-page-body .su-zone-card-active {
+  background-color: #eef4ff !important;
+  border-color: #2563eb !important;
+  box-shadow: 0 0 0 1px #2563eb;
+}
+[data-theme="dark"] .su-page-body .su-zone-card-active,
+[data-theme="dark"] .su-page-body #zonePopoverWrap .bg-blue-50,
+[data-theme="dark"] .su-page-body #viewerZonePopover .bg-blue-50 {
+  background-color: rgba(91, 151, 255, 0.22) !important;
+  border-color: #5b97ff !important;
+  box-shadow: 0 0 0 1px #5b97ff;
+  color: #ffffff !important;
+}
+.su-zone-check {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+[data-theme="dark"] .su-zone-check {
+  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.06);
+}
+.su-zone-check.is-checked {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+[data-theme="dark"] .su-zone-check.is-checked {
+  background: #5b97ff;
+  border-color: #5b97ff;
+  color: #ffffff;
+}
+[data-theme="dark"] .su-page-body #btnZoneFilterClear,
+[data-theme="dark"] .su-page-body #btnViewerZoneClear,
+[data-theme="dark"] .su-page-body #btnZoneClearInPopover,
+[data-theme="dark"] .su-page-body #btnViewerZoneClearInPopover {
+  background-color: rgba(244, 63, 94, 0.16) !important;
+  border-color: rgba(251, 113, 133, 0.38) !important;
+  color: #fda4af !important;
+}
+
 @media print {
   .su-sort-icon {
     display: none !important;
@@ -1028,7 +1077,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
     let catalogProjects = [];
     let activeProject = null;
     let projectRows = [];
-    let activeZoneFilter = 'ALL';
+    let activeZoneFilters = [];
+    const REP_ZONE_CHECK_SVG = '<svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.5L5 9l4.5-6"/></svg>';
     let showAllZones = false;
     let groupByMode = 'floor';
 
@@ -1126,7 +1176,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       const q = (document.getElementById('repSearchInput').value || '').trim().toLowerCase();
       return getFloorScopedRows().filter(r => {
         const zk = String(r.zone || '').trim() || 'ยังไม่ระบุ Zone';
-        if (activeZoneFilter !== 'ALL' && zk !== activeZoneFilter) return false;
+        if (activeZoneFilters.length > 0 && activeZoneFilters.indexOf(zk) === -1) return false;
         if (stFilter !== 'ALL' && (r.status || 'Pending') !== stFilter) return false;
         if (q) {
           const hay = ((r.code || '') + ' ' + (r.name || '') + ' ' + zk + ' ' + (r.grid || '') + ' ' + (r.checklist || '') + ' ' + RoomCore.summary(r)).toLowerCase();
@@ -1151,13 +1201,13 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
     }
 
     function onBuildingFilterChange() {
-      activeZoneFilter = 'ALL';
+      activeZoneFilters = [];
       populateFloorFilterOptions();
       renderReport();
     }
 
     function onFloorFilterChange() {
-      activeZoneFilter = 'ALL';
+      activeZoneFilters = [];
       renderReport();
     }
 
@@ -1167,7 +1217,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       document.getElementById('repFloorFilter').value = 'ALL';
       document.getElementById('repStatusFilter').value = 'ALL';
       document.getElementById('repSearchInput').value = '';
-      activeZoneFilter = 'ALL';
+      activeZoneFilters = [];
       renderReport();
     }
 
@@ -1273,16 +1323,19 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
         const zoneAreaHtml = zoneMeasured > 0
           ? ('<div class="text-[10.5px] font-medium text-indigo-700 tabular-nums">📐 ' + zoneSqm.toFixed(2) + ' ตร.ม. (' + zoneMeasured + '/' + zs.total + ')</div>')
           : '';
-        const isAct = activeZoneFilter === zk;
+        const isAct = activeZoneFilters.indexOf(zk) !== -1;
         const overflowHide = (!showAllZones && idx >= ZONE_VISIBLE_LIMIT && !isAct) ? ' zone-overflow-hidden' : '';
         const actCls = isAct
-          ? 'border-slate-900 bg-slate-100 ring-1 ring-slate-900'
+          ? 'su-zone-card-active'
           : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50';
         const holdDot = zs.hold > 0 ? '<span class="text-rose-600 font-bold ml-1">· H:' + zs.hold + '</span>' : '';
         return [
-          '<button type="button" data-zone="' + escapeHtml(zk) + '" class="text-left border rounded-lg px-2.5 py-2 flex flex-col gap-1.5 min-w-0 transition ' + actCls + overflowHide + '">',
+          '<button type="button" data-zone="' + escapeHtml(zk) + '" aria-pressed="' + (isAct ? 'true' : 'false') + '" class="text-left border rounded-lg px-2.5 py-2 flex flex-col gap-1.5 min-w-0 transition ' + actCls + overflowHide + '">',
           '  <div class="flex items-center justify-between gap-1.5 w-full text-[11.5px] font-bold">',
-          '    <span class="truncate text-slate-800" title="' + escapeHtml(zk) + '">' + escapeHtml(zk) + '</span>',
+          '    <span class="inline-flex items-center gap-1.5 min-w-0">',
+          '      <span class="su-zone-check ' + (isAct ? 'is-checked' : '') + '">' + (isAct ? REP_ZONE_CHECK_SVG : '') + '</span>',
+          '      <span class="truncate text-slate-800" title="' + escapeHtml(zk) + '">' + escapeHtml(zk) + '</span>',
+          '    </span>',
           '    <span class="text-[11px] text-slate-600 tabular-nums shrink-0">' + zs.cleared + '/' + zs.total + ' (' + zs.pct + '%)' + holdDot + '</span>',
           '  </div>',
           zoneAreaHtml,
@@ -1455,12 +1508,15 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       }
 
       // Filter Reset & Active Chip
-      const hasAnyFilter = bldFilter !== 'ALL' || flFilter !== 'ALL' || activeZoneFilter !== 'ALL' || stFilter !== 'ALL' || q !== '';
+      const hasAnyFilter = bldFilter !== 'ALL' || flFilter !== 'ALL' || activeZoneFilters.length > 0 || stFilter !== 'ALL' || q !== '';
       document.getElementById('btnResetFilters').classList.toggle('hidden', !hasAnyFilter);
 
       const chipEl = document.getElementById('repActiveFilterChip');
-      if (activeZoneFilter !== 'ALL') {
-        chipEl.textContent = 'โซน: ' + activeZoneFilter;
+      if (activeZoneFilters.length === 1) {
+        chipEl.textContent = 'โซน: ' + activeZoneFilters[0];
+        chipEl.classList.remove('hidden');
+      } else if (activeZoneFilters.length > 1) {
+        chipEl.textContent = 'โซน: เลือก ' + activeZoneFilters.length + ' โซน';
         chipEl.classList.remove('hidden');
       } else {
         chipEl.classList.add('hidden');
@@ -1533,7 +1589,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
 
     async function loadProjectReport(projectId) {
       document.getElementById('repLoadStatus').textContent = 'กำลังดึงข้อมูลรายงาน...';
-      activeZoneFilter = 'ALL';
+      activeZoneFilters = [];
       try {
         const res = await runGas('exportProjectRooms', projectId);
         const catProj = catalogProjects.find(p => p.id === projectId) || {};
@@ -1604,7 +1660,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
         const fl = btn.dataset.floor;
         const flSel = document.getElementById('repFloorFilter');
         flSel.value = (flSel.value === fl) ? 'ALL' : fl;
-        activeZoneFilter = 'ALL';
+        activeZoneFilters = [];
         renderReport();
       });
 
@@ -1612,7 +1668,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
         const btn = e.target.closest('[data-zone]');
         if (!btn) return;
         const z = btn.dataset.zone;
-        activeZoneFilter = (activeZoneFilter === z) ? 'ALL' : z;
+        const idx = activeZoneFilters.indexOf(z);
+        if (idx === -1) activeZoneFilters.push(z);
+        else activeZoneFilters.splice(idx, 1);
         renderReport();
       });
 

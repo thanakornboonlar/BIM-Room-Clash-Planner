@@ -453,6 +453,55 @@ th.su-sort-th[aria-sort="descending"] .su-sort-icon {
   opacity: 1;
 }
 
+/* Multi-Filter Zone Active Cards & Checkboxes */
+.su-page-body .su-zone-card-active {
+  background-color: #eef4ff !important;
+  border-color: #2563eb !important;
+  box-shadow: 0 0 0 1px #2563eb;
+}
+[data-theme="dark"] .su-page-body .su-zone-card-active,
+[data-theme="dark"] .su-page-body #zonePopoverWrap .bg-blue-50,
+[data-theme="dark"] .su-page-body #viewerZonePopover .bg-blue-50 {
+  background-color: rgba(91, 151, 255, 0.22) !important;
+  border-color: #5b97ff !important;
+  box-shadow: 0 0 0 1px #5b97ff;
+  color: #ffffff !important;
+}
+.su-zone-check {
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  border: 1.5px solid #cbd5e1;
+  background: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+[data-theme="dark"] .su-zone-check {
+  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.06);
+}
+.su-zone-check.is-checked {
+  background: #2563eb;
+  border-color: #2563eb;
+  color: #ffffff;
+}
+[data-theme="dark"] .su-zone-check.is-checked {
+  background: #5b97ff;
+  border-color: #5b97ff;
+  color: #ffffff;
+}
+[data-theme="dark"] .su-page-body #btnZoneFilterClear,
+[data-theme="dark"] .su-page-body #btnViewerZoneClear,
+[data-theme="dark"] .su-page-body #btnZoneClearInPopover,
+[data-theme="dark"] .su-page-body #btnViewerZoneClearInPopover {
+  background-color: rgba(244, 63, 94, 0.16) !important;
+  border-color: rgba(251, 113, 133, 0.38) !important;
+  color: #fda4af !important;
+}
+
 @media print {
   .su-sort-icon {
     display: none !important;
@@ -816,6 +865,12 @@ th.su-sort-th[aria-sort="descending"] .su-sort-icon {
                   <input id="zonePopoverSearch" type="text" placeholder="พิมพ์ค้นหาโซน เช่น MEP, สำนักงาน..." autocomplete="off" class="w-full pl-8 pr-7 py-1.5 text-xs bg-slate-50 focus:bg-white border border-slate-300 rounded-lg outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500" />
                   <button id="btnZoneSearchClear" type="button" class="hidden absolute right-1.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 text-xs px-1" title="ล้างคำค้น">✕</button>
                 </div>
+                <button id="btnZoneSelectVisible" type="button" onclick="toggleSelectVisibleZones(event)" class="px-2 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-medium whitespace-nowrap">
+                  เลือกทั้งหมด
+                </button>
+                <button id="btnZoneClearInPopover" type="button" onclick="clearZoneFilter(event, false)" class="hidden px-2 py-1.5 rounded-lg border border-rose-200 bg-rose-50 hover:bg-rose-100 text-rose-600 text-xs font-medium whitespace-nowrap">
+                  ล้างที่เลือก
+                </button>
                 <button type="button" onclick="toggleZonePopover(false)" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-600 hover:text-slate-900 text-xs font-medium whitespace-nowrap">
                   ปิด (Esc)
                 </button>
@@ -3425,7 +3480,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
     let floors = createDefaultFloors();
     let activeFloorId = floors[0].id;
     let selectedRoomId = floors[0].rooms[0] ? String(floors[0].rooms[0].id) : null;
-    let activeZoneFilter = 'ALL';
+    let selectedZoneFilters = [];
     let showZonePrefixOnCanvas = true;
     let zonePopoverOpen = false;
     let zonePopoverGroupTab = 'ALL';
@@ -4528,7 +4583,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
         const wantedFloor = targetFloorId && floors.find(f => String(f.id) === String(targetFloorId));
         if (typeof clearAllFloorHistory === 'function') clearAllFloorHistory();
         activeFloorId = wantedFloor ? wantedFloor.id : floors[0].id;
-        activeZoneFilter = 'ALL';
+        selectedZoneFilters = [];
         zonePopoverOpen = false;
         zonePopoverGroupTab = 'ALL';
         zonePopoverSearchQuery = '';
@@ -4610,21 +4665,116 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       return { zones, hasUnassigned };
     }
 
-    function roomMatchesZoneFilter(room) {
-      if (activeZoneFilter === 'ALL') return true;
-      const z = String((room && room.zone) || '').trim();
-      if (activeZoneFilter === '__UNASSIGNED__') return !z;
-      if (activeZoneFilter.indexOf('__GROUP__:') === 0) {
-        return getZoneGroupName(z) === activeZoneFilter.slice(10);
+    const ZONE_CHECK_SVG = '<svg width="10" height="10" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 6.5L5 9l4.5-6"/></svg>';
+
+    function getZoneShortLabel(zoneKey) {
+      if (zoneKey === '__UNASSIGNED__') return 'ไม่มีโซน';
+      if (typeof getShortZoneBadge === 'function') {
+        const b = getShortZoneBadge(zoneKey);
+        if (b) return b;
       }
-      return z === activeZoneFilter;
+      return String(zoneKey || '').trim();
+    }
+
+    function formatZoneSelectionSummary(keys) {
+      if (!Array.isArray(keys) || keys.length === 0) return 'ทั้งหมด';
+      if (keys.length === 1) return keys[0] === '__UNASSIGNED__' ? 'ยังไม่ระบุ Zone' : keys[0];
+      const shorts = [];
+      keys.forEach(k => {
+        const s = getZoneShortLabel(k);
+        if (s && shorts.indexOf(s) === -1) shorts.push(s);
+      });
+      return 'เลือก ' + keys.length + ' โซน (' + shorts.slice(0, 3).join(', ') + (shorts.length > 3 ? '…' : '') + ')';
+    }
+
+    function getVisibleZoneFilterKeys() {
+      const floor = getActiveFloor();
+      const { zones, hasUnassigned } = getFloorDistinctZones(floor);
+      const keys = zones.slice();
+      if (hasUnassigned) keys.push('__UNASSIGNED__');
+      const distinctGroups = new Set(zones.map(z => getZoneGroupName(z)).filter(Boolean));
+      const useGrouping = distinctGroups.size >= 2 && distinctGroups.size < keys.length;
+      const q = String(zonePopoverSearchQuery || '').trim().toLowerCase();
+      return keys.filter(k => {
+        const title = k === '__UNASSIGNED__' ? 'ยังไม่ระบุ Zone' : k;
+        const grp = k === '__UNASSIGNED__' ? '' : getZoneGroupName(k);
+        if (useGrouping && zonePopoverGroupTab !== 'ALL' && grp !== zonePopoverGroupTab) return false;
+        if (q && title.toLowerCase().indexOf(q) === -1) return false;
+        return true;
+      });
+    }
+
+    function roomMatchesZoneFilter(room) {
+      if (!Array.isArray(selectedZoneFilters) || selectedZoneFilters.length === 0) return true;
+      const z = String((room && room.zone) || '').trim();
+      if (!z) return selectedZoneFilters.indexOf('__UNASSIGNED__') !== -1;
+      return selectedZoneFilters.indexOf(z) !== -1;
+    }
+
+    function toggleZoneFilter(zoneKey) {
+      if (!zoneKey) return;
+      const idx = selectedZoneFilters.indexOf(zoneKey);
+      if (idx === -1) selectedZoneFilters.push(zoneKey);
+      else selectedZoneFilters.splice(idx, 1);
+      renderZoneSummaryAndFilters();
+      renderOverlayBoxes();
+      renderTable();
+    }
+
+    function toggleZoneGroupFilter(groupKey) {
+      if (!groupKey || groupKey === 'ALL') {
+        zonePopoverGroupTab = 'ALL';
+        renderZoneSummaryAndFilters();
+        return;
+      }
+      zonePopoverGroupTab = groupKey;
+      const floor = getActiveFloor();
+      const { zones } = getFloorDistinctZones(floor);
+      const groupKeys = zones.filter(z => getZoneGroupName(z) === groupKey);
+      const allSelected = groupKeys.length > 0 && groupKeys.every(k => selectedZoneFilters.indexOf(k) !== -1);
+      if (allSelected) {
+        selectedZoneFilters = selectedZoneFilters.filter(k => groupKeys.indexOf(k) === -1);
+      } else {
+        groupKeys.forEach(k => {
+          if (selectedZoneFilters.indexOf(k) === -1) selectedZoneFilters.push(k);
+        });
+      }
+      renderZoneSummaryAndFilters();
+      renderOverlayBoxes();
+      renderTable();
+    }
+
+    function toggleSelectVisibleZones(ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      const visibleKeys = getVisibleZoneFilterKeys();
+      if (!visibleKeys.length) return;
+      const allSelected = visibleKeys.every(k => selectedZoneFilters.indexOf(k) !== -1);
+      if (allSelected) {
+        selectedZoneFilters = selectedZoneFilters.filter(k => visibleKeys.indexOf(k) === -1);
+      } else {
+        visibleKeys.forEach(k => {
+          if (selectedZoneFilters.indexOf(k) === -1) selectedZoneFilters.push(k);
+        });
+      }
+      renderZoneSummaryAndFilters();
+      renderOverlayBoxes();
+      renderTable();
     }
 
     function setZoneFilter(zoneVal, closePopover) {
-      activeZoneFilter = zoneVal || 'ALL';
+      if (zoneVal === '__MULTI__') return;
+      if (!zoneVal || zoneVal === 'ALL') {
+        selectedZoneFilters = [];
+      } else if (zoneVal.indexOf('__GROUP__:') === 0) {
+        const gKey = zoneVal.slice(10);
+        const { zones } = getFloorDistinctZones(getActiveFloor());
+        selectedZoneFilters = zones.filter(z => getZoneGroupName(z) === gKey);
+      } else {
+        selectedZoneFilters = [zoneVal];
+      }
       const shouldClose = closePopover === undefined ? true : Boolean(closePopover);
       if (shouldClose) zonePopoverOpen = false;
-      if (activeZoneFilter === 'ALL') {
+      if (selectedZoneFilters.length === 0) {
         zonePopoverGroupTab = 'ALL';
       }
       renderZoneSummaryAndFilters();
@@ -4632,13 +4782,19 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       renderTable();
     }
 
-    function clearZoneFilter(ev) {
+    function clearZoneFilter(ev, closePopover) {
       if (ev && ev.stopPropagation) ev.stopPropagation();
-      zonePopoverGroupTab = 'ALL';
-      zonePopoverSearchQuery = '';
-      const inp = document.getElementById('zonePopoverSearch');
-      if (inp) inp.value = '';
-      setZoneFilter('ALL', true);
+      selectedZoneFilters = [];
+      if (closePopover !== false) {
+        zonePopoverGroupTab = 'ALL';
+        zonePopoverSearchQuery = '';
+        const inp = document.getElementById('zonePopoverSearch');
+        if (inp) inp.value = '';
+        zonePopoverOpen = false;
+      }
+      renderZoneSummaryAndFilters();
+      renderOverlayBoxes();
+      renderTable();
     }
 
     function toggleShowZonePrefix(checked) {
@@ -4715,16 +4871,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
         }
       });
 
-      if (activeZoneFilter !== 'ALL') {
-        if (activeZoneFilter === '__UNASSIGNED__') {
-          if (!hasUnassigned) activeZoneFilter = 'ALL';
-        } else if (activeZoneFilter.indexOf('__GROUP__:') === 0) {
-          const gKey = activeZoneFilter.slice(10);
-          if (!groupSeen[gKey]) activeZoneFilter = 'ALL';
-        } else if (zones.indexOf(activeZoneFilter) === -1) {
-          activeZoneFilter = 'ALL';
-        }
-      }
+      selectedZoneFilters = selectedZoneFilters.filter(k =>
+        k === '__UNASSIGNED__' ? hasUnassigned : zones.indexOf(k) !== -1
+      );
       if (zonePopoverGroupTab !== 'ALL' && !groupSeen[zonePopoverGroupTab]) {
         zonePopoverGroupTab = 'ALL';
       }
@@ -4807,10 +4956,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
         const clearBtn = document.getElementById('btnZoneFilterClear');
 
         if (trigBtn && trigDot && trigLabel && trigRatio) {
-          const isFiltered = activeZoneFilter !== 'ALL';
+          const isFiltered = selectedZoneFilters.length > 0;
           trigBtn.className = isFiltered
-            ? 'shrink-0 px-2.5 py-1 rounded-md border border-slate-900 bg-slate-900 text-white text-[11px] font-semibold transition flex items-center gap-1.5 max-w-[260px]'
-            : 'shrink-0 px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-[11px] font-semibold transition flex items-center gap-1.5 max-w-[260px]';
+            ? 'shrink-0 px-2.5 py-1 rounded-md border border-slate-900 bg-slate-900 text-white text-[11px] font-semibold transition flex items-center gap-1.5 max-w-[280px]'
+            : 'shrink-0 px-2.5 py-1 rounded-md border border-slate-300 bg-white hover:bg-slate-50 text-slate-800 text-[11px] font-semibold transition flex items-center gap-1.5 max-w-[280px]';
           trigRatio.className = isFiltered
             ? 'tabular-nums text-[10.5px] px-1.5 py-0.5 rounded-full bg-white/20 text-white'
             : 'tabular-nums text-[10.5px] px-1.5 py-0.5 rounded-full bg-slate-100 text-slate-600';
@@ -4819,25 +4968,28 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
             trigDot.style.backgroundColor = '#0f172a';
             trigLabel.textContent = 'โซน: ทั้งหมด (' + zoneItems.length + ')';
             trigRatio.textContent = totalCleared + '/' + rooms.length;
-          } else if (activeZoneFilter === '__UNASSIGNED__') {
-            trigDot.style.backgroundColor = '#64748b';
-            trigLabel.textContent = 'โซน: ยังไม่ระบุ Zone';
-            trigRatio.textContent = visibleCleared + '/' + visibleRooms.length;
-          } else if (activeZoneFilter.indexOf('__GROUP__:') === 0) {
-            const gKey = activeZoneFilter.slice(10);
-            const gObj = groupMap[gKey];
-            trigDot.style.backgroundColor = (gObj && gObj.accent) || '#38bdf8';
-            trigLabel.textContent = 'กลุ่ม: ' + gKey;
+          } else if (selectedZoneFilters.length === 1) {
+            const oneKey = selectedZoneFilters[0];
+            if (oneKey === '__UNASSIGNED__') {
+              trigDot.style.backgroundColor = '#64748b';
+              trigLabel.textContent = 'โซน: ยังไม่ระบุ Zone';
+            } else {
+              const zObj = zoneItems.find(z => z.key === oneKey);
+              trigDot.style.backgroundColor = (zObj && zObj.accent) || '#38bdf8';
+              trigLabel.textContent = oneKey;
+            }
             trigRatio.textContent = visibleCleared + '/' + visibleRooms.length;
           } else {
-            const zObj = zoneItems.find(z => z.key === activeZoneFilter);
-            trigDot.style.backgroundColor = (zObj && zObj.accent) || '#38bdf8';
-            trigLabel.textContent = activeZoneFilter;
+            trigDot.style.backgroundColor = '#5b97ff';
+            trigLabel.textContent = formatZoneSelectionSummary(selectedZoneFilters);
             trigRatio.textContent = visibleCleared + '/' + visibleRooms.length;
           }
         }
         if (clearBtn) {
-          clearBtn.classList.toggle('hidden', activeZoneFilter === 'ALL');
+          clearBtn.classList.toggle('hidden', selectedZoneFilters.length === 0);
+          clearBtn.textContent = selectedZoneFilters.length > 1
+            ? ('✕ ล้างกรอง (' + selectedZoneFilters.length + ')')
+            : '✕ ล้างกรอง';
         }
 
         if (popoverWrap) {
@@ -4848,6 +5000,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
             if (searchClearBtn) {
               searchClearBtn.classList.toggle('hidden', !zonePopoverSearchQuery);
             }
+            const popClearBtn = document.getElementById('btnZoneClearInPopover');
+            if (popClearBtn) {
+              popClearBtn.classList.toggle('hidden', selectedZoneFilters.length === 0);
+            }
 
             const groupTabsEl = document.getElementById('zonePopoverGroupTabs');
             const useGrouping = groupItems.length >= 2 && groupItems.length < zoneItems.length;
@@ -4855,7 +5011,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
               if (useGrouping) {
                 groupTabsEl.classList.remove('hidden');
                 groupTabsEl.classList.add('flex');
-                const allTabActive = activeZoneFilter === 'ALL' && zonePopoverGroupTab === 'ALL';
+                const allTabActive = selectedZoneFilters.length === 0 && zonePopoverGroupTab === 'ALL';
                 const tabBtns = [
                   '<button type="button" data-zone-group="ALL" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-semibold transition ' + (allTabActive ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700') + '">' +
                   '  <span>ทั้งหมด</span>' +
@@ -4863,12 +5019,14 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
                   '</button>'
                 ];
                 groupItems.forEach(g => {
-                  const isGrpActive = (activeZoneFilter === '__GROUP__:' + g.key) || zonePopoverGroupTab === g.key;
+                  const gKeys = zones.filter(z => getZoneGroupName(z) === g.key);
+                  const selInGrp = gKeys.filter(k => selectedZoneFilters.indexOf(k) !== -1).length;
+                  const isGrpActive = zonePopoverGroupTab === g.key || (gKeys.length > 0 && selInGrp === gKeys.length);
                   tabBtns.push(
-                    '<button type="button" data-zone-group="' + escapeHtml(g.key) + '" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-semibold transition ' + (isGrpActive ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700') + '" title="คลิกเพื่อกรองทั้ง ' + escapeHtml(g.key) + ' (' + g.total + ' ห้อง) ทันที">' +
+                    '<button type="button" data-zone-group="' + escapeHtml(g.key) + '" class="inline-flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-semibold transition ' + (isGrpActive ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700') + '" title="คลิกเพื่อเลือก/ยกเลิกทั้ง ' + escapeHtml(g.key) + ' (' + g.total + ' ห้อง)">' +
                     '  <span class="w-1.5 h-1.5 rounded-full shrink-0" style="background-color:' + g.accent + ';"></span>' +
                     '  <span>' + escapeHtml(g.key) + '</span>' +
-                    '  <span class="text-[10px] px-1 rounded-full tabular-nums ' + (isGrpActive ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700') + '">' + g.total + '</span>' +
+                    '  <span class="text-[10px] px-1 rounded-full tabular-nums ' + (isGrpActive ? 'bg-white/20 text-white' : 'bg-slate-200 text-slate-700') + '">' + (selInGrp > 0 && selInGrp < gKeys.length ? (selInGrp + '/' + gKeys.length) : g.total) + '</span>' +
                     '</button>'
                   );
                 });
@@ -4891,22 +5049,29 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
               return true;
             });
 
+            const selectVisBtn = document.getElementById('btnZoneSelectVisible');
+            if (selectVisBtn) {
+              const allVisSelected = filteredZoneItems.length > 0 && filteredZoneItems.every(c => selectedZoneFilters.indexOf(c.key) !== -1);
+              selectVisBtn.textContent = allVisSelected ? 'ยกเลิกที่แสดง' : 'เลือกทั้งหมด';
+            }
+
             const popGrid = document.getElementById('zonePopoverGrid');
             if (popGrid) {
               if (filteredZoneItems.length === 0) {
                 popGrid.innerHTML = '<div class="col-span-full py-5 text-center text-xs text-slate-500">ไม่พบโซนที่ตรงกับ "' + escapeHtml(zonePopoverSearchQuery) + '"</div>';
               } else {
                 popGrid.innerHTML = filteredZoneItems.map(c => {
-                  const isSel = activeZoneFilter === c.key;
+                  const isSel = selectedZoneFilters.indexOf(c.key) !== -1;
                   const cls = isSel
-                    ? 'border-blue-600 bg-blue-50 ring-1 ring-blue-600'
+                    ? 'su-zone-card-active'
                     : 'border-slate-200 bg-white hover:bg-slate-50 hover:border-slate-300';
                   const holdBadge = c.hold > 0
                     ? '<span class="px-1 rounded bg-rose-50 text-rose-600 text-[10px] font-bold">!' + c.hold + '</span>'
                     : '';
                   return [
-                    '<button type="button" data-zone-filter="' + escapeHtml(c.key) + '" class="relative text-left px-2 py-1.5 rounded-lg border transition flex items-center justify-between gap-2 overflow-hidden min-w-0 ' + cls + '" title="' + escapeHtml(c.title) + ': ' + c.cleared + '/' + c.total + ' Cleared">',
+                    '<button type="button" data-zone-filter="' + escapeHtml(c.key) + '" aria-pressed="' + (isSel ? 'true' : 'false') + '" class="relative text-left px-2 py-1.5 rounded-lg border transition flex items-center justify-between gap-2 overflow-hidden min-w-0 ' + cls + '" title="' + escapeHtml(c.title) + ': ' + c.cleared + '/' + c.total + ' Cleared">',
                     '  <span class="flex items-center gap-1.5 min-w-0 flex-1">',
+                    '    <span class="su-zone-check ' + (isSel ? 'is-checked' : '') + '">' + (isSel ? ZONE_CHECK_SVG : '') + '</span>',
                     '    <span class="w-2 h-2 rounded-full shrink-0" style="background-color:' + c.accent + ';"></span>',
                     '    <span class="text-[11.5px] font-semibold text-slate-800 truncate">' + escapeHtml(c.title) + '</span>',
                     '  </span>',
@@ -4926,14 +5091,10 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
 
             const footEl = document.getElementById('zonePopoverFoot');
             if (footEl) {
-              if (activeZoneFilter.indexOf('__GROUP__:') === 0) {
-                footEl.textContent = '✓ กรองทั้งกลุ่ม ' + activeZoneFilter.slice(10) + ' แล้ว (' + visibleRooms.length + '/' + rooms.length + ' ห้อง) — คลิกโซนย่อยเพื่อเจาะจงเพิ่ม';
-              } else if (activeZoneFilter === '__UNASSIGNED__') {
-                footEl.textContent = '✓ กรองเฉพาะยังไม่ระบุ Zone (' + visibleRooms.length + '/' + rooms.length + ' ห้อง)';
-              } else if (activeZoneFilter !== 'ALL') {
-                footEl.textContent = '✓ กรองเฉพาะ ' + activeZoneFilter + ' (' + visibleRooms.length + '/' + rooms.length + ' ห้อง)';
+              if (selectedZoneFilters.length > 0) {
+                footEl.textContent = '✓ กรอง ' + formatZoneSelectionSummary(selectedZoneFilters) + ' (' + visibleRooms.length + '/' + rooms.length + ' ห้อง)';
               } else {
-                footEl.textContent = 'แสดง ' + filteredZoneItems.length + ' / ' + zoneItems.length + ' โซน — คลิกกลุ่มหรือโซนเพื่อกรองทันที';
+                footEl.textContent = 'แสดง ' + filteredZoneItems.length + ' / ' + zoneItems.length + ' โซน — คลิกเลือกได้หลายโซนพร้อมกัน';
               }
             }
           }
@@ -4945,6 +5106,9 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
 
       if (tableZoneSelect) {
         const optsHtml = ['<option value="ALL">โซน: ทั้งหมด</option>'];
+        if (selectedZoneFilters.length > 1) {
+          optsHtml.push('<option value="__MULTI__">' + escapeHtml(formatZoneSelectionSummary(selectedZoneFilters)) + '</option>');
+        }
         if (distinctGroups.length >= 2 && distinctGroups.length < zones.length) {
           distinctGroups.forEach(g => {
             optsHtml.push('<option value="' + escapeHtml('__GROUP__:' + g) + '">กลุ่ม: ' + escapeHtml(g) + '</option>');
@@ -4955,19 +5119,16 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
         });
         if (hasUnassigned) optsHtml.push('<option value="__UNASSIGNED__">ยังไม่ระบุ Zone</option>');
         tableZoneSelect.innerHTML = optsHtml.join('');
-        tableZoneSelect.value = activeZoneFilter;
+        tableZoneSelect.value = selectedZoneFilters.length > 1 ? '__MULTI__' : (selectedZoneFilters.length === 1 ? selectedZoneFilters[0] : 'ALL');
       }
 
       const visibleCount = rooms.filter(roomMatchesZoneFilter).length;
       const countEl = document.getElementById('roomCountText');
       if (countEl) {
-        if (activeZoneFilter === 'ALL') {
+        if (selectedZoneFilters.length === 0) {
           countEl.textContent = 'จำนวนห้อง: ' + rooms.length + ' ห้อง';
         } else {
-          const zLbl = activeZoneFilter === '__UNASSIGNED__'
-            ? 'ยังไม่ระบุ Zone'
-            : (activeZoneFilter.indexOf('__GROUP__:') === 0 ? ('กลุ่ม ' + activeZoneFilter.slice(10)) : activeZoneFilter);
-          countEl.textContent = 'แสดง ' + visibleCount + ' / ' + rooms.length + ' ห้อง (' + zLbl + ')';
+          countEl.textContent = 'แสดง ' + visibleCount + ' / ' + rooms.length + ' ห้อง (' + formatZoneSelectionSummary(selectedZoneFilters) + ')';
         }
       }
     }
@@ -5680,7 +5841,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
     function switchFloor(floorId) {
       if (polygonDraft) cancelPolygonDrawing();
       activeFloorId = floorId;
-      activeZoneFilter = 'ALL';
+      selectedZoneFilters = [];
       zonePopoverOpen = false;
       zonePopoverGroupTab = 'ALL';
       zonePopoverSearchQuery = '';
@@ -5810,7 +5971,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       const beforeSnap = (!skipHistory && typeof captureFloorSnapshot === 'function') ? captureFloorSnapshot(floor) : null;
       const nextNum = getNextRoomCodeNumber(floor);
       const color = COLOR_PRESETS[(nextNum - 1) % COLOR_PRESETS.length];
-      const defaultZone = (activeZoneFilter !== 'ALL' && activeZoneFilter !== '__UNASSIGNED__' && activeZoneFilter.indexOf('__GROUP__:') !== 0) ? activeZoneFilter : '';
+      const defaultZone = (selectedZoneFilters.length === 1 && selectedZoneFilters[0] !== '__UNASSIGNED__') ? selectedZoneFilters[0] : '';
       const newRoom = {
         id: 'r-' + Date.now() + '-' + Math.floor(Math.random() * 1000),
         zone: defaultZone,
@@ -7839,23 +8000,18 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       }
 
       document.getElementById('zoneKpiSection').addEventListener('click', e => {
+        if (e.target.closest('#zonePopoverWrap')) e.stopPropagation();
         const grpBtn = e.target.closest('[data-zone-group]');
         if (grpBtn) {
-          const g = grpBtn.dataset.zoneGroup || 'ALL';
-          if (g === 'ALL') {
-            zonePopoverGroupTab = 'ALL';
-            setZoneFilter('ALL', false);
-          } else if (activeZoneFilter === '__GROUP__:' + g && zonePopoverGroupTab === g) {
-            zonePopoverGroupTab = 'ALL';
-            setZoneFilter('ALL', false);
-          } else {
-            zonePopoverGroupTab = g;
-            setZoneFilter('__GROUP__:' + g, false);
-          }
+          e.stopPropagation();
+          toggleZoneGroupFilter(grpBtn.dataset.zoneGroup || 'ALL');
           return;
         }
         const btn = e.target.closest('[data-zone-filter]');
-        if (btn) setZoneFilter(btn.dataset.zoneFilter || 'ALL', true);
+        if (btn) {
+          e.stopPropagation();
+          toggleZoneFilter(btn.dataset.zoneFilter || '');
+        }
       });
 
       const zSearchInput = document.getElementById('zonePopoverSearch');
