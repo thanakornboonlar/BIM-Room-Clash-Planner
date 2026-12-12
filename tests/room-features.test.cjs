@@ -750,3 +750,130 @@ test('Option 1 meter dimension resize supports calibrated rect, center anchor, e
   assert.equal(ctx.applySelectedRoomDimensionsM(6, 4), false);
   assert.equal(vm.runInContext(`floors[0].rooms[0].w`, ctx), wBeforeUnscaled);
 });
+
+test('RoomCore.snapPoint and Option 1 polygon/vertex smart snap handle vertex, X/Y guides, dual-axis intersection, edge snap, ortho combo, and Alt bypass',()=>{
+  assert.equal(fs.readFileSync('room_core.js','utf8').includes('`'),false,'room_core.js must not contain backticks');
+  const rfHtml=fs.readFileSync('room_features.html','utf8');
+  for(const m of rfHtml.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)){
+    assert.equal(m[1].includes('`'),false,'room_features.html must not contain backticks inside <script>');
+  }
+
+  // 1. Direct vertex snap
+  const vSnap = C.snapPoint({x:20.4,y:30.3},{
+    stageW:1000, stageH:1000, radiusPx:10,
+    vertices:[{x:20,y:30,label:'มุม R8'}]
+  });
+  assert.equal(vSnap.kind,'vertex');
+  assert.equal(vSnap.x,20);
+  assert.equal(vSnap.y,30);
+
+  // 2. Single-axis X alignment
+  const xSnap = C.snapPoint({x:20.5,y:65},{
+    stageW:1000, stageH:1000, radiusPx:10,
+    vertices:[{x:20,y:10,label:'จุดที่ 1'}]
+  });
+  assert.equal(xSnap.kind,'align-x');
+  assert.equal(xSnap.x,20);
+  assert.equal(xSnap.y,65);
+
+  // 3. Single-axis Y alignment
+  const ySnap = C.snapPoint({x:65,y:10.6},{
+    stageW:1000, stageH:1000, radiusPx:10,
+    vertices:[{x:20,y:10,label:'จุดที่ 1'}]
+  });
+  assert.equal(ySnap.kind,'align-y');
+  assert.equal(ySnap.x,65);
+  assert.equal(ySnap.y,10);
+
+  // 4. Dual-axis X + Y intersection
+  const xySnap = C.snapPoint({x:20.4,y:40.4},{
+    stageW:1000, stageH:1000, radiusPx:10,
+    vertices:[{x:20,y:10,label:'จุดที่ 1'},{x:55,y:40,label:'มุม R9'}]
+  });
+  assert.equal(xySnap.kind,'both-xy');
+  assert.equal(xySnap.x,20);
+  assert.equal(xySnap.y,40);
+
+  // 5. Wall/edge snap when away from corners
+  const edgeSnap = C.snapPoint({x:35,y:10.5},{
+    stageW:1000, stageH:1000, radiusPx:10,
+    vertices:[{x:10,y:10,label:'A'},{x:60,y:10,label:'B'}],
+    edges:[{a:{x:10,y:10},b:{x:60,y:10},label:'R8'}],
+    snapAlignXY:false
+  });
+  assert.equal(edgeSnap.kind,'edge');
+  assert.equal(edgeSnap.x,35);
+  assert.equal(edgeSnap.y,10);
+
+  // 6. 90-deg ortho + alignment combo: locks horizontally to anchor Y=50, snaps X=20 to Point 0
+  const orthoCombo = C.snapPoint({x:20.4,y:53},{
+    stageW:1000, stageH:1000, radiusPx:10,
+    anchor:{x:45,y:50}, ortho:true,
+    vertices:[{x:20,y:10,label:'จุดที่ 1'},{x:45,y:50,label:'จุดที่ 3',skipDirect:true}]
+  });
+  assert.equal(orthoCombo.x,20);
+  assert.equal(orthoCombo.y,50);
+  assert.equal(orthoCombo.kind,'align-x');
+
+  // 7. Aspect-ratio-scaled pixel tolerance check (narrow stageW = 500 -> 10px = 2%)
+  const aspectMiss = C.snapPoint({x:21.5,y:50},{
+    stageW:500, stageH:500, radiusPx:5, // 5px on 500px = 1% max tolerance -> 1.5% should NOT snap
+    vertices:[{x:20,y:10,label:'P0'}]
+  });
+  assert.equal(aspectMiss.kind,'free');
+
+  // 8. enabled: false bypasses all snaps
+  const disabledSnap = C.snapPoint({x:20.4,y:30.3},{
+    stageW:1000, stageH:1000, radiusPx:10, enabled:false,
+    vertices:[{x:20,y:30,label:'มุม R8'}]
+  });
+  assert.equal(disabledSnap.kind,'free');
+  assert.equal(disabledSnap.x,20.4);
+
+  // 9. Integration with room_features.html helpers in editorContext
+  const ctx=editorContext(c=>{
+    c.document={
+      addEventListener(){},
+      querySelector(){return null;},
+      querySelectorAll(){return [];},
+      getElementById(){return null;}
+    };
+  });
+  vm.runInContext(`
+    floors=[{
+      id:'fl1', name:'F1', scale:null,
+      rooms:[
+        {id:'r8',code:'R8',name:'พิมพ์',x:10,y:10,w:20,h:20,polygons:[]},
+        {id:'r9',code:'R9',name:'คลัง',x:40,y:10,w:15,h:15,polygons:[[{x:40,y:10},{x:55,y:10},{x:55,y:25},{x:40,y:25}]]}
+      ]
+    }];
+    activeFloorId='fl1'; selectedRoomId='r9'; isViewerMode=false;
+    renderPolygonDraft=function(){}; showToast=function(){};
+  `, ctx);
+
+  // Draft polygon snapping to existing R8 corner (30,30) & draft Point 0 alignment
+  vm.runInContext(`polygonDraft={mode:'polygon',floorId:'fl1',roomId:null,append:false,points:[{x:30,y:30},{x:30,y:50},{x:55,y:50}],cursor:{x:55.3,y:30.2},ortho:false,shiftHeld:false,altHeld:false};`, ctx);
+  const dSnap = vm.runInContext(`getDraftPolygonSnap(polygonDraft, {getBoundingClientRect:()=>({width:1000,height:1000})})`, ctx);
+  assert.equal(dSnap.x,55);
+  assert.equal(dSnap.y,30);
+  assert.equal(dSnap.kind,'both-xy');
+
+  // Toggle Snap off disables snapping
+  ctx.toggleDraftSnap();
+  assert.equal(vm.runInContext(`polygonSnapConfig.enabled`, ctx),false);
+  const dSnapOff = vm.runInContext(`getDraftPolygonSnap(polygonDraft, {getBoundingClientRect:()=>({width:1000,height:1000})})`, ctx);
+  assert.equal(dSnapOff.kind,'free');
+  ctx.toggleDraftSnap(); // back on
+
+  // collectFloorSnapTargets excludes dragged vertex & incident edges of r9[0][2] (55,25), keeping sibling (40,25) & neighbor R8
+  const targets = vm.runInContext(`collectFloorSnapTargets({excludeVertex:{roomId:'r9',partIndex:0,vertexIndex:2}})`, ctx);
+  assert.equal(targets.vertices.some(v=>v.x===55 && v.y===25),false);
+  assert.equal(targets.vertices.some(v=>v.x===40 && v.y===25),true);
+  assert.equal(targets.edges.length, 4 + 2); // 4 edges from r8 + 2 non-incident edges from r9
+
+  // resolveVertexDragSnap snaps dragged r9[0][2] toward R8 corner (30,30) Y-align & r9[0][1] X=55
+  const vDragSnap = vm.runInContext(`resolveVertexDragSnap(floors[0].rooms[1], {stageW:1000,stageH:1000,vertex:{partIndex:0,vertexIndex:2}}, {x:55.2,y:30.3}, {shiftKey:false,altKey:false})`, ctx);
+  assert.equal(vDragSnap.x,55);
+  assert.equal(vDragSnap.y,30);
+  assert.equal(vDragSnap.kind,'both-xy');
+});

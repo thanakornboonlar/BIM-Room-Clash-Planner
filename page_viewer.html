@@ -1164,6 +1164,144 @@ var RoomCore = (function () {
     const a = (num(aspect) && aspect > 0) ? aspect : 1;
     return Math.abs((t.x - p0.x) * a) >= Math.abs(t.y - p0.y) ? { x: t.x, y: p0.y } : { x: p0.x, y: t.y };
   }
+  function snapPoint(raw, options) {
+    var t = point(raw);
+    var opt = options || {};
+    var stageW = (num(opt.stageW) && opt.stageW > 0) ? opt.stageW : 1000;
+    var stageH = (num(opt.stageH) && opt.stageH > 0) ? opt.stageH : 1000;
+    var radiusPx = (num(opt.radiusPx) && opt.radiusPx > 0) ? opt.radiusPx : 10;
+    var aspect = stageW / stageH;
+    var base = { x: t.x, y: t.y };
+    var orthoAxis = null;
+    if (opt.ortho && opt.anchor) {
+      var anc = point(opt.anchor);
+      var oPt = snapOrtho(anc, t, aspect);
+      orthoAxis = Math.abs((t.x - anc.x) * aspect) >= Math.abs(t.y - anc.y) ? 'h' : 'v';
+      base.x = oPt.x;
+      base.y = oPt.y;
+    }
+    var result = {
+      x: round(base.x),
+      y: round(base.y),
+      kind: 'free',
+      label: opt.ortho ? 'ล็อก 90°' : '',
+      orthoAxis: orthoAxis,
+      snapVertex: null,
+      alignXRef: null,
+      alignYRef: null,
+      edgeTarget: null
+    };
+    if (opt.enabled === false) return result;
+    function pxDist(a, b) {
+      return Math.hypot(((a.x - b.x) / 100) * stageW, ((a.y - b.y) / 100) * stageH);
+    }
+    var verts = Array.isArray(opt.vertices) ? opt.vertices : [];
+    if (opt.snapVertices !== false && verts.length) {
+      var bestV = null, bestVD = Infinity;
+      for (var i = 0; i < verts.length; i++) {
+        var v = verts[i];
+        if (!v || !num(v.x) || !num(v.y) || v.skipDirect === true) continue;
+        var d = pxDist(base, v);
+        if (d <= radiusPx && d < bestVD) {
+          bestVD = d;
+          bestV = v;
+        }
+      }
+      if (bestV) {
+        result.x = round(bestV.x);
+        result.y = round(bestV.y);
+        result.kind = 'vertex';
+        result.label = 'ติด' + (bestV.label || 'จุดมุม');
+        result.snapVertex = bestV;
+        return result;
+      }
+    }
+    if (opt.snapAlignXY !== false && verts.length) {
+      var bestX = null, bestXD = Infinity, bestXCross = Infinity;
+      var bestY = null, bestYD = Infinity, bestYCross = Infinity;
+      for (var j = 0; j < verts.length; j++) {
+        var rv = verts[j];
+        if (!rv || !num(rv.x) || !num(rv.y)) continue;
+        if (orthoAxis !== 'v') {
+          var dxPx = (Math.abs(base.x - rv.x) / 100) * stageW;
+          var dyTie = Math.abs(base.y - rv.y);
+          if (dxPx <= radiusPx && (dxPx < bestXD - 1e-6 || (Math.abs(dxPx - bestXD) <= 1e-6 && dyTie < bestXCross))) {
+            bestXD = dxPx;
+            bestXCross = dyTie;
+            bestX = rv;
+          }
+        }
+        if (orthoAxis !== 'h') {
+          var dyPx = (Math.abs(base.y - rv.y) / 100) * stageH;
+          var dxTie = Math.abs(base.x - rv.x);
+          if (dyPx <= radiusPx && (dyPx < bestYD - 1e-6 || (Math.abs(dyPx - bestYD) <= 1e-6 && dxTie < bestYCross))) {
+            bestYD = dyPx;
+            bestYCross = dxTie;
+            bestY = rv;
+          }
+        }
+      }
+      if (bestX && bestY) {
+        result.x = round(bestX.x);
+        result.y = round(bestY.y);
+        result.kind = 'both-xy';
+        result.label = 'ตรงแนว X + Y';
+        result.alignXRef = bestX;
+        result.alignYRef = bestY;
+        return result;
+      }
+      if (bestX) {
+        result.x = round(bestX.x);
+        result.kind = 'align-x';
+        result.label = 'ตรงแนว X (' + (bestX.label || 'จุดอ้างอิง') + ')';
+        result.alignXRef = bestX;
+        return result;
+      }
+      if (bestY) {
+        result.y = round(bestY.y);
+        result.kind = 'align-y';
+        result.label = 'ตรงแนว Y (' + (bestY.label || 'จุดอ้างอิง') + ')';
+        result.alignYRef = bestY;
+        return result;
+      }
+    }
+    var edges = Array.isArray(opt.edges) ? opt.edges : [];
+    if (opt.snapEdges !== false && !orthoAxis && edges.length) {
+      var bestEdge = null, bestED = Infinity;
+      var pxBaseX = (base.x / 100) * stageW;
+      var pxBaseY = (base.y / 100) * stageH;
+      for (var k = 0; k < edges.length; k++) {
+        var ed = edges[k];
+        if (!ed || !ed.a || !ed.b || !num(ed.a.x) || !num(ed.a.y) || !num(ed.b.x) || !num(ed.b.y)) continue;
+        var ax = (ed.a.x / 100) * stageW, ay = (ed.a.y / 100) * stageH;
+        var bx = (ed.b.x / 100) * stageW, by = (ed.b.y / 100) * stageH;
+        var ex = bx - ax, ey = by - ay;
+        var len2 = ex * ex + ey * ey;
+        var u = len2 > 0 ? Math.max(0, Math.min(1, ((pxBaseX - ax) * ex + (pxBaseY - ay) * ey) / len2)) : 0;
+        var hx = ax + u * ex, hy = ay + u * ey;
+        var distE = Math.hypot(pxBaseX - hx, pxBaseY - hy);
+        if (distE <= radiusPx && distE < bestED) {
+          bestED = distE;
+          bestEdge = {
+            x: Math.max(0, Math.min(100, (hx / stageW) * 100)),
+            y: Math.max(0, Math.min(100, (hy / stageH) * 100)),
+            a: ed.a,
+            b: ed.b,
+            label: ed.label || ''
+          };
+        }
+      }
+      if (bestEdge) {
+        result.x = round(bestEdge.x);
+        result.y = round(bestEdge.y);
+        result.kind = 'edge';
+        result.label = 'ติดแนวผนัง' + (bestEdge.label ? (' ' + bestEdge.label) : '');
+        result.edgeTarget = bestEdge;
+        return result;
+      }
+    }
+    return result;
+  }
   function insertVertex(partsList, partIndex, edgeIndex, pt) {
     if (!Array.isArray(partsList) || !partsList[partIndex]) throw new Error('ไม่พบส่วนขอบเขตที่ต้องการเพิ่มจุด');
     const next = partsList.map(p => p.map(q => ({ x: q.x, y: q.y })));
@@ -1367,7 +1505,7 @@ var RoomCore = (function () {
     return extras({ polygons: parse(row[21], []), checkItems: parse(row[22], []), review: parse(row[23], {}), schedule: parse(row[24], {}), area: parse(row[25], {}) });
   }
   return { ITEM_STATUSES, REVIEW_STATUSES, ring, polygons, bounds, parts, transform, extras, items, review, schedule,
-    canClear, status, summary, safeUrl, snapOrtho, insertVertex, removeVertex, makeEllipseRing, floorScale, computeScaleFromPoints, areaMeta, roomMetrics, areaCell, areaSummaryText, pack, unpack };
+    canClear, status, summary, safeUrl, snapOrtho, snapPoint, insertVertex, removeVertex, makeEllipseRing, floorScale, computeScaleFromPoints, areaMeta, roomMetrics, areaCell, areaSummaryText, pack, unpack };
 })();
 if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
 </script>
