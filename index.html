@@ -1980,6 +1980,30 @@ th.su-sort-th[aria-sort="descending"] .su-sort-icon {
   [data-theme="dark"] .review-status-pill.sb-unclear { color:#fbbf24; }
   #polygonDraftBar { padding:8px 12px; background:var(--su-ai-bg, #eef2ff); color:var(--su-ai, #4f46e5); display:flex; flex-wrap:wrap; gap:8px; align-items:center; border-bottom:1px solid var(--su-ai-border, rgba(99,102,241,0.22)); }
   #polygonDraftBar[hidden] { display:none; }
+  .dim-card { padding:10px; border:1px solid var(--su-border, #e2e8f0); border-radius:12px; background:var(--su-surface-soft, #f8fafc); display:grid; gap:8px; min-width:0; }
+  .dim-card-head { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:6px; min-width:0; }
+  .dim-card-title { font-size:12px; font-weight:700; color:var(--su-text, #1e293b); }
+  .dim-row { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto; gap:6px; align-items:end; min-width:0; }
+  @media(max-width:360px) {
+    .dim-row { grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); }
+    .dim-apply-btn { grid-column:1 / -1; }
+  }
+  .dim-field { display:grid; gap:3px; min-width:0; }
+  .dim-field-label { font-size:11px; font-weight:600; color:var(--su-muted, #64748b); }
+  .dim-input { font-variant-numeric:tabular-nums; font-weight:600; padding:6px 8px; }
+  .dim-icon-btn { width:32px; height:32px; padding:0; display:inline-flex; align-items:center; justify-content:center; flex-shrink:0; }
+  .dim-icon-btn.is-active { border-color:var(--su-primary, #4f8cff); background:var(--su-hover-accent, #eef4ff); color:var(--su-active-text, #1d4ed8); }
+  .dim-anchor-btn { padding:3px 8px; font-size:11px; font-weight:600; display:inline-flex; align-items:center; gap:4px; }
+  .dim-poly-note { font-size:11px; padding:5px 8px; border-radius:8px; background:var(--su-hover-accent, #eef4ff); color:var(--su-text-soft, #334155); display:flex; align-items:center; gap:6px; line-height:1.35; }
+  .dim-unscaled { padding:9px 10px; border-radius:11px; border:1px solid rgba(245,158,11,0.38); background:var(--su-warn-bg, #fffbeb); display:grid; gap:7px; }
+  .dim-unscaled-title { font-size:12px; font-weight:700; color:#b45309; display:flex; align-items:flex-start; gap:6px; }
+  [data-theme="dark"] .dim-unscaled-title { color:#fbbf24; }
+  .dim-unscaled-sub { font-size:11px; color:var(--su-muted, #64748b); }
+  .dim-manual-details { border-top:1px solid var(--su-border, #e2e8f0); padding-top:6px; }
+  .dim-manual-summary { cursor:pointer; font-size:11px; font-weight:600; color:var(--su-muted, #64748b); display:flex; align-items:center; justify-content:space-between; gap:6px; list-style:none; }
+  .dim-manual-summary::-webkit-details-marker { display:none; }
+  .dim-manual-badge { font-size:10px; font-weight:700; padding:1px 6px; border-radius:999px; background:var(--su-warn-bg, #fffbeb); color:#b45309; border:1px solid rgba(245,158,11,0.38); }
+  [data-theme="dark"] .dim-manual-badge { color:#fbbf24; }
   @media(max-width:760px) {
     .review-body { grid-template-columns:minmax(0,1fr); }
     .review-plan { max-height:36dvh; }
@@ -2308,6 +2332,118 @@ th.su-sort-th[aria-sort="descending"] .su-sort-icon {
     if (room.status === 'Cleared') room.status = 'Pending';
     (room.checkItems || []).forEach(c => { c.status = 'Pending'; });
   }
+  var roomDimAspectLocked = false;
+  var roomDimAnchorMode = 'top-left';
+
+  function dimLockIconSvg(locked) {
+    if (locked) {
+      return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>';
+    }
+    return '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>';
+  }
+  function dimAnchorIconSvg(mode) {
+    if (mode === 'center') {
+      return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="12" cy="12" r="2.5" fill="currentColor"/></svg>';
+    }
+    return '<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="4" width="16" height="16" rx="2"/><circle cx="8" cy="8" r="2.5" fill="currentColor"/></svg>';
+  }
+  function computeMeterResizeBounds(room, scale, targetWidthM, targetHeightM, anchorMode) {
+    var s = null;
+    try { s = RoomCore.floorScale(scale); } catch (_) { s = null; }
+    if (!room || !s) return null;
+    var wM = Number(targetWidthM);
+    var hM = Number(targetHeightM);
+    if (!Number.isFinite(wM) || !Number.isFinite(hM) || wM <= 0 || hM <= 0) return null;
+    var floorW = s.widthM;
+    var floorH = s.widthM / s.aspect;
+    var round3 = function(v) { return Math.round(v * 1000) / 1000; };
+    var rawW = (wM / floorW) * 100;
+    var rawH = (hM / floorH) * 100;
+    var clamped = rawW < 0.05 || rawW > 100 || rawH < 0.05 || rawH > 100;
+    var nextW = round3(Math.max(0.05, Math.min(100, rawW)));
+    var nextH = round3(Math.max(0.05, Math.min(100, rawH)));
+    var curX = Number(room.x) || 0;
+    var curY = Number(room.y) || 0;
+    var curW = Number(room.w) || 0;
+    var curH = Number(room.h) || 0;
+    var rawX = anchorMode === 'center' ? (curX + curW / 2 - nextW / 2) : curX;
+    var rawY = anchorMode === 'center' ? (curY + curH / 2 - nextH / 2) : curY;
+    if (rawX < 0 || rawX + nextW > 100 || rawY < 0 || rawY + nextH > 100) clamped = true;
+    var nextX = round3(Math.max(0, Math.min(100 - nextW, rawX)));
+    var nextY = round3(Math.max(0, Math.min(100 - nextH, rawY)));
+    if (nextX + nextW > 100) nextX = round3(Math.max(0, 100 - nextW));
+    if (nextY + nextH > 100) nextY = round3(Math.max(0, 100 - nextH));
+    return { x: nextX, y: nextY, w: nextW, h: nextH, clamped: clamped };
+  }
+  function updateRoomDimControlVisuals() {
+    if (typeof document === 'undefined' || typeof document.getElementById !== 'function') return;
+    var lockBtn = document.getElementById('btnRoomDimLock');
+    if (lockBtn) {
+      lockBtn.className = 'feature-button dim-icon-btn' + (roomDimAspectLocked ? ' is-active' : '');
+      lockBtn.setAttribute('aria-pressed', roomDimAspectLocked ? 'true' : 'false');
+      lockBtn.title = roomDimAspectLocked ? 'ปลดล็อกสัดส่วนกว้าง:ยาว' : 'ล็อกสัดส่วนกว้าง:ยาว';
+      lockBtn.innerHTML = dimLockIconSvg(roomDimAspectLocked);
+    }
+    var anchorBtn = document.getElementById('btnRoomDimAnchor');
+    if (anchorBtn) {
+      var isCenter = roomDimAnchorMode === 'center';
+      anchorBtn.innerHTML = dimAnchorIconSvg(roomDimAnchorMode) + '<span>' + (isCenter ? 'ยึด: กึ่งกลาง' : 'ยึด: มุมบนซ้าย') + '</span>';
+      anchorBtn.title = 'สลับจุดยึดเมื่อปรับขนาดห้อง (มุมบนซ้าย / กึ่งกลาง)';
+    }
+  }
+  function toggleRoomDimAspectLock() {
+    roomDimAspectLocked = !roomDimAspectLocked;
+    updateRoomDimControlVisuals();
+    if (typeof showToast === 'function') {
+      showToast(roomDimAspectLocked ? 'ล็อกสัดส่วน กว้าง:ยาว แล้ว' : 'ปลดล็อกสัดส่วนแล้ว', 1800);
+    }
+  }
+  function toggleRoomDimAnchorMode() {
+    roomDimAnchorMode = roomDimAnchorMode === 'center' ? 'top-left' : 'center';
+    updateRoomDimControlVisuals();
+  }
+  function applySelectedRoomDimensionsM(wInputVal, hInputVal) {
+    if (typeof isViewerMode !== 'undefined' && isViewerMode) return false;
+    var floor = (typeof getActiveFloor === 'function') ? getActiveFloor() : null;
+    var room = (typeof getSelectedRoom === 'function') ? getSelectedRoom() : null;
+    if (!floor || !room) return false;
+    var s = null;
+    try { s = RoomCore.floorScale(floor.scale); } catch (_) { s = null; }
+    if (!s) {
+      if (typeof showToast === 'function') showToast('กรุณาตั้งสเกลแปลนก่อนระบุขนาดเป็นเมตร');
+      return false;
+    }
+    var wEl = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById('inpRoomWidthM') : null;
+    var hEl = (typeof document !== 'undefined' && document.getElementById) ? document.getElementById('inpRoomLengthM') : null;
+    var wVal = wInputVal !== undefined ? wInputVal : (wEl ? wEl.value : '');
+    var hVal = hInputVal !== undefined ? hInputVal : (hEl ? hEl.value : '');
+    var next = computeMeterResizeBounds(room, s, wVal, hVal, roomDimAnchorMode);
+    if (!next) {
+      if (typeof showToast === 'function') showToast('กรอกความกว้างและความยาวมากกว่า 0 ม.');
+      return false;
+    }
+    var beforeSnap = (typeof captureFloorSnapshot === 'function') ? captureFloorSnapshot(floor) : null;
+    try {
+      applyRoomBounds(room, { x: next.x, y: next.y, w: next.w, h: next.h });
+    } catch (err) {
+      if (typeof showToast === 'function') showToast((err && err.message) || 'ไม่สามารถปรับขนาดขอบเขตห้องได้', 3500);
+      return false;
+    }
+    invalidateRoomReview(room);
+    if (beforeSnap && typeof pushFloorUndoSnapshot === 'function') {
+      pushFloorUndoSnapshot(floor.id, 'กำหนดขนาดห้อง (ม.)', beforeSnap);
+    }
+    if (typeof renderInspector === 'function') renderInspector();
+    if (typeof renderOverlayBoxes === 'function') renderOverlayBoxes();
+    if (typeof renderTable === 'function') renderTable();
+    if (typeof scheduleAutoSave === 'function') scheduleAutoSave();
+    var afterMetrics = RoomCore.roomMetrics(room, s);
+    if (typeof showToast === 'function' && afterMetrics.widthM !== null && afterMetrics.heightM !== null) {
+      showToast('ปรับขนาดห้องเป็น ' + afterMetrics.widthM.toFixed(2) + ' × ' + afterMetrics.heightM.toFixed(2) + ' ม.' + (next.clamped ? ' (ปรับให้อยู่ในกรอบแปลน)' : ''), 2400);
+    }
+    return true;
+  }
+
   function applyRoomBounds(room, next) {
     const old = { x:room.x, y:room.y, w:room.w, h:room.h };
     if ((room.polygons || []).length) room.polygons = RoomCore.transform(room.polygons, old, next);
@@ -2324,14 +2460,89 @@ th.su-sort-th[aria-sort="descending"] .su-sort-icon {
     const verify=document.createElement('button');verify.type='button';verify.className='feature-button';verify.textContent='ยืนยันขอบเขตนี้';verify.onclick=()=>{
       if(isViewerMode)return;room.review=RoomCore.review(room.review);room.review.status='verified';room.review.reviewedAt=new Date().toISOString();refreshRoomChecks();
     };reviewBar.appendChild(verify);host.firstElementChild.appendChild(reviewBar);
+    var activeFloor = (typeof getActiveFloor === 'function') ? getActiveFloor() : null;
+    var validScale = null;
+    try { validScale = activeFloor ? RoomCore.floorScale(activeFloor.scale) : null; } catch (_) { validScale = null; }
+    var manual = RoomCore.areaMeta(room.area).manualSqm;
+    var dimCardHtml = '';
+    var curMetrics = validScale ? RoomCore.roomMetrics(room, validScale) : null;
+    if (validScale && curMetrics) {
+      var polyNoteHtml = parts.length
+        ? '<div class="dim-poly-note"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" class="shrink-0"><polygon points="12 2 22 8.5 22 15.5 12 22 2 15.5 2 8.5 12 2"/></svg><span>ปรับกรอบครอบหลายเหลี่ยมตามสัดส่วน (คงรูปทรงมุมเดิม)</span></div>'
+        : '';
+      dimCardHtml =
+        '<div class="dim-card">' +
+          '<div class="dim-card-head">' +
+            '<span class="dim-card-title">กำหนดขนาดห้อง (ม.)</span>' +
+            '<button id="btnRoomDimAnchor" type="button" class="feature-button dim-anchor-btn" onclick="toggleRoomDimAnchorMode()"></button>' +
+          '</div>' +
+          '<div class="dim-row">' +
+            '<label class="dim-field"><span class="dim-field-label">กว้าง (ม.)</span><input id="inpRoomWidthM" type="number" min="0.01" step="0.05" inputmode="decimal" class="feature-input dim-input"></label>' +
+            '<button id="btnRoomDimLock" type="button" class="feature-button dim-icon-btn" onclick="toggleRoomDimAspectLock()"></button>' +
+            '<label class="dim-field"><span class="dim-field-label">ยาว (ม.)</span><input id="inpRoomLengthM" type="number" min="0.01" step="0.05" inputmode="decimal" class="feature-input dim-input"></label>' +
+            '<button id="btnApplyRoomDimM" type="button" class="feature-button primary dim-apply-btn" onclick="applySelectedRoomDimensionsM()">ปรับขนาด</button>' +
+          '</div>' +
+          polyNoteHtml +
+        '</div>';
+    } else {
+      dimCardHtml =
+        '<div class="dim-unscaled">' +
+          '<div class="dim-unscaled-title">' +
+            '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" class="shrink-0 mt-0.5"><path d="M2 12h20"/><path d="M6 8v8"/><path d="M10 10v4"/><path d="M14 10v4"/><path d="M18 8v8"/></svg>' +
+            '<span>ต้องตั้งสเกลแปลนก่อนจึงจะระบุกว้าง × ยาว (ม.) ได้</span>' +
+          '</div>' +
+          '<div class="dim-unscaled-sub">สามารถปรับขนาดเป็น % ของแปลนได้ที่ด้านล่าง หรือกดตั้งสเกลแปลนก่อน</div>' +
+          '<div><button id="btnDimStartScale" type="button" class="feature-button primary" onclick="startScaleTool()">ตั้งสเกลแปลน</button></div>' +
+        '</div>';
+    }
+    var manualBadgeHtml = manual !== null ? '<span class="dim-manual-badge">กรอกเอง</span>' : '';
+    var manualOpenAttr = manual !== null ? ' open' : '';
     var metrics=document.createElement('section');
-    metrics.className='border-t pt-2 grid gap-1 text-xs';
-    metrics.innerHTML='<strong>'+roomMeasurementText(room,getActiveFloor().scale)+'</strong>'+
-      '<label>กรอกพื้นที่ทับเอง (ตร.ม.) <input id="manualArea" type="number" min="0" step=".01" inputmode="decimal" class="feature-input"></label>'+
-      '<div><button type="button" class="feature-button" onclick="setManualArea(false)">ใช้พื้นที่นี้</button> <button type="button" class="feature-button" onclick="setManualArea(true)">ใช้ค่าคำนวณ</button></div>';
+    metrics.className='border-t pt-2 grid gap-2 text-xs';
+    metrics.innerHTML='<strong>'+roomMeasurementText(room,validScale)+'</strong>'+
+      dimCardHtml+
+      '<details id="manualAreaDetails" class="dim-manual-details"'+manualOpenAttr+'>'+
+        '<summary class="dim-manual-summary"><span>ทับค่าพื้นที่เอง (ตร.ม.)...</span>'+manualBadgeHtml+'</summary>'+
+        '<div class="grid gap-1.5 mt-2">'+
+          '<label class="grid gap-1">กรอกพื้นที่ทับเอง (ตร.ม.) <input id="manualArea" type="number" min="0" step=".01" inputmode="decimal" class="feature-input"></label>'+
+          '<div class="flex flex-wrap gap-1.5"><button type="button" class="feature-button" onclick="setManualArea(false)">ใช้พื้นที่นี้</button><button type="button" class="feature-button" onclick="setManualArea(true)">ใช้ค่าคำนวณ</button></div>'+
+        '</div>'+
+      '</details>';
     host.prepend(metrics);
-    var manual=RoomCore.areaMeta(room.area).manualSqm;
-    document.getElementById('manualArea').value=manual===null ? '' : manual;
+    var manualEl=document.getElementById('manualArea');
+    if (manualEl) manualEl.value=manual===null ? '' : manual;
+    if (validScale && curMetrics) {
+      updateRoomDimControlVisuals();
+      var wInp = document.getElementById('inpRoomWidthM');
+      var hInp = document.getElementById('inpRoomLengthM');
+      if (wInp && hInp) {
+        wInp.value = curMetrics.widthM !== null ? curMetrics.widthM.toFixed(2) : '';
+        hInp.value = curMetrics.heightM !== null ? curMetrics.heightM.toFixed(2) : '';
+        var baseRatio = (curMetrics.widthM && curMetrics.heightM) ? (curMetrics.widthM / curMetrics.heightM) : 0;
+        if (typeof wInp.addEventListener === 'function') {
+          wInp.addEventListener('input', function() {
+            var v = Number(wInp.value);
+            if (roomDimAspectLocked && baseRatio > 0 && Number.isFinite(v) && v > 0) {
+              hInp.value = (v / baseRatio).toFixed(2);
+            }
+          });
+          wInp.addEventListener('keydown', function(e) {
+            if (e && e.key === 'Enter') { e.preventDefault(); applySelectedRoomDimensionsM(); }
+          });
+        }
+        if (typeof hInp.addEventListener === 'function') {
+          hInp.addEventListener('input', function() {
+            var v = Number(hInp.value);
+            if (roomDimAspectLocked && baseRatio > 0 && Number.isFinite(v) && v > 0) {
+              wInp.value = (v * baseRatio).toFixed(2);
+            }
+          });
+          hInp.addEventListener('keydown', function(e) {
+            if (e && e.key === 'Enter') { e.preventDefault(); applySelectedRoomDimensionsM(); }
+          });
+        }
+      }
+    }
     renderRoomChecks(room);
   }
   function renderRoomChecks(room) {

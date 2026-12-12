@@ -655,3 +655,98 @@ test('default 12-zone combobox lists all 12 standard zones, searches Thai descri
   assert.equal(vm.runInContext(`floors[0].rooms[0].zone`,ctx),'');
   assert.equal(vm.runInContext(`floors[0].rooms[0].color`,ctx),'#999999');
 });
+
+test('Option 1 meter dimension resize supports calibrated rect, center anchor, edge clamping, polygon transform + undo, unscaled fallback, and zero backticks',()=>{
+  const rfHtml=fs.readFileSync('room_features.html','utf8');
+  for(const m of rfHtml.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)){
+    assert.equal(m[1].includes('`'),false,'room_features.html must not contain backticks inside <script>');
+  }
+
+  const ctx=editorContext(c=>{
+    c.document={
+      addEventListener(){},
+      querySelector(){return null;},
+      querySelectorAll(){return [];},
+      getElementById(){return null;}
+    };
+  });
+
+  vm.runInContext(`
+    var scaleObj = { widthM: 210.28, aspect: 210.28 / 148.56 };
+    floors = [{
+      id: 'fl1',
+      name: 'F1',
+      scale: scaleObj,
+      rooms: [
+        { id: 'r1', code: 'R1', name: 'Rect Room', zone: '', x: 21.7, y: 7.1, w: 2.7, h: 1.8, polygons: [], review: { status: 'verified' }, status: 'Cleared', checkItems: [{ id: 'c1', text: 'Check', status: 'Passed', note: 'ok', evidence: '' }] },
+        { id: 'r2', code: 'R2', name: 'Edge Room', zone: '', x: 98, y: 98, w: 1.5, h: 1.5, polygons: [], review: {} },
+        { id: 'r3', code: 'R3', name: 'Poly Room', zone: '', x: 10, y: 10, w: 20, h: 20, polygons: [concaveInit = [{x:10,y:10},{x:30,y:10},{x:30,y:20},{x:20,y:20},{x:20,y:30},{x:10,y:30}]], review: {} }
+      ]
+    }];
+    activeFloorId = 'fl1';
+    selectedRoomId = 'r1';
+    isViewerMode = false;
+    renderOverlayBoxes = function(){};
+    renderTable = function(){};
+    renderInspector = function(){};
+    renderAll = function(){};
+    renderZoneSummaryAndFilters = function(){};
+    scheduleAutoSave = function(){};
+    showToast = function(){};
+  `, ctx);
+
+  // 1. Calibrated rect resize (top-left anchor)
+  assert.equal(ctx.applySelectedRoomDimensionsM(6, 4), true);
+  const m1 = vm.runInContext(`RoomCore.roomMetrics(floors[0].rooms[0], floors[0].scale)`, ctx);
+  assert.ok(Math.abs(m1.widthM - 6) < 0.02, 'widthM should be ~6.00, got ' + m1.widthM);
+  assert.ok(Math.abs(m1.heightM - 4) < 0.02, 'heightM should be ~4.00, got ' + m1.heightM);
+  assert.ok(Math.abs(m1.areaSqm - 24) < 0.1, 'areaSqm should be ~24.00, got ' + m1.areaSqm);
+  assert.equal(vm.runInContext(`floors[0].rooms[0].x`, ctx), 21.7);
+  assert.equal(vm.runInContext(`floors[0].rooms[0].y`, ctx), 7.1);
+  assert.equal(vm.runInContext(`floors[0].rooms[0].review.status`, ctx), 'unreviewed');
+  assert.equal(vm.runInContext(`floors[0].rooms[0].status`, ctx), 'Pending');
+
+  // Undo restores original dimensions + verified state
+  assert.equal(ctx.undoFloorChange(), true);
+  assert.equal(vm.runInContext(`floors[0].rooms[0].w`, ctx), 2.7);
+  assert.equal(vm.runInContext(`floors[0].rooms[0].review.status`, ctx), 'verified');
+
+  // 2. Center anchor mode preserves room center
+  const cxBefore = vm.runInContext(`floors[0].rooms[0].x + floors[0].rooms[0].w / 2`, ctx);
+  const cyBefore = vm.runInContext(`floors[0].rooms[0].y + floors[0].rooms[0].h / 2`, ctx);
+  ctx.toggleRoomDimAnchorMode();
+  assert.equal(vm.runInContext(`roomDimAnchorMode`, ctx), 'center');
+  assert.equal(ctx.applySelectedRoomDimensionsM(10, 8), true);
+  const cxAfter = vm.runInContext(`floors[0].rooms[0].x + floors[0].rooms[0].w / 2`, ctx);
+  const cyAfter = vm.runInContext(`floors[0].rooms[0].y + floors[0].rooms[0].h / 2`, ctx);
+  assert.ok(Math.abs(cxAfter - cxBefore) < 0.01, 'center X must stay preserved');
+  assert.ok(Math.abs(cyAfter - cyBefore) < 0.01, 'center Y must stay preserved');
+  ctx.toggleRoomDimAnchorMode(); // back to top-left
+
+  // 3. Clamping near right/bottom floor edge shifts x, y inward within 0..100%
+  vm.runInContext(`selectedRoomId = 'r2';`, ctx);
+  assert.equal(ctx.applySelectedRoomDimensionsM(10, 10), true);
+  const r2 = vm.runInContext(`floors[0].rooms[1]`, ctx);
+  assert.ok(r2.x + r2.w <= 100, 'x + w must not exceed 100');
+  assert.ok(r2.y + r2.h <= 100, 'y + h must not exceed 100');
+  assert.ok(r2.x < 98, 'x should shift inward');
+  assert.ok(r2.y < 98, 'y should shift inward');
+
+  // 4. Polygon room resize transforms vertices proportionally & undo restores exact polygon
+  vm.runInContext(`selectedRoomId = 'r3';`, ctx);
+  const polyBefore = JSON.stringify(vm.runInContext(`floors[0].rooms[2].polygons`, ctx));
+  assert.equal(ctx.applySelectedRoomDimensionsM(10, 8), true);
+  const m3 = vm.runInContext(`RoomCore.roomMetrics(floors[0].rooms[2], floors[0].scale)`, ctx);
+  assert.ok(Math.abs(m3.widthM - 10) < 0.03, 'poly widthM should be ~10.00, got ' + m3.widthM);
+  assert.ok(Math.abs(m3.heightM - 8) < 0.03, 'poly heightM should be ~8.00, got ' + m3.heightM);
+  // L-shape notch has 75% area of bounding box -> 10 * 8 * 0.75 = 60 sqm
+  assert.ok(Math.abs(m3.areaSqm - 60) < 0.3, 'poly areaSqm should be ~60.00, got ' + m3.areaSqm);
+  assert.equal(ctx.undoFloorChange(), true);
+  assert.equal(JSON.stringify(vm.runInContext(`floors[0].rooms[2].polygons`, ctx)), polyBefore);
+
+  // 5. Unscaled floor refuses meter resize cleanly without mutating room
+  vm.runInContext(`floors[0].scale = null; selectedRoomId = 'r1';`, ctx);
+  const wBeforeUnscaled = vm.runInContext(`floors[0].rooms[0].w`, ctx);
+  assert.equal(ctx.applySelectedRoomDimensionsM(6, 4), false);
+  assert.equal(vm.runInContext(`floors[0].rooms[0].w`, ctx), wBeforeUnscaled);
+});
