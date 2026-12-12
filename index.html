@@ -502,6 +502,43 @@ th.su-sort-th[aria-sort="descending"] .su-sort-icon {
   color: #fda4af !important;
 }
 
+/* Inspector Default 12-Zone Combobox Picker */
+.su-zone-picker-menu {
+  background: var(--su-surface);
+  border: 1px solid var(--su-border);
+  box-shadow: var(--su-shadow-soft);
+}
+[data-theme="dark"] .su-zone-picker-menu {
+  box-shadow: 0 18px 38px rgba(0, 0, 0, 0.48);
+}
+.su-zone-picker-head,
+.su-zone-picker-foot {
+  background: var(--su-bg-alt);
+  border-color: var(--su-border);
+  color: var(--su-muted);
+}
+.su-zone-picker-item {
+  border: 1px solid transparent;
+  color: var(--su-text);
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.su-zone-picker-item:hover,
+.su-zone-picker-item.is-focused {
+  background-color: var(--su-hover-accent) !important;
+  border-color: rgba(91, 151, 255, 0.35);
+}
+.su-zone-picker-item.is-selected {
+  background-color: var(--su-row-selected) !important;
+  border-color: var(--su-primary) !important;
+}
+.su-zone-picker-desc {
+  color: var(--su-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 @media print {
   .su-sort-icon {
     display: none !important;
@@ -1116,20 +1153,31 @@ th.su-sort-th[aria-sort="descending"] .su-sort-icon {
 
           <!-- Editor Mode Form -->
           <div id="inspectorForm" class="flex flex-col gap-3">
-            <div class="grid grid-cols-2 gap-2">
+            <div id="zonePickerWrap" class="grid grid-cols-2 gap-2 relative">
               <div>
                 <label for="inpZone" class="block text-[11px] font-semibold text-slate-700 mb-1">โซน (Zone)</label>
-                <input id="inpZone" type="text" list="zoneSuggestionsList" placeholder="เช่น Zone A / Core" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-400" oninput="updateSelectedRoomField('zone', this.value)" />
-                <datalist id="zoneSuggestionsList">
-                  <option value="Zone A"></option>
-                  <option value="Zone B"></option>
-                  <option value="Zone C"></option>
-                  <option value="MEP Core"></option>
-                </datalist>
+                <div class="relative">
+                  <input id="inpZone" type="text" role="combobox" aria-expanded="false" aria-controls="zonePickerMenu" aria-autocomplete="list" autocomplete="off" placeholder="เลือกหรือพิมพ์โซน เช่น CORE, MEP..." class="w-full pl-2.5 pr-7 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-400" oninput="onZoneInputTyped(this.value)" />
+                  <button id="btnZonePickerToggle" type="button" onclick="toggleZonePicker(undefined, event)" class="absolute right-1 top-1/2 -translate-y-1/2 w-6 h-6 rounded flex items-center justify-center text-slate-500 hover:text-slate-900 transition" title="แสดงรายการ Zone มาตรฐาน 12 หมวด" aria-label="แสดงรายการ Zone มาตรฐาน">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+                  </button>
+                </div>
+                <datalist id="zoneSuggestionsList"></datalist>
               </div>
               <div>
                 <label for="inpCode" class="block text-[11px] font-semibold text-slate-700 mb-1">รหัสห้อง</label>
                 <input id="inpCode" type="text" class="w-full px-2.5 py-1.5 text-xs border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-slate-400" oninput="updateSelectedRoomField('code', this.value)" />
+              </div>
+              <div id="zonePickerMenu" role="listbox" class="su-zone-picker-menu hidden flex-col absolute left-0 right-0 top-full mt-1.5 z-40 rounded-xl overflow-hidden">
+                <div class="su-zone-picker-head px-2.5 py-1.5 border-b flex items-center justify-between gap-2 text-[10.5px] font-bold uppercase tracking-wide">
+                  <span>หมวดโซนมาตรฐาน (12 หมวด)</span>
+                  <span id="zonePickerCount" class="tabular-nums">12/12</span>
+                </div>
+                <div id="zonePickerList" class="max-h-72 overflow-y-auto p-1.5 flex flex-col gap-1"></div>
+                <div class="su-zone-picker-foot px-2.5 py-1.5 border-t flex items-center justify-between text-[10.5px]">
+                  <span>↑↓ เลื่อน · Enter เลือก · Esc ปิด</span>
+                  <button type="button" onclick="clearInspectorZoneValue(event)" class="font-semibold text-blue-600 hover:underline">ล้างค่าโซน</button>
+                </div>
               </div>
             </div>
             <div>
@@ -4830,23 +4878,192 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       }
     }
 
+    const DEFAULT_STANDARD_ZONES = [
+      { code: 'CORE', value: 'CORE - แกนตั้งและระบบขนส่งแนวตั้ง', desc: 'บันได โถงลิฟต์ ช่องชาร์ป (Shaft) และปล่องเทคนิคข้ามชั้น', color: '#0891b2' },
+      { code: 'CIRC', value: 'CIRC - ทางสัญจรแนวราบ', desc: 'โถงทางเดินกลาง โถงต้อนรับ (Lobby) ทางเชื่อมระหว่างพื้นที่ (Corridor/Bridge) และทางหนีไฟแนวราบ', color: '#0284c7' },
+      { code: 'MEP', value: 'MEP - ห้องเครื่องและระบบหลัก', desc: 'ห้องไฟฟ้า ห้องหม้อแปลง ห้องปั๊ม ห้องเครื่องอัดอากาศ ห้องชิลเลอร์ ห้องเซิร์ฟเวอร์ และห้องสาธารณูปโภค', color: '#2563eb' },
+      { code: 'WET', value: 'WET - พื้นที่เปียกและสุขาภิบาล', desc: 'ห้องน้ำ ห้องอาบน้ำ ห้องล้างอุปกรณ์ ห้องซักล้าง และห้องปั๊ม/ถังเก็บน้ำที่มีพื้นลดระดับ', color: '#059669' },
+      { code: 'SVC', value: 'SVC - พื้นที่บริการและสวัสดิการ', desc: 'โรงอาหาร ห้องเตรียมอาหาร/ครัว Pantry ห้องเปลี่ยนชุด/ล็อกเกอร์ ห้องพยาบาล ห้องแม่บ้าน และห้องขยะ', color: '#0d9488' },
+      { code: 'PROD', value: 'PROD - พื้นที่ผลิต / ปฏิบัติการหลัก', desc: 'โถงผลิต พื้นที่ปฏิบัติการ ไลน์เครื่องจักร ห้องผสมสี ห้องประกอบงาน และพื้นที่ซ่อมบำรุงหลัก', color: '#d97706' },
+      { code: 'LAB', value: 'LAB - ห้องปฏิบัติการ / ควบคุมคุณภาพ', desc: 'ห้องแล็บ QC/QA ห้องคลีนรูม (Cleanroom) ห้องทดสอบตัวอย่าง และห้องควบคุมเฉพาะทาง', color: '#9333ea' },
+      { code: 'STOR', value: 'STOR - คลังสินค้า / จัดเก็บและขนถ่าย', desc: 'คลังวัตถุดิบ คลังสินค้า คลังบรรจุภัณฑ์ ห้องเก็บแม่พิมพ์ ห้องเก็บของ และพื้นที่โหลดสินค้า (Loading Dock)', color: '#ea580c' },
+      { code: 'OFF', value: 'OFF - สำนักงาน / ห้องทั่วไป', desc: 'สำนักงาน ห้องประชุม ห้องหัวหน้างาน ห้องเอกสาร และห้องทำงานธุรการ', color: '#4f46e5' },
+      { code: 'PARK', value: 'PARK - พื้นที่จอดรถและทางลาด', desc: 'ช่องจอดรถ ทางวิ่งรถ ทางลาด (Ramp) และจุดชาร์จรถ EV', color: '#475569' },
+      { code: 'ROOF', value: 'ROOF - หลังคาและงานกันซึม', desc: 'ดาดฟ้า (Roof Deck) พื้นที่หลังคา ทางเดินซ่อมบำรุงบนหลังคา แท่นเครื่องบนหลังคา และสกายไลท์', color: '#b45309' },
+      { code: 'EXT', value: 'EXT - พื้นที่และอาคารประกอบภายนอก', desc: 'ลานภายนอก ป้อม รปภ. กันสาดภายนอก ระเบียงภายนอก และพื้นที่รอบอาคาร', color: '#16a34a' }
+    ];
+
+    let zonePickerOpen = false;
+    let zonePickerQuery = '';
+    let zonePickerFocusedIdx = 0;
+    let lastInspectedRoomId = null;
+
+    function findStandardZoneEntry(val) {
+      const clean = String(val || '').trim();
+      if (!clean) return null;
+      return DEFAULT_STANDARD_ZONES.find(z => z.value === clean) || null;
+    }
+
+    function getFilteredZonePickerOptions(query) {
+      const q = String(query || '').trim().toLowerCase();
+      const matchFn = item => !q || (item.code + ' ' + item.value + ' ' + item.desc).toLowerCase().indexOf(q) !== -1;
+      const std = DEFAULT_STANDARD_ZONES.filter(matchFn);
+      const stdValues = new Set(DEFAULT_STANDARD_ZONES.map(z => z.value));
+      const customSeen = new Set();
+      const custom = [];
+      (floors || []).forEach(fl => {
+        (fl.rooms || []).forEach(r => {
+          const z = String(r.zone || '').trim();
+          if (z && !stdValues.has(z) && !customSeen.has(z)) {
+            customSeen.add(z);
+            const item = { code: getZoneAbbrev(z) || 'CUSTOM', value: z, desc: 'โซนกำหนดเองในโครงการ', color: '#64748b' };
+            if (matchFn(item)) custom.push(item);
+          }
+        });
+      });
+      return { std: std, custom: custom, all: std.concat(custom) };
+    }
+
+    function renderZonePickerMenu() {
+      const menu = document.getElementById('zonePickerMenu');
+      const inp = document.getElementById('inpZone');
+      const listEl = document.getElementById('zonePickerList');
+      const countEl = document.getElementById('zonePickerCount');
+      if (inp) inp.setAttribute('aria-expanded', zonePickerOpen ? 'true' : 'false');
+      if (!menu || !listEl) return;
+      menu.classList.toggle('hidden', !zonePickerOpen);
+      menu.classList.toggle('flex', zonePickerOpen);
+      if (!zonePickerOpen) return;
+
+      const room = getSelectedRoom();
+      const curZone = room ? String(room.zone || '').trim() : '';
+      const filtered = getFilteredZonePickerOptions(zonePickerQuery);
+      if (countEl) countEl.textContent = filtered.std.length + '/' + DEFAULT_STANDARD_ZONES.length;
+      if (zonePickerFocusedIdx >= filtered.all.length) {
+        zonePickerFocusedIdx = Math.max(0, filtered.all.length - 1);
+      }
+
+      const parts = [];
+      let itemIndex = 0;
+
+      filtered.std.forEach(item => {
+        const isSel = curZone === item.value;
+        const isFoc = itemIndex === zonePickerFocusedIdx;
+        const titleOnly = item.value.replace(item.code + ' - ', '');
+        parts.push(
+          '<button type="button" role="option" aria-selected="' + (isSel ? 'true' : 'false') + '" data-zpick-val="' + escapeHtml(item.value) + '" class="su-zone-picker-item w-full text-left px-2.5 py-2 rounded-lg flex items-start gap-2 ' + (isSel ? 'is-selected ' : '') + (isFoc ? 'is-focused' : '') + '">' +
+          '  <span class="px-1.5 py-0.5 rounded text-[10px] font-extrabold text-white shrink-0 mt-0.5 min-w-[42px] text-center" style="background:' + item.color + ';">' + escapeHtml(item.code) + '</span>' +
+          '  <span class="min-w-0 flex-1">' +
+          '    <span class="block text-xs font-bold leading-snug">' + escapeHtml(titleOnly) + '</span>' +
+          '    <span class="su-zone-picker-desc text-[10.5px] leading-snug mt-0.5">' + escapeHtml(item.desc) + '</span>' +
+          '  </span>' +
+          (isSel ? '<span class="shrink-0 mt-0.5 text-blue-500">' + ZONE_CHECK_SVG + '</span>' : '') +
+          '</button>'
+        );
+        itemIndex += 1;
+      });
+
+      if (filtered.custom.length) {
+        parts.push('<div class="px-2 pt-1.5 pb-0.5 text-[10px] font-bold uppercase tracking-wide opacity-60 border-t mt-1" style="border-color: var(--su-border);">โซนอื่นๆ ในโครงการ</div>');
+        filtered.custom.forEach(item => {
+          const isSel = curZone === item.value;
+          const isFoc = itemIndex === zonePickerFocusedIdx;
+          parts.push(
+            '<button type="button" role="option" aria-selected="' + (isSel ? 'true' : 'false') + '" data-zpick-val="' + escapeHtml(item.value) + '" class="su-zone-picker-item w-full text-left px-2.5 py-1.5 rounded-lg flex items-center gap-2 ' + (isSel ? 'is-selected ' : '') + (isFoc ? 'is-focused' : '') + '">' +
+            '  <span class="w-2 h-2 rounded-full shrink-0" style="background:' + item.color + ';"></span>' +
+            '  <span class="text-xs font-semibold truncate flex-1">' + escapeHtml(item.value) + '</span>' +
+            (isSel ? '<span class="shrink-0 text-blue-500">' + ZONE_CHECK_SVG + '</span>' : '') +
+            '</button>'
+          );
+          itemIndex += 1;
+        });
+      }
+
+      if (!parts.length) {
+        parts.push(
+          '<div class="px-3 py-4 text-center text-xs text-slate-500">' +
+          '  ไม่พบใน 12 หมวดมาตรฐาน — ระบบจะบันทึกค่าที่พิมพ์เอง: <strong>"' + escapeHtml(zonePickerQuery) + '"</strong>' +
+          '</div>'
+        );
+      }
+
+      listEl.innerHTML = parts.join('');
+    }
+
+    function openZonePicker(resetFilter) {
+      if (isViewerMode) return;
+      zonePickerOpen = true;
+      if (resetFilter) zonePickerQuery = '';
+      zonePickerFocusedIdx = 0;
+      renderZonePickerMenu();
+    }
+
+    function closeZonePicker() {
+      if (!zonePickerOpen) return;
+      zonePickerOpen = false;
+      zonePickerQuery = '';
+      renderZonePickerMenu();
+    }
+
+    function toggleZonePicker(force, ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      if (isViewerMode) return;
+      const next = typeof force === 'boolean' ? force : !zonePickerOpen;
+      if (next) {
+        openZonePicker(true);
+        const inp = document.getElementById('inpZone');
+        if (inp) inp.focus();
+      } else {
+        closeZonePicker();
+      }
+    }
+
+    function selectZonePickerOption(val) {
+      if (isViewerMode) return;
+      const floor = getActiveFloor();
+      const room = getSelectedRoom();
+      if (!room) return;
+      const nextZone = String(val || '');
+      const std = findStandardZoneEntry(nextZone);
+      const nextColor = std ? std.color : room.color;
+      const changed = room.zone !== nextZone || room.color !== nextColor;
+      const beforeSnap = (changed && floor && typeof captureFloorSnapshot === 'function') ? captureFloorSnapshot(floor) : null;
+      room.zone = nextZone;
+      room.color = nextColor;
+      const inpZoneEl = document.getElementById('inpZone');
+      if (inpZoneEl) inpZoneEl.value = nextZone;
+      const inpColorEl = document.getElementById('inpColor');
+      if (inpColorEl) inpColorEl.value = nextColor;
+      if (beforeSnap && typeof pushFloorUndoSnapshot === 'function') {
+        pushFloorUndoSnapshot(floor.id, 'เปลี่ยนโซนห้อง', beforeSnap);
+      }
+      closeZonePicker();
+      renderZoneSummaryAndFilters();
+      refreshZoneDatalist();
+      renderOverlayBoxes();
+      renderTable();
+      scheduleAutoSave();
+    }
+
+    function clearInspectorZoneValue(ev) {
+      if (ev && ev.stopPropagation) ev.stopPropagation();
+      selectZonePickerOption('');
+      openZonePicker(true);
+      const inp = document.getElementById('inpZone');
+      if (inp) inp.focus();
+    }
+
+    function onZoneInputTyped(val) {
+      zonePickerQuery = val || '';
+      zonePickerOpen = true;
+      zonePickerFocusedIdx = 0;
+      renderZonePickerMenu();
+    }
+
     function refreshZoneDatalist() {
       const dl = document.getElementById('zoneSuggestionsList');
       if (!dl) return;
-      const seen = new Set([
-        'CORE - แกนตั้งและระบบขนส่งแนวตั้ง',
-        'CIRC - ทางสัญจรแนวราบ',
-        'MEP - ห้องเครื่องและระบบหลัก',
-        'WET - พื้นที่เปียกและสุขาภิบาล',
-        'SVC - พื้นที่บริการและสวัสดิการ',
-        'PROD - พื้นที่ผลิต / ปฏิบัติการหลัก',
-        'LAB - ห้องปฏิบัติการ / ควบคุมคุณภาพ',
-        'STOR - คลังสินค้า / จัดเก็บและขนถ่าย',
-        'OFF - สำนักงาน / ห้องทั่วไป',
-        'PARK - พื้นที่จอดรถและทางลาด',
-        'ROOF - หลังคาและงานกันซึม',
-        'EXT - พื้นที่และอาคารประกอบภายนอก'
-      ]);
+      const seen = new Set(DEFAULT_STANDARD_ZONES.map(z => z.value));
       (floors || []).forEach(fl => {
         (fl.rooms || []).forEach(r => {
           const z = String(r.zone || '').trim();
@@ -5508,11 +5725,17 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
       }
 
       if (!room) {
+        lastInspectedRoomId = null;
+        closeZonePicker();
         emptyEl.classList.remove('hidden');
         formEl.classList.add('hidden');
         roEl.classList.add('hidden');
         delBtn.classList.add('hidden');
         return;
+      }
+      if (String(lastInspectedRoomId) !== String(room.id)) {
+        lastInspectedRoomId = String(room.id);
+        closeZonePicker();
       }
 
       emptyEl.classList.add('hidden');
@@ -8100,7 +8323,66 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
         if (zonePopoverOpen && !e.target.closest('#zoneKpiSection')) {
           toggleZonePopover(false);
         }
+        if (zonePickerOpen && !e.target.closest('#zonePickerWrap')) {
+          closeZonePicker();
+        }
       });
+
+      const zoneInpEl = document.getElementById('inpZone');
+      if (zoneInpEl) {
+        zoneInpEl.addEventListener('focus', () => openZonePicker(true));
+        zoneInpEl.addEventListener('keydown', e => {
+          const filtered = getFilteredZonePickerOptions(zonePickerQuery);
+          if (e.key === 'ArrowDown') {
+            e.preventDefault();
+            if (!zonePickerOpen) openZonePicker(true);
+            else if (filtered.all.length) {
+              zonePickerFocusedIdx = (zonePickerFocusedIdx + 1) % filtered.all.length;
+              renderZonePickerMenu();
+            }
+          } else if (e.key === 'ArrowUp') {
+            e.preventDefault();
+            if (zonePickerOpen && filtered.all.length) {
+              zonePickerFocusedIdx = (zonePickerFocusedIdx - 1 + filtered.all.length) % filtered.all.length;
+              renderZonePickerMenu();
+            }
+          } else if (e.key === 'Enter' && zonePickerOpen) {
+            e.preventDefault();
+            if (filtered.all[zonePickerFocusedIdx]) {
+              selectZonePickerOption(filtered.all[zonePickerFocusedIdx].value);
+            } else {
+              selectZonePickerOption(zoneInpEl.value);
+            }
+          } else if (e.key === 'Escape' && zonePickerOpen) {
+            e.preventDefault();
+            e.stopPropagation();
+            const curR = getSelectedRoom();
+            if (curR) zoneInpEl.value = curR.zone || '';
+            closeZonePicker();
+          }
+        });
+        zoneInpEl.addEventListener('blur', () => {
+          const curR = getSelectedRoom();
+          if (curR && String(curR.zone || '') !== String(zoneInpEl.value || '')) {
+            const std = findStandardZoneEntry(zoneInpEl.value);
+            if (std) selectZonePickerOption(std.value);
+            else updateSelectedRoomField('zone', zoneInpEl.value);
+          }
+          closeZonePicker();
+        });
+      }
+      const zonePickerMenuEl = document.getElementById('zonePickerMenu');
+      if (zonePickerMenuEl) {
+        zonePickerMenuEl.addEventListener('mousedown', e => e.preventDefault());
+      }
+      const zonePickerListEl = document.getElementById('zonePickerList');
+      if (zonePickerListEl) {
+        zonePickerListEl.addEventListener('click', e => {
+          e.stopPropagation();
+          const btn = e.target.closest('[data-zpick-val]');
+          if (btn) selectZonePickerOption(btn.dataset.zpickVal || '');
+        });
+      }
 
       document.addEventListener('keydown', e => {
         if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
@@ -8124,6 +8406,11 @@ if (typeof module !== 'undefined' && module.exports) module.exports = RoomCore;
 
         const isEsc = e.code === 'Escape' || e.key === 'Escape';
         if (isEsc && !hasOpenModal) {
+          if (zonePickerOpen) {
+            e.preventDefault();
+            closeZonePicker();
+            return;
+          }
           if (zonePopoverOpen) {
             e.preventDefault();
             toggleZonePopover(false);

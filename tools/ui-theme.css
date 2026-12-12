@@ -479,6 +479,43 @@ th.su-sort-th[aria-sort="descending"] .su-sort-icon {
   color: #fda4af !important;
 }
 
+/* Inspector Default 12-Zone Combobox Picker */
+.su-zone-picker-menu {
+  background: var(--su-surface);
+  border: 1px solid var(--su-border);
+  box-shadow: var(--su-shadow-soft);
+}
+[data-theme="dark"] .su-zone-picker-menu {
+  box-shadow: 0 18px 38px rgba(0, 0, 0, 0.48);
+}
+.su-zone-picker-head,
+.su-zone-picker-foot {
+  background: var(--su-bg-alt);
+  border-color: var(--su-border);
+  color: var(--su-muted);
+}
+.su-zone-picker-item {
+  border: 1px solid transparent;
+  color: var(--su-text);
+  transition: background-color 140ms ease, border-color 140ms ease;
+}
+.su-zone-picker-item:hover,
+.su-zone-picker-item.is-focused {
+  background-color: var(--su-hover-accent) !important;
+  border-color: rgba(91, 151, 255, 0.35);
+}
+.su-zone-picker-item.is-selected {
+  background-color: var(--su-row-selected) !important;
+  border-color: var(--su-primary) !important;
+}
+.su-zone-picker-desc {
+  color: var(--su-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 @media print {
   .su-sort-icon {
     display: none !important;

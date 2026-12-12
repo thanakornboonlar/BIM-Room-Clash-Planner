@@ -604,3 +604,54 @@ test('multi-filter zone supports selecting multiple zones across Workspace, View
     }
   }
 });
+
+test('default 12-zone combobox lists all 12 standard zones, searches Thai descriptions, applies discipline color (Option B), and undoes in 1 step',()=>{
+  const indexHtml=fs.readFileSync('index.html','utf8');
+  assert.equal(indexHtml.includes('value="Zone A"'),false,'stale Zone A static option must be removed');
+  assert.equal(indexHtml.includes('id="zonePickerWrap"'),true);
+  assert.equal(indexHtml.includes('id="zonePickerMenu"'),true);
+  assert.equal(indexHtml.includes('id="btnZonePickerToggle"'),true);
+  assert.equal(indexHtml.includes('.su-zone-picker-menu'),true);
+
+  const pickerSlice=indexHtml.slice(indexHtml.indexOf('const DEFAULT_STANDARD_ZONES'),indexHtml.indexOf('function renderZoneSummaryAndFilters()'));
+  assert.equal(pickerSlice.includes('`'),false,'new zone picker helper slice must not contain backticks');
+
+  const ctx=editorContext(c=>{
+    c.document={
+      addEventListener(){},
+      querySelector(){return null;},
+      querySelectorAll(){return [];},
+      getElementById(){return null;}
+    };
+  });
+
+  const codes=Array.from(vm.runInContext(`DEFAULT_STANDARD_ZONES.map(z=>z.code)`,ctx));
+  assert.deepEqual(codes,['CORE','CIRC','MEP','WET','SVC','PROD','LAB','STOR','OFF','PARK','ROOF','EXT']);
+
+  assert.equal(vm.runInContext(`getFilteredZonePickerOptions('ชิลเลอร์').std.map(z=>z.code).join(',')`,ctx),'MEP');
+  assert.equal(vm.runInContext(`getFilteredZonePickerOptions('ห้องน้ำ').std.map(z=>z.code).join(',')`,ctx),'WET');
+  assert.equal(vm.runInContext(`getFilteredZonePickerOptions('Loading Dock').std.map(z=>z.code).join(',')`,ctx),'STOR');
+  assert.equal(vm.runInContext(`getFilteredZonePickerOptions('EV').std.map(z=>z.code).join(',')`,ctx),'PARK');
+  assert.equal(vm.runInContext(`getFilteredZonePickerOptions('คลีนรูม').std.map(z=>z.code).join(',')`,ctx),'LAB');
+
+  vm.runInContext(`
+    floors=[{id:'fl1',name:'F1',rooms:[{id:'r1',code:'R1',name:'Room 1',zone:'',color:'#999999',x:10,y:10,w:10,h:10}]}];
+    activeFloorId='fl1';
+    selectedRoomId='r1';
+    renderZoneSummaryAndFilters=function(){};
+    renderOverlayBoxes=function(){};
+    renderTable=function(){};
+    renderInspector=function(){};
+    renderAll=function(){};
+    scheduleAutoSave=function(){};
+    showToast=function(){};
+  `,ctx);
+
+  ctx.selectZonePickerOption('MEP - ห้องเครื่องและระบบหลัก');
+  assert.equal(vm.runInContext(`floors[0].rooms[0].zone`,ctx),'MEP - ห้องเครื่องและระบบหลัก');
+  assert.equal(vm.runInContext(`floors[0].rooms[0].color`,ctx),'#2563eb');
+
+  assert.equal(ctx.undoFloorChange(),true);
+  assert.equal(vm.runInContext(`floors[0].rooms[0].zone`,ctx),'');
+  assert.equal(vm.runInContext(`floors[0].rooms[0].color`,ctx),'#999999');
+});
